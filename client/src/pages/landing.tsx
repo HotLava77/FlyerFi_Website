@@ -40,7 +40,7 @@ export default function LandingPage() {
             initial={{ scale: 1.1 }}
             animate={{ scale: 1.15 }}
             transition={{ duration: 20, repeat: Infinity, repeatType: "reverse", ease: "linear" }}
-            src="/assets/images/hero-network-city.png"
+            src="/assets/images/hero-network-city.jpg"
             alt="Futuristic City Network"
             className="w-full h-full object-cover opacity-80"
           />
