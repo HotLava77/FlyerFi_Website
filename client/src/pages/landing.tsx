@@ -55,11 +55,11 @@ export default function LandingPage() {
           >
             <motion.h1
               variants={itemVariants}
-              className="text-5xl md:text-[5rem] font-display font-bold leading-tight tracking-tight mb-4"
+              className="text-[4.5rem] font-display font-black leading-tight tracking-tight mb-4"
               style={{ letterSpacing: '-0.02em' }}
             >
               <span className="text-white drop-shadow-2xl block">Smarter Flyer Marketing.</span>
-              <span className="text-white drop-shadow-2xl block">GPS-Verified. Scan-Tracked.</span>
+              <span className="text-gradient-cyan-blue block mt-2">GPS-Verified. Scan-Tracked.</span>
             </motion.h1>
 
             <motion.div 
@@ -159,15 +159,16 @@ export default function LandingPage() {
                            points="150,100 450,80 550,250 350,350 180,280" 
                            fill="rgba(6, 182, 212, 0.1)" 
                            stroke="#06b6d4" 
-                           strokeWidth="3"
+                           strokeWidth="4"
+                           style={{ filter: 'drop-shadow(0 0 10px #06b6d4) drop-shadow(0 0 20px #06b6d4) drop-shadow(0 0 30px #06b6d4)' }}
                            className="animate-pulse"
                         />
                         {/* Waypoints */}
-                        <circle cx="150" cy="100" r="6" fill="#FCD34D" className="animate-bounce" style={{ animationDelay: '0s' }} />
-                        <circle cx="450" cy="80" r="6" fill="#FCD34D" className="animate-bounce" style={{ animationDelay: '0.2s' }} />
-                        <circle cx="550" cy="250" r="6" fill="#FCD34D" className="animate-bounce" style={{ animationDelay: '0.4s' }} />
-                        <circle cx="350" cy="350" r="6" fill="#FCD34D" className="animate-bounce" style={{ animationDelay: '0.6s' }} />
-                        <circle cx="180" cy="280" r="6" fill="#00D4FF" className="animate-pulse" />
+                        <circle cx="150" cy="100" r="6" fill="#FCD34D" className="animate-map-pulse" style={{ filter: 'drop-shadow(0 0 15px #FCD34D)', animationDelay: '0s' }} />
+                        <circle cx="450" cy="80" r="6" fill="#FCD34D" className="animate-map-pulse" style={{ filter: 'drop-shadow(0 0 15px #FCD34D)', animationDelay: '0.2s' }} />
+                        <circle cx="550" cy="250" r="6" fill="#FCD34D" className="animate-map-pulse" style={{ filter: 'drop-shadow(0 0 15px #FCD34D)', animationDelay: '0.4s' }} />
+                        <circle cx="350" cy="350" r="6" fill="#FCD34D" className="animate-map-pulse" style={{ filter: 'drop-shadow(0 0 15px #FCD34D)', animationDelay: '0.6s' }} />
+                        <circle cx="180" cy="280" r="6" fill="#00D4FF" className="animate-pulse" style={{ filter: 'drop-shadow(0 0 15px #00D4FF)' }} />
                      </svg>
 
                      {/* Stats Overlay */}

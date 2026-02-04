@@ -153,12 +153,31 @@
   }
   body {
     @apply font-sans antialiased bg-background text-foreground;
-    /* Starfield background pattern with 3% opacity grid as requested */
+    background-color: #0a0e1a;
+  }
+  
+  /* Background Overlay Patch */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    /* 1px subtle grid pattern, 3% opacity */
     background-image: 
       linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
       linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
     background-size: 50px 50px;
-    background-color: #0a0e1a;
+    z-index: -2;
+    pointer-events: none;
+  }
+
+  /* Parallax simulated dark overlay */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 14, 26, 0.85); /* 85% dark overlay */
+    z-index: -1;
+    pointer-events: none;
   }
   
   h1, h2, h3, h4, h5, h6 {
@@ -177,7 +196,8 @@
 
   .glass-card:hover {
     border: 1px solid rgba(59, 130, 246, 0.5);
-    box-shadow: 0 0 15px rgba(59, 130, 246, 0.3);
+    /* Shadow glow on hover */
+    box-shadow: 0 0 20px #3B82F6, 0 0 40px #3B82F6, 0 0 60px #3B82F6;
   }
 
   /* Critical Requirement: Triple Layer Glow */
@@ -195,16 +215,12 @@
       0 0 40px rgba(0, 212, 255, 0.3);
   }
 
-  .glow-triple-yellow {
-    box-shadow: 
-      0 0 15px rgba(252, 211, 77, 0.8),
-      0 0 30px rgba(252, 211, 77, 0.4);
-  }
-
-  /* Button Styles */
+  /* Button Styles - Updated to match mockup patch */
   .btn-primary-glow {
-    background: linear-gradient(to right, #3B82F6, #2563EB);
+    /* Primary Blue to Darker Blue Gradient */
+    background: linear-gradient(to right, #3B82F6, #1d4ed8);
     border: 2px solid #60A5FA;
+    /* Initial Triple Glow */
     box-shadow: 
       0 0 20px rgba(59, 130, 246, 0.4),
       0 0 40px rgba(59, 130, 246, 0.2),
@@ -216,50 +232,58 @@
 
   .btn-primary-glow:hover {
     transform: translateY(-2px);
-    box-shadow: 
-      0 0 30px rgba(59, 130, 246, 0.6),
-      0 0 60px rgba(59, 130, 246, 0.3),
-      0 0 80px rgba(59, 130, 246, 0.2);
+    /* Intensified Hover Glow */
+    box-shadow: 0 0 30px #3B82F6, 0 0 60px #3B82F6;
   }
 
-  /* Shine Animation */
+  /* Shine Animation - Updated */
   .shine-effect::after {
     content: '';
     position: absolute;
     top: 0;
-    left: -100%;
-    width: 50%;
+    left: -75%;
+    width: 100%;
     height: 100%;
-    background: linear-gradient(
-      to right,
-      rgba(255, 255, 255, 0) 0%,
-      rgba(255, 255, 255, 0.3) 50%,
-      rgba(255, 255, 255, 0) 100%
-    );
+    background: rgba(255, 255, 255, 0.3);
     transform: skewX(-25deg);
-    transition: all 0.6s;
+    transition: none; /* Controlled by animation on hover */
   }
 
   .shine-effect:hover::after {
-    left: 200%;
-    transition: 0.6s ease-in-out;
+    animation: shine 0.6s linear;
   }
 
-  /* Text Gradients */
+  @keyframes shine {
+    0% { transform: translateX(-75%) rotate(0deg) skewX(-25deg); }
+    100% { transform: translateX(200%) rotate(0deg) skewX(-25deg); }
+  }
+
+  /* Text Gradients - Updated to Cyan -> Blue + Drop Shadow Glow */
   .text-gradient-cyan-blue {
     background: linear-gradient(to right, #00D4FF, #3B82F6);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 0 8px rgba(0, 212, 255, 0.5));
+    filter: drop-shadow(0 0 10px #00D4FF);
   }
 
-  /* Animations */
-  @keyframes pulse-glow {
-    0%, 100% { box-shadow: 0 0 15px currentColor; }
-    50% { box-shadow: 0 0 25px currentColor; }
+  /* Map Animations */
+  @keyframes pulse-map {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(1.1); }
+  }
+
+  .animate-map-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pulse-map 2s ease-in-out infinite;
   }
 
   .animate-pulse-glow {
     animation: pulse-glow 2s ease-in-out infinite;
+  }
+  
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 15px currentColor; }
+    50% { box-shadow: 0 0 25px currentColor; }
   }
 }
