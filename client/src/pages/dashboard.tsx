@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Plus, TrendingUp, Users, MapPin, MousePointerClick } from "lucide-react";
 import { Link } from "wouter";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
+import { cn } from "@/lib/utils";
 
 const data = [
   { name: 'Mon', active: 400, completed: 240 },

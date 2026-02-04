@@ -1,11 +1,11 @@
-import { motion } from "framer-motion";
+import { motion, Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { ArrowRight, Map, ShieldCheck, BarChart3, Users } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 
 export default function LandingPage() {
-  const containerVariants = {
+  const containerVariants: Variants = {
     hidden: { opacity: 0 },
     visible: {
       opacity: 1,
@@ -15,27 +15,30 @@ export default function LandingPage() {
     },
   };
 
-  const itemVariants = {
-    hidden: { y: 20, opacity: 0 },
+  const itemVariants: Variants = {
+    hidden: { y: 30, opacity: 0 },
     visible: {
       y: 0,
       opacity: 1,
       transition: {
-        type: "spring",
-        stiffness: 100,
+        duration: 0.6,
+        ease: "easeOut",
       },
     },
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
+    <div className="min-h-screen bg-background text-foreground overflow-x-hidden font-sans">
       <Navbar />
 
       {/* Hero Section */}
-      <section className="relative min-h-screen flex items-center justify-center pt-20">
+      <section className="relative min-h-screen flex items-center justify-center pt-20 overflow-hidden">
         <div className="absolute inset-0 z-0">
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/80 to-background z-10" />
-          <img
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/85 to-background z-10" />
+          <motion.img
+            initial={{ scale: 1.1 }}
+            animate={{ y: [0, -20, 0] }}
+            transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
             src="/assets/images/hero-map-bg.png"
             alt="Futuristic City Map"
             className="w-full h-full object-cover opacity-60"
@@ -47,12 +50,12 @@ export default function LandingPage() {
             variants={containerVariants}
             initial="hidden"
             animate="visible"
-            className="max-w-4xl mx-auto space-y-8"
+            className="max-w-5xl mx-auto space-y-10"
           >
             <motion.div variants={itemVariants} className="inline-block">
-              <div className="px-4 py-1.5 rounded-full border border-secondary/30 bg-secondary/10 backdrop-blur-sm">
-                <span className="text-secondary font-mono text-sm tracking-wider uppercase flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-secondary animate-pulse" />
+              <div className="px-6 py-2 rounded-full border border-secondary/30 bg-secondary/10 backdrop-blur-md glow-triple-cyan">
+                <span className="text-secondary font-mono text-sm tracking-wider uppercase flex items-center gap-3 font-bold">
+                  <span className="w-2 h-2 rounded-full bg-secondary animate-pulse-glow" />
                   GPS-Verified Distribution
                 </span>
               </div>
@@ -60,18 +63,19 @@ export default function LandingPage() {
 
             <motion.h1
               variants={itemVariants}
-              className="text-5xl md:text-7xl font-display font-bold leading-tight"
+              className="text-6xl md:text-[4.5rem] font-display font-black leading-tight tracking-tight"
+              style={{ letterSpacing: '-0.02em' }}
             >
-              <span className="text-white drop-shadow-xl">Target Real Homes.</span>
+              <span className="text-white drop-shadow-2xl">Target Real Homes.</span>
               <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-cyan-400 to-secondary neon-text-blue">
+              <span className="text-gradient-cyan-blue pb-4 block">
                 Verify Every Drop.
               </span>
             </motion.h1>
 
             <motion.p
               variants={itemVariants}
-              className="text-xl md:text-2xl text-muted-foreground max-w-2xl mx-auto font-light"
+              className="text-xl md:text-2xl text-muted-foreground max-w-3xl mx-auto font-light leading-relaxed"
             >
               The first flyer distribution platform with real-time GPS tracking, 
               audience targeting, and verified proof of delivery.
@@ -79,16 +83,16 @@ export default function LandingPage() {
 
             <motion.div
               variants={itemVariants}
-              className="flex flex-col md:flex-row items-center justify-center gap-6 pt-8"
+              className="flex flex-col md:flex-row items-center justify-center gap-8 pt-10"
             >
               <Link href="/dashboard">
-                <Button size="lg" className="h-14 px-8 text-lg bg-primary hover:bg-primary/90 shadow-[0_0_20px_rgba(37,99,235,0.4)] border border-primary/50 group">
+                <Button size="lg" className="h-16 px-10 text-xl btn-primary-glow shine-effect rounded-lg font-bold tracking-wide group">
                   Advertise My Business
-                  <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="ml-2 w-6 h-6 group-hover:translate-x-1 transition-transform" />
                 </Button>
               </Link>
               <Link href="/contractor">
-                <Button size="lg" variant="outline" className="h-14 px-8 text-lg border-white/20 hover:bg-white/5 hover:border-secondary/50 hover:text-secondary transition-all">
+                <Button size="lg" variant="outline" className="h-16 px-10 text-xl border-white/20 bg-white/5 hover:bg-white/10 hover:border-secondary/50 hover:text-secondary hover:shadow-[0_0_20px_rgba(6,182,212,0.3)] transition-all rounded-lg font-bold tracking-wide">
                   Become a Contractor
                 </Button>
               </Link>
@@ -97,7 +101,7 @@ export default function LandingPage() {
             {/* Stats */}
             <motion.div
               variants={itemVariants}
-              className="grid grid-cols-2 md:grid-cols-4 gap-8 pt-20 border-t border-white/5 mt-20"
+              className="grid grid-cols-2 md:grid-cols-4 gap-8 pt-24 border-t border-white/10 mt-24"
             >
               {[
                 { label: "Homes Reached", value: "1.2M+" },
@@ -105,9 +109,9 @@ export default function LandingPage() {
                 { label: "Campaigns", value: "850+" },
                 { label: "Delivery Rate", value: "99.8%" },
               ].map((stat, i) => (
-                <div key={i} className="space-y-1">
-                  <div className="text-3xl font-display font-bold text-white">{stat.value}</div>
-                  <div className="text-sm text-muted-foreground font-mono uppercase tracking-wider">{stat.label}</div>
+                <div key={i} className="space-y-2 p-4 glass-card rounded-xl">
+                  <div className="text-4xl font-display font-bold text-white drop-shadow-md">{stat.value}</div>
+                  <div className="text-sm text-secondary font-mono uppercase tracking-widest font-bold">{stat.label}</div>
                 </div>
               ))}
             </motion.div>
