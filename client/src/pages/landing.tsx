@@ -1,8 +1,9 @@
 import { motion, Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
-import { ArrowRight, Map, ShieldCheck, BarChart3, Users } from "lucide-react";
+import { ArrowRight, Map, BarChart3, Receipt, Upload, Play, Home, Layers, DollarSign } from "lucide-react";
 import { Navbar } from "@/components/navbar";
+import { cn } from "@/lib/utils";
 
 export default function LandingPage() {
   const containerVariants: Variants = {
@@ -32,95 +33,187 @@ export default function LandingPage() {
       <Navbar />
 
       {/* Hero Section */}
-      <section className="relative min-h-screen flex items-center justify-center pt-20 overflow-hidden">
+      <section className="relative min-h-screen flex flex-col items-center justify-center pt-20 overflow-hidden">
         <div className="absolute inset-0 z-0">
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/85 to-background z-10" />
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/80 to-background z-10" />
           <motion.img
             initial={{ scale: 1.1 }}
-            animate={{ y: [0, -20, 0] }}
-            transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
-            src="/assets/images/hero-map-bg.png"
-            alt="Futuristic City Map"
-            className="w-full h-full object-cover opacity-60"
+            animate={{ scale: 1.15 }}
+            transition={{ duration: 20, repeat: Infinity, repeatType: "reverse", ease: "linear" }}
+            src="/assets/images/hero-network-city.png"
+            alt="Futuristic City Network"
+            className="w-full h-full object-cover opacity-80"
           />
         </div>
 
-        <div className="container relative z-20 px-4 mx-auto text-center">
+        <div className="container relative z-20 px-4 mx-auto text-center flex flex-col items-center">
           <motion.div
             variants={containerVariants}
             initial="hidden"
             animate="visible"
-            className="max-w-5xl mx-auto space-y-10"
+            className="max-w-5xl mx-auto space-y-8 flex flex-col items-center"
           >
-            <motion.div variants={itemVariants} className="inline-block">
-              <div className="px-6 py-2 rounded-full border border-secondary/30 bg-secondary/10 backdrop-blur-md glow-triple-cyan">
-                <span className="text-secondary font-mono text-sm tracking-wider uppercase flex items-center gap-3 font-bold">
-                  <span className="w-2 h-2 rounded-full bg-secondary animate-pulse-glow" />
-                  GPS-Verified Distribution
-                </span>
+            <motion.h1
+              variants={itemVariants}
+              className="text-5xl md:text-[5rem] font-display font-bold leading-tight tracking-tight mb-4"
+              style={{ letterSpacing: '-0.02em' }}
+            >
+              <span className="text-white drop-shadow-2xl block">Smarter Flyer Marketing.</span>
+              <span className="text-white drop-shadow-2xl block">GPS-Verified. Scan-Tracked.</span>
+            </motion.h1>
+
+            <motion.div 
+              variants={itemVariants}
+              className="flex flex-wrap items-center justify-center gap-6 md:gap-12 text-blue-200/80 font-medium text-lg md:text-xl"
+            >
+              <div className="flex items-center gap-3">
+                <Map className="w-6 h-6 text-secondary glow-triple-cyan" />
+                <span>Map your delivery zone.</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <BarChart3 className="w-6 h-6 text-primary glow-triple-blue" />
+                <span>See scan rates live.</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <Receipt className="w-6 h-6 text-purple-500 glow-triple-blue" />
+                <span>Know the cost before you commit.</span>
               </div>
             </motion.div>
 
-            <motion.h1
-              variants={itemVariants}
-              className="text-6xl md:text-[4.5rem] font-display font-black leading-tight tracking-tight"
-              style={{ letterSpacing: '-0.02em' }}
-            >
-              <span className="text-white drop-shadow-2xl">Target Real Homes.</span>
-              <br />
-              <span className="text-gradient-cyan-blue pb-4 block">
-                Verify Every Drop.
-              </span>
-            </motion.h1>
-
-            <motion.p
-              variants={itemVariants}
-              className="text-xl md:text-2xl text-muted-foreground max-w-3xl mx-auto font-light leading-relaxed"
-            >
-              The first flyer distribution platform with real-time GPS tracking, 
-              audience targeting, and verified proof of delivery.
-            </motion.p>
-
             <motion.div
               variants={itemVariants}
-              className="flex flex-col md:flex-row items-center justify-center gap-8 pt-10"
+              className="flex flex-col items-center justify-center gap-4 pt-8 w-full"
             >
               <Link href="/dashboard">
-                <Button size="lg" className="h-16 px-10 text-xl btn-primary-glow shine-effect rounded-lg font-bold tracking-wide group">
-                  Advertise My Business
-                  <ArrowRight className="ml-2 w-6 h-6 group-hover:translate-x-1 transition-transform" />
+                <Button size="lg" className="h-20 px-16 text-2xl btn-primary-glow shine-effect rounded-xl font-bold tracking-wide group relative overflow-visible border-2 border-primary/50">
+                  <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 opacity-100 z-0" />
+                  <span className="relative z-10 text-white drop-shadow-md">Advertise My Business</span>
+                  <div className="absolute -inset-1 rounded-xl bg-blue-500/30 blur-xl opacity-50 group-hover:opacity-100 transition-opacity z-[-1]" />
                 </Button>
               </Link>
+              
               <Link href="/contractor">
-                <Button size="lg" variant="outline" className="h-16 px-10 text-xl border-white/20 bg-white/5 hover:bg-white/10 hover:border-secondary/50 hover:text-secondary hover:shadow-[0_0_20px_rgba(6,182,212,0.3)] transition-all rounded-lg font-bold tracking-wide">
-                  Become a Contractor
-                </Button>
+                <a className="text-blue-300/70 hover:text-white transition-colors text-sm md:text-base mt-2 flex items-center gap-1 group">
+                  Looking to deliver flyers? Become a Contractor <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </a>
               </Link>
             </motion.div>
 
-            {/* Stats */}
+            {/* Interactive CamPlanning Mockup */}
             <motion.div
               variants={itemVariants}
-              className="grid grid-cols-2 md:grid-cols-4 gap-8 pt-24 border-t border-white/10 mt-24"
+              className="w-full max-w-5xl mt-16 relative"
             >
-              {[
-                { label: "Homes Reached", value: "1.2M+" },
-                { label: "Active Contractors", value: "500+" },
-                { label: "Campaigns", value: "850+" },
-                { label: "Delivery Rate", value: "99.8%" },
-              ].map((stat, i) => (
-                <div key={i} className="space-y-2 p-4 glass-card rounded-xl">
-                  <div className="text-4xl font-display font-bold text-white drop-shadow-md">{stat.value}</div>
-                  <div className="text-sm text-secondary font-mono uppercase tracking-widest font-bold">{stat.label}</div>
+              <div className="relative z-10 glass-card rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_50px_rgba(37,99,235,0.2)]">
+                {/* Header */}
+                <div className="h-12 border-b border-white/5 bg-black/40 px-6 flex items-center gap-3">
+                  <div className="w-6 h-6 rounded bg-primary/20 flex items-center justify-center">
+                    <Map className="w-4 h-4 text-primary" />
+                  </div>
+                  <span className="font-display font-semibold text-white tracking-wide">CamPlanning</span>
                 </div>
-              ))}
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 h-[450px]">
+                  {/* Left Panel */}
+                  <div className="bg-black/20 border-r border-white/5 p-6 flex flex-col gap-6">
+                    <div className="flex-1 bg-white/5 rounded-xl border border-white/5 relative group overflow-hidden flex items-center justify-center p-8">
+                      <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-transparent opacity-50" />
+                      <img 
+                        src="/assets/images/flyer-placeholder.png" 
+                        alt="Flyer Preview" 
+                        className="w-full h-auto rounded shadow-2xl transform group-hover:scale-105 transition-transform duration-500" 
+                      />
+                      <div className="absolute top-4 left-4 right-4 h-1 bg-white/10 rounded-full overflow-hidden">
+                        <div className="w-1/3 h-full bg-primary" />
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-center gap-3 px-4 py-3 bg-white/5 rounded-lg border border-white/5">
+                      <div className="w-8 h-8 rounded bg-blue-500/20 flex items-center justify-center">
+                        <Upload className="w-4 h-4 text-blue-400" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-white truncate">exampleflyer.png</p>
+                        <p className="text-xs text-muted-foreground">2.4 MB</p>
+                      </div>
+                    </div>
+
+                    <Button variant="outline" className="w-full border-white/10 bg-white/5 hover:bg-white/10 text-white h-12">
+                      Upload Flyer
+                    </Button>
+                  </div>
+
+                  {/* Right Panel - Map */}
+                  <div className="lg:col-span-2 relative bg-black/40 overflow-hidden">
+                     {/* Map Background Image simulation */}
+                     <div className="absolute inset-0 opacity-60">
+                        <img src="/assets/images/hero-map-bg.png" className="w-full h-full object-cover grayscale brightness-50" alt="" />
+                     </div>
+                     
+                     {/* Overlay Grid */}
+                     <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-20" />
+                     
+                     {/* Polygon Overlay */}
+                     <svg className="absolute inset-0 w-full h-full" style={{ filter: 'drop-shadow(0 0 10px #06b6d4)' }}>
+                        <polygon 
+                           points="150,100 450,80 550,250 350,350 180,280" 
+                           fill="rgba(6, 182, 212, 0.1)" 
+                           stroke="#06b6d4" 
+                           strokeWidth="3"
+                           className="animate-pulse"
+                        />
+                        {/* Waypoints */}
+                        <circle cx="150" cy="100" r="6" fill="#FCD34D" className="animate-bounce" style={{ animationDelay: '0s' }} />
+                        <circle cx="450" cy="80" r="6" fill="#FCD34D" className="animate-bounce" style={{ animationDelay: '0.2s' }} />
+                        <circle cx="550" cy="250" r="6" fill="#FCD34D" className="animate-bounce" style={{ animationDelay: '0.4s' }} />
+                        <circle cx="350" cy="350" r="6" fill="#FCD34D" className="animate-bounce" style={{ animationDelay: '0.6s' }} />
+                        <circle cx="180" cy="280" r="6" fill="#00D4FF" className="animate-pulse" />
+                     </svg>
+
+                     {/* Stats Overlay */}
+                     <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/90 via-black/60 to-transparent border-t border-white/5 backdrop-blur-sm">
+                        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                           <div className="flex items-center gap-8">
+                              <div>
+                                 <p className="flex items-center gap-2 text-xs text-blue-300/70 font-medium uppercase tracking-wider mb-1">
+                                    <Home className="w-3 h-3" /> Estimated Homes
+                                 </p>
+                                 <p className="text-2xl font-display font-bold text-white">3,100</p>
+                              </div>
+                              <div>
+                                 <p className="flex items-center gap-2 text-xs text-blue-300/70 font-medium uppercase tracking-wider mb-1">
+                                    <Layers className="w-3 h-3" /> Flyer Quantity
+                                 </p>
+                                 <p className="text-2xl font-display font-bold text-white">3,250</p>
+                              </div>
+                              <div>
+                                 <p className="flex items-center gap-2 text-xs text-blue-300/70 font-medium uppercase tracking-wider mb-1">
+                                    <DollarSign className="w-3 h-3" /> Estimated Total
+                                 </p>
+                                 <p className="text-2xl font-display font-bold text-secondary glow-triple-cyan">$1,500</p>
+                              </div>
+                           </div>
+                           
+                           <Button className="h-12 px-8 bg-gradient-to-r from-primary to-blue-600 hover:brightness-110 shadow-[0_0_20px_rgba(37,99,235,0.4)] border border-white/10 rounded-lg font-bold tracking-wide">
+                              Start Campaign
+                           </Button>
+                        </div>
+                     </div>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Glow behind the card */}
+              <div className="absolute -inset-4 bg-primary/20 rounded-[2rem] blur-3xl -z-10 opacity-30 animate-pulse" />
             </motion.div>
+
           </motion.div>
         </div>
       </section>
 
-      {/* Features Section */}
+      {/* Features Section - Keep existing but update spacing if needed */}
       <section id="features" className="py-24 relative overflow-hidden">
+        {/* ... (Keeping existing content for now as focus was on Hero) ... */}
         <div className="container mx-auto px-4 relative z-10">
           <div className="text-center max-w-3xl mx-auto mb-20 space-y-4">
             <h2 className="text-3xl md:text-5xl font-display font-bold">Precision Marketing</h2>
@@ -175,60 +268,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* How It Works */}
-      <section id="how-it-works" className="py-24 bg-black/20">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-5xl font-display font-bold mb-4">How It Works</h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-12 relative">
-            {/* Connector Line */}
-            <div className="hidden md:block absolute top-12 left-[16%] right-[16%] h-0.5 bg-gradient-to-r from-blue-500/20 via-cyan-500/50 to-purple-500/20 z-0" />
-
-            {[
-              {
-                step: "01",
-                title: "Create Campaign",
-                desc: "Upload your design, draw your target area on the map, and set your budget."
-              },
-              {
-                step: "02",
-                title: "We Distribute",
-                desc: "Verified contractors pick up your flyers and deliver them with GPS tracking."
-              },
-              {
-                step: "03",
-                title: "Track & Grow",
-                desc: "Watch real-time progress and analyze results with detailed heatmaps."
-              }
-            ].map((item, i) => (
-              <div key={i} className="relative z-10 flex flex-col items-center text-center">
-                <div className="w-24 h-24 rounded-2xl bg-background border border-white/10 shadow-xl flex items-center justify-center mb-8 relative group">
-                  <div className="absolute inset-0 bg-primary/10 rounded-2xl blur-lg group-hover:bg-primary/30 transition-all" />
-                  <span className="text-4xl font-display font-bold text-white relative z-10">{item.step}</span>
-                </div>
-                <h3 className="text-2xl font-bold mb-3 font-display">{item.title}</h3>
-                <p className="text-muted-foreground max-w-xs">{item.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="py-32 relative overflow-hidden">
-        <div className="absolute inset-0 bg-primary/5" />
-        <div className="container mx-auto px-4 relative z-10 text-center">
-          <h2 className="text-4xl md:text-6xl font-display font-bold mb-8">Ready to dominate your neighborhood?</h2>
-          <Link href="/dashboard">
-            <Button size="lg" className="h-16 px-12 text-xl bg-gradient-to-r from-primary to-secondary hover:brightness-110 shadow-lg shadow-primary/20 border-0">
-              Launch Your First Campaign
-            </Button>
-          </Link>
-        </div>
-      </section>
-
+      {/* Footer (Simplified) */}
       <footer className="py-12 border-t border-white/10 bg-background/50">
         <div className="container mx-auto px-4 text-center text-muted-foreground text-sm">
           <p>© 2026 FlyerFi. All rights reserved.</p>
