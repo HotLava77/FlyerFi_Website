@@ -33,16 +33,16 @@ export default function LandingPage() {
       <Navbar />
 
       {/* Hero Section */}
-      <section className="relative min-h-screen flex flex-col items-center justify-center pt-20 overflow-hidden">
+      <section className="relative min-h-screen flex flex-col items-center justify-center pt-20 overflow-hidden hero-no-overlay">
         <div className="absolute inset-0 z-0">
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/80 to-background z-10" />
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/80 to-background z-10 hidden" />
           <motion.img
             initial={{ scale: 1.1 }}
             animate={{ scale: 1.15 }}
             transition={{ duration: 20, repeat: Infinity, repeatType: "reverse", ease: "linear" }}
             src="/assets/images/hero-network-city.jpg"
             alt="Futuristic City Network"
-            className="w-full h-full object-cover opacity-80"
+            className="w-full h-full object-cover"
           />
         </div>
 

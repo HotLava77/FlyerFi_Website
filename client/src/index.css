@@ -286,4 +286,21 @@
     0%, 100% { box-shadow: 0 0 15px currentColor; }
     50% { box-shadow: 0 0 25px currentColor; }
   }
+
+  /* Hero Overlay Fix */
+  .hero-no-overlay {
+    position: relative;
+  }
+  
+  /* Override global overlays for this section */
+  .hero-no-overlay::before,
+  .hero-no-overlay::after {
+    display: none !important;
+  }
+
+  /* Clear the image overlay */
+  .hero-no-overlay .hero-bg-overlay {
+    background: transparent !important;
+    opacity: 0 !important;
+  }
 }
