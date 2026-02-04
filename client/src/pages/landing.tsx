@@ -1,7 +1,7 @@
 import { motion, Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
-import { ArrowRight, Map, BarChart3, Receipt, Upload, Play, Home, Layers, DollarSign } from "lucide-react";
+import { ArrowRight, Map, BarChart3, Receipt, Upload, Play, Home, Layers, DollarSign, ShieldCheck, Users } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { cn } from "@/lib/utils";
 
