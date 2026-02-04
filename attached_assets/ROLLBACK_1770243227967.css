@@ -1,0 +1,105 @@
+/* ============================================
+   EMERGENCY ROLLBACK CSS
+   This restores your original working CSS
+   ============================================ */
+
+/* RESTORE ORIGINAL BODY STYLES */
+body {
+  background-color: #0a0e1a;
+  /* Remove the background-image line if you added it */
+}
+
+/* RESTORE ORIGINAL OVERLAYS */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background-image: 
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 50px 50px;
+  pointer-events: none;
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: rgba(10, 14, 26, 0.85); /* RESTORED TO ORIGINAL 0.85 */
+  pointer-events: none;
+}
+
+/* ============================================
+   KEEP THESE - They were good additions
+   ============================================ */
+
+/* Text gradient with better glow */
+.text-gradient-cyan-blue {
+  background: linear-gradient(to right, #00D4FF, #3B82F6);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: 
+    drop-shadow(0 0 10px #00D4FF) 
+    drop-shadow(0 0 20px #00D4FF) 
+    drop-shadow(0 0 30px rgba(0, 212, 255, 0.5));
+}
+
+/* Button glows */
+.btn-primary-glow {
+  background: linear-gradient(to right, #3B82F6, #1d4ed8);
+  border: 2px solid #60A5FA;
+  box-shadow: 
+    0 0 20px rgba(59, 130, 246, 0.6),
+    0 0 40px rgba(59, 130, 246, 0.4),
+    0 0 60px rgba(59, 130, 246, 0.2);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary-glow:hover {
+  transform: translateY(-2px);
+  box-shadow: 
+    0 0 30px rgba(59, 130, 246, 0.8),
+    0 0 60px rgba(59, 130, 246, 0.6),
+    0 0 90px rgba(59, 130, 246, 0.4);
+}
+
+/* Glass cards */
+.glass-card {
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+}
+
+.glass-card:hover {
+  border: 1px solid rgba(59, 130, 246, 0.5);
+  box-shadow: 
+    0 0 20px rgba(59, 130, 246, 0.4),
+    0 0 40px rgba(59, 130, 246, 0.3),
+    0 0 60px rgba(59, 130, 246, 0.2);
+}
+
+/* Map polygon glow */
+.map-polygon-glow {
+  fill: rgba(0, 212, 255, 0.2);
+  stroke: #00D4FF;
+  stroke-width: 2;
+  filter: 
+    drop-shadow(0 0 10px #00D4FF)
+    drop-shadow(0 0 20px #00D4FF)
+    drop-shadow(0 0 30px rgba(0, 212, 255, 0.4));
+}
+
+/* Map markers */
+.map-marker-glow {
+  fill: #FCD34D;
+  filter: 
+    drop-shadow(0 0 8px #FCD34D)
+    drop-shadow(0 0 15px #FCD34D);
+}
