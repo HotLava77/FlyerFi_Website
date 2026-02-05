@@ -85,11 +85,17 @@ export default function LandingPage() {
               className="flex flex-col items-center justify-center gap-4 pt-8 w-full"
             >
               <Link href="/dashboard">
-                <Button size="lg" className="h-20 px-16 text-2xl btn-primary-glow shine-effect rounded-xl font-bold tracking-wide group relative overflow-visible border-2 border-primary/50">
-                  <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 opacity-100 z-0" />
-                  <span className="relative z-10 text-white drop-shadow-md">Advertise My Business</span>
-                  <div className="absolute -inset-1 rounded-xl bg-blue-500/30 blur-xl opacity-50 group-hover:opacity-100 transition-opacity z-[-1]" />
-                </Button>
+                <button
+                  className="
+                    advertise-button-exact
+                    font-mono font-bold
+                    text-white text-2xl tracking-wide
+                    px-14 py-5
+                    cursor-pointer
+                  "
+                >
+                  Advertise My Business
+                </button>
               </Link>
               
               <Link href="/contractor">

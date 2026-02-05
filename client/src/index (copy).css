@@ -1,0 +1,306 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@plugin "tailwindcss-animate";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  
+  --color-chart-1: hsl(var(--chart-1));
+  --color-chart-2: hsl(var(--chart-2));
+  --color-chart-3: hsl(var(--chart-3));
+  --color-chart-4: hsl(var(--chart-4));
+  --color-chart-5: hsl(var(--chart-5));
+  
+  --color-sidebar: hsl(var(--sidebar));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-primary: hsl(var(--sidebar-primary));
+  --color-sidebar-primary-foreground: hsl(var(--sidebar-primary-foreground));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-ring: hsl(var(--sidebar-ring));
+
+  --font-sans: "Space Mono", monospace;
+  --font-display: "Orbitron", sans-serif;
+  --font-mono: "Space Mono", monospace;
+  
+  --radius: 0.25rem;
+}
+
+/* 
+  FlyerFi Design System 
+  Theme: Dark futuristic tech aesthetic
+  Refined Palette based on Critical Requirements
+*/
+
+:root {
+  /* CRITICAL VISUAL REQUIREMENTS PALETTE */
+  /* --primary-blue: #3B82F6 -> 217 91% 60% */
+  /* --cyan-glow: #00D4FF -> 190 100% 50% */
+  /* --dark-bg: #0a0e1a -> 225 43% 7% */
+  /* --card-bg: rgba(15, 23, 42, 0.6) - handled in utility class */
+  /* --border-glow: rgba(59, 130, 246, 0.2) */
+  /* --text-primary: #F8FAFC -> 210 40% 98% */
+  /* --text-secondary: #CBD5E1 -> 215 25% 84% */
+
+  /* Default to Dark Mode values for this specific aesthetic */
+  --background: 225 43% 7%; /* #0a0e1a Dark Navy */
+  --foreground: 210 40% 98%;
+
+  --card: 225 43% 10%;
+  --card-foreground: 210 40% 98%;
+
+  --popover: 225 43% 7%;
+  --popover-foreground: 210 40% 98%;
+
+  --primary: 217 91% 60%; /* #3B82F6 Bright Blue */
+  --primary-foreground: 210 40% 98%;
+
+  --secondary: 190 100% 50%; /* #00D4FF Cyan Glow */
+  --secondary-foreground: 222.2 47.4% 11.2%;
+
+  --muted: 217.2 32.6% 17.5%;
+  --muted-foreground: 215 25% 84%;
+
+  --accent: 271 81% 56%; /* #9333ea Purple - kept as secondary accent */
+  --accent-foreground: 210 40% 98%;
+
+  --destructive: 0 62.8% 30.6%;
+  --destructive-foreground: 210 40% 98%;
+
+  --border: 217.2 32.6% 17.5%;
+  --input: 217.2 32.6% 17.5%;
+  --ring: 190 100% 50%; /* Cyan ring for glow */
+
+  --radius: 0.5rem;
+
+  --chart-1: 217 91% 60%;
+  --chart-2: 190 100% 50%;
+  --chart-3: 271 81% 56%;
+  --chart-4: 43 74% 66%;
+  --chart-5: 27 87% 67%;
+
+  --sidebar: 225 43% 5%;
+  --sidebar-foreground: 240 5% 96%;
+  --sidebar-primary: 217 91% 60%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 225 43% 12%;
+  --sidebar-accent-foreground: 240 5% 96%;
+  --sidebar-border: 225 43% 12%;
+  --sidebar-ring: 217 91% 60%;
+}
+
+.dark {
+  /* Same as root because we are enforcing dark mode for this aesthetic */
+  --background: 225 43% 7%;
+  --foreground: 210 40% 98%;
+  --card: 225 43% 10%;
+  --card-foreground: 210 40% 98%;
+  --popover: 225 43% 7%;
+  --popover-foreground: 210 40% 98%;
+  --primary: 217 91% 60%;
+  --primary-foreground: 210 40% 98%;
+  --secondary: 190 100% 50%;
+  --secondary-foreground: 222.2 47.4% 11.2%;
+  --muted: 217.2 32.6% 17.5%;
+  --muted-foreground: 215 25% 84%;
+  --accent: 271 81% 56%;
+  --accent-foreground: 210 40% 98%;
+  --destructive: 0 62.8% 30.6%;
+  --destructive-foreground: 210 40% 98%;
+  --border: 217.2 32.6% 17.5%;
+  --input: 217.2 32.6% 17.5%;
+  --ring: 190 100% 50%;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply font-sans antialiased bg-background text-foreground;
+    background-color: #0a0e1a;
+  }
+  
+  /* Background Overlay Patch */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    /* 1px subtle grid pattern, 3% opacity */
+    background-image: 
+      linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    background-size: 50px 50px;
+    z-index: -2;
+    pointer-events: none;
+  }
+
+  /* Parallax simulated dark overlay */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 14, 26, 0.85); /* 85% dark overlay */
+    z-index: -1;
+    pointer-events: none;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-display tracking-wide font-bold;
+  }
+}
+
+@layer utilities {
+  /* Critical Requirement: Glassmorphism */
+  .glass-card {
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(59, 130, 246, 0.2);
+    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+  }
+
+  .glass-card:hover {
+    border: 1px solid rgba(59, 130, 246, 0.5);
+    /* Shadow glow on hover */
+    box-shadow: 0 0 20px #3B82F6, 0 0 40px #3B82F6, 0 0 60px #3B82F6;
+  }
+
+  /* Critical Requirement: Triple Layer Glow */
+  .glow-triple-blue {
+    box-shadow: 
+      0 0 10px rgba(255, 255, 255, 0.2), /* Inner highlight */
+      0 0 20px rgba(59, 130, 246, 0.6),  /* Medium glow */
+      0 0 40px rgba(59, 130, 246, 0.3);  /* Outer glow */
+  }
+
+  .glow-triple-cyan {
+    box-shadow: 
+      0 0 10px rgba(255, 255, 255, 0.2),
+      0 0 20px rgba(0, 212, 255, 0.6),
+      0 0 40px rgba(0, 212, 255, 0.3);
+  }
+
+  /* Button Styles - Updated to match mockup patch */
+  .btn-primary-glow {
+    /* Primary Blue to Darker Blue Gradient */
+    background: linear-gradient(to right, #3B82F6, #1d4ed8);
+    border: 2px solid #60A5FA;
+    /* Initial Triple Glow */
+    box-shadow: 
+      0 0 20px rgba(59, 130, 246, 0.4),
+      0 0 40px rgba(59, 130, 246, 0.2),
+      0 0 60px rgba(59, 130, 246, 0.1);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-primary-glow:hover {
+    transform: translateY(-2px);
+    /* Intensified Hover Glow */
+    box-shadow: 0 0 30px #3B82F6, 0 0 60px #3B82F6;
+  }
+
+  /* Shine Animation - Updated */
+  .shine-effect::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -75%;
+    width: 100%;
+    height: 100%;
+    background: rgba(255, 255, 255, 0.3);
+    transform: skewX(-25deg);
+    transition: none; /* Controlled by animation on hover */
+  }
+
+  .shine-effect:hover::after {
+    animation: shine 0.6s linear;
+  }
+
+  @keyframes shine {
+    0% { transform: translateX(-75%) rotate(0deg) skewX(-25deg); }
+    100% { transform: translateX(200%) rotate(0deg) skewX(-25deg); }
+  }
+
+  /* Text Gradients - Updated to Cyan -> Blue + Drop Shadow Glow */
+  .text-gradient-cyan-blue {
+    background: linear-gradient(to right, #00D4FF, #3B82F6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 10px #00D4FF);
+  }
+
+  /* Map Animations */
+  @keyframes pulse-map {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(1.1); }
+  }
+
+  .animate-map-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pulse-map 2s ease-in-out infinite;
+  }
+
+  .animate-pulse-glow {
+    animation: pulse-glow 2s ease-in-out infinite;
+  }
+  
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 15px currentColor; }
+    50% { box-shadow: 0 0 25px currentColor; }
+  }
+
+  /* Hero Overlay Fix */
+  .hero-no-overlay {
+    position: relative;
+  }
+  
+  /* Override global overlays for this section */
+  .hero-no-overlay::before,
+  .hero-no-overlay::after {
+    display: none !important;
+  }
+
+  /* Clear the image overlay */
+  .hero-no-overlay .hero-bg-overlay {
+    background: transparent !important;
+    opacity: 0 !important;
+  }
+}

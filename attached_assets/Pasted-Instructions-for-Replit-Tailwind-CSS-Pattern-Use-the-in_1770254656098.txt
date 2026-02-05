@@ -1,0 +1,97 @@
+Instructions for Replit (Tailwind + CSS Pattern)
+✅ Use the industry-standard Tailwind + CSS approach
+
+Rule of thumb:
+
+Tailwind → spacing, font, layout, responsiveness
+
+CSS classes → complex visuals (neon, glow, glass, blur)
+
+Do not attempt to recreate multi-layer glow effects using Tailwind utilities alone.
+
+1️⃣ Add the glow class to index.css (global CSS)
+
+Add this once to the global stylesheet (inside Tailwind’s layers):
+
+@layer components {
+  .advertise-button-exact {
+    background: #3B82F6;
+    border: 3px solid rgba(147, 197, 253, 1);
+    border-radius: 16px;
+
+    box-shadow:
+      0 0 10px rgba(255, 255, 255, 0.9),
+      0 0 20px rgba(147, 197, 253, 1),
+      0 0 40px rgba(59, 130, 246, 0.8),
+      0 0 60px rgba(59, 130, 246, 0.6),
+      0 0 80px rgba(59, 130, 246, 0.5),
+      0 0 120px rgba(59, 130, 246, 0.3),
+      0 0 160px rgba(59, 130, 246, 0.2),
+      inset 0 2px 0 rgba(255, 255, 255, 0.4);
+
+    transition:
+      transform 0.3s ease,
+      box-shadow 0.3s ease,
+      background 0.3s ease;
+  }
+
+  .advertise-button-exact:hover {
+    transform: translateY(-2px);
+    background: #4F8FFF;
+
+    box-shadow:
+      0 0 15px rgba(255, 255, 255, 1),
+      0 0 30px rgba(147, 197, 253, 1),
+      0 0 50px rgba(59, 130, 246, 1),
+      0 0 80px rgba(59, 130, 246, 0.8),
+      0 0 120px rgba(59, 130, 246, 0.6),
+      0 0 180px rgba(59, 130, 246, 0.4),
+      0 0 240px rgba(59, 130, 246, 0.2),
+      inset 0 2px 0 rgba(255, 255, 255, 0.5);
+  }
+}
+
+
+This preserves Tailwind compatibility while allowing advanced visual effects.
+
+2️⃣ Use Tailwind for everything else in React (App.tsx or landing.tsx)
+✅ Correct React usage
+<button
+  className="
+    advertise-button-exact
+    font-mono font-bold
+    text-white text-2xl tracking-wide
+    px-14 py-5
+    cursor-pointer
+  "
+>
+  Advertise My Business
+</button>
+
+3️⃣ Why this approach is correct
+
+Tailwind handles typography, spacing, responsiveness
+
+CSS handles visual complexity
+
+No inline styles
+
+No Tailwind hacks
+
+Fully reusable component
+
+Matches the mock exactly
+
+Visual accuracy achieved:
+
+✔ Solid blue fill (no gradient interference)
+
+✔ Bright cyan/white edge to ignite glow
+
+✔ White inner core (critical for neon look)
+
+✔ Wide blue halo (up to 240px on hover)
+
+✔ Smooth lift + glow intensification
+
+This is the same pattern used in high-end SaaS hero CTAs and WebGL-inspired landing pages.
