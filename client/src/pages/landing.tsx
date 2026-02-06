@@ -33,7 +33,7 @@ export default function LandingPage() {
       <Navbar />
 
       {/* Hero Section */}
-      <section className="relative min-h-screen flex flex-col items-center justify-center pt-20 overflow-hidden hero-no-overlay">
+      <section className="relative min-h-screen flex flex-col items-center justify-center pt-20 pb-32 overflow-hidden hero-no-overlay">
         <div className="absolute inset-0 z-0">
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/80 to-background z-10 hidden" />
           <motion.img
@@ -51,7 +51,7 @@ export default function LandingPage() {
             variants={containerVariants}
             initial="hidden"
             animate="visible"
-            className="max-w-5xl mx-auto space-y-8 flex flex-col items-center"
+            className="max-w-5xl mx-auto space-y-8 flex flex-col items-center mt-[-80px]"
           >
             <motion.h1
               variants={itemVariants}
