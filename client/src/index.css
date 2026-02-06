@@ -304,40 +304,171 @@
     opacity: 0 !important;
   }
 
-  /* CUSTOM BUTTON FOR HERO */
-  .advertise-button-exact {
-    background: #3B82F6;
-    border: 3px solid rgba(147, 197, 253, 1);
-    border-radius: 16px;
-
-    box-shadow:
-      0 0 10px rgba(255, 255, 255, 0.9),
-      0 0 20px rgba(147, 197, 253, 1),
-      0 0 40px rgba(59, 130, 246, 0.8),
-      0 0 60px rgba(59, 130, 246, 0.6),
-      0 0 80px rgba(59, 130, 246, 0.5),
-      0 0 120px rgba(59, 130, 246, 0.3),
-      0 0 160px rgba(59, 130, 246, 0.2),
-      inset 0 2px 0 rgba(255, 255, 255, 0.4);
-
-    transition:
-      transform 0.3s ease,
-      box-shadow 0.3s ease,
-      background 0.3s ease;
+  /* CUSTOM BUTTON FOR HERO - NEW VERSION */
+  .button-container {
+    position: relative;
+    padding: 4px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, 
+        rgba(255, 255, 255, 0.9) 0%, 
+        rgba(100, 200, 255, 0.8) 25%, 
+        rgba(0, 150, 255, 0.7) 50%, 
+        rgba(150, 100, 255, 0.6) 75%, 
+        rgba(255, 100, 200, 0.5) 100%
+    );
+    box-shadow: 
+        0 0 15px rgba(0, 180, 255, 0.6),
+        0 0 30px rgba(0, 150, 255, 0.4),
+        0 0 45px rgba(100, 100, 255, 0.3),
+        0 0 60px rgba(150, 50, 200, 0.2),
+        inset 0 0 20px rgba(255, 255, 255, 0.1);
+    animation: borderGlow 3s ease-in-out infinite;
+    display: inline-block;
   }
 
-  .advertise-button-exact:hover {
-    transform: translateY(-2px);
-    background: #4F8FFF;
+  .button-inner-border {
+    position: relative;
+    padding: 3px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, 
+        rgba(0, 50, 100, 0.9) 0%, 
+        rgba(10, 30, 80, 0.95) 50%,
+        rgba(20, 20, 60, 0.9) 100%
+    );
+  }
 
-    box-shadow:
-      0 0 15px rgba(255, 255, 255, 1),
-      0 0 30px rgba(147, 197, 253, 1),
-      0 0 50px rgba(59, 130, 246, 1),
-      0 0 80px rgba(59, 130, 246, 0.8),
-      0 0 120px rgba(59, 130, 246, 0.6),
-      0 0 180px rgba(59, 130, 246, 0.4),
-      0 0 240px rgba(59, 130, 246, 0.2),
-      inset 0 2px 0 rgba(255, 255, 255, 0.5);
+  .advertise-button {
+    position: relative;
+    padding: 18px 80px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(180deg, 
+        rgba(20, 60, 120, 0.9) 0%, 
+        rgba(15, 40, 90, 0.95) 30%,
+        rgba(10, 25, 70, 0.98) 70%,
+        rgba(20, 30, 80, 0.9) 100%
+    );
+    cursor: pointer;
+    overflow: hidden;
+    transition: all 0.3s ease;
+    width: 100%;
+  }
+
+  .advertise-button::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 50%;
+    background: linear-gradient(180deg, 
+        rgba(100, 180, 255, 0.15) 0%, 
+        rgba(50, 100, 200, 0.05) 100%
+    );
+    pointer-events: none;
+  }
+
+  .advertise-button::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, 
+        transparent, 
+        rgba(255, 255, 255, 0.1), 
+        transparent
+    );
+    transition: left 0.5s ease;
+  }
+
+  .advertise-button:hover::after {
+    left: 100%;
+  }
+
+  .button-text {
+    position: relative;
+    font-size: 24px;
+    font-weight: 500;
+    font-style: italic;
+    color: #ffffff;
+    text-shadow: 
+        0 0 10px rgba(255, 255, 255, 0.5),
+        0 0 20px rgba(100, 200, 255, 0.3),
+        0 0 30px rgba(100, 150, 255, 0.2);
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+
+  .button-container:hover {
+    box-shadow: 
+        0 0 20px rgba(0, 200, 255, 0.8),
+        0 0 40px rgba(0, 150, 255, 0.6),
+        0 0 60px rgba(100, 100, 255, 0.5),
+        0 0 80px rgba(150, 50, 200, 0.3),
+        inset 0 0 30px rgba(255, 255, 255, 0.15);
+    transform: scale(1.02);
+  }
+
+  .button-container:active {
+    transform: scale(0.98);
+  }
+
+  @keyframes borderGlow {
+    0%, 100% {
+        box-shadow: 
+            0 0 15px rgba(0, 180, 255, 0.6),
+            0 0 30px rgba(0, 150, 255, 0.4),
+            0 0 45px rgba(100, 100, 255, 0.3),
+            0 0 60px rgba(150, 50, 200, 0.2);
+    }
+    50% {
+        box-shadow: 
+            0 0 20px rgba(0, 200, 255, 0.7),
+            0 0 40px rgba(0, 170, 255, 0.5),
+            0 0 55px rgba(120, 100, 255, 0.4),
+            0 0 70px rgba(180, 50, 220, 0.3);
+    }
+  }
+
+  /* Corner accents */
+  .corner {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    pointer-events: none;
+  }
+
+  .corner-tl {
+    top: -2px;
+    left: -2px;
+    border-top: 3px solid rgba(255, 255, 255, 0.9);
+    border-left: 3px solid rgba(255, 255, 255, 0.9);
+    border-radius: 12px 0 0 0;
+  }
+
+  .corner-tr {
+    top: -2px;
+    right: -2px;
+    border-top: 3px solid rgba(255, 255, 255, 0.8);
+    border-right: 3px solid rgba(255, 255, 255, 0.8);
+    border-radius: 0 12px 0 0;
+  }
+
+  .corner-bl {
+    bottom: -2px;
+    left: -2px;
+    border-bottom: 3px solid rgba(200, 150, 255, 0.7);
+    border-left: 3px solid rgba(200, 150, 255, 0.7);
+    border-radius: 0 0 0 12px;
+  }
+
+  .corner-br {
+    bottom: -2px;
+    right: -2px;
+    border-bottom: 3px solid rgba(255, 100, 200, 0.6);
+    border-right: 3px solid rgba(255, 100, 200, 0.6);
+    border-radius: 0 0 12px 0;
   }
 }

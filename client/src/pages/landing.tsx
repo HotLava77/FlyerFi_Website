@@ -36,15 +36,12 @@ export default function LandingPage() {
       <section className="relative min-h-screen flex flex-col items-center justify-center pt-20 overflow-hidden hero-no-overlay">
         <div className="absolute inset-0 z-0">
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/80 to-background z-10 hidden" />
-          <motion.video
+          <motion.img
             initial={{ scale: 1.1 }}
             animate={{ scale: 1.15 }}
             transition={{ duration: 20, repeat: Infinity, repeatType: "reverse", ease: "linear" }}
-            src="/assets/videos/hero-foreground.mp4"
-            autoPlay
-            loop
-            muted
-            playsInline
+            src="/assets/images/hero-network-city-v2.png"
+            alt="Futuristic City Network"
             className="w-full h-full object-cover"
           />
         </div>
@@ -88,17 +85,17 @@ export default function LandingPage() {
               className="flex flex-col items-center justify-center gap-4 pt-8 w-full"
             >
               <Link href="/dashboard">
-                <button
-                  className="
-                    advertise-button-exact
-                    font-mono font-bold
-                    text-white text-2xl tracking-wide
-                    px-14 py-5
-                    cursor-pointer
-                  "
-                >
-                  Advertise My Business
-                </button>
+                <div className="button-container">
+                  <div className="corner corner-tl"></div>
+                  <div className="corner corner-tr"></div>
+                  <div className="corner corner-bl"></div>
+                  <div className="corner corner-br"></div>
+                  <div className="button-inner-border">
+                    <button className="advertise-button">
+                      <span className="button-text">Advertise My Business</span>
+                    </button>
+                  </div>
+                </div>
               </Link>
               
               <Link href="/contractor">
