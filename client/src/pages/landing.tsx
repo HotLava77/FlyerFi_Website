@@ -1,11 +1,26 @@
-import { motion, Variants } from "framer-motion";
+import { motion, Variants, useInView } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { ArrowRight, Map, BarChart3, Receipt, Upload, Play, Home, Layers, DollarSign, ShieldCheck, Users } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { cn } from "@/lib/utils";
+import { useRef, useEffect } from "react";
 
 export default function LandingPage() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const videoSectionRef = useRef<HTMLElement>(null);
+  const isVideoInView = useInView(videoSectionRef, { amount: 0.5 });
+
+  useEffect(() => {
+    if (videoRef.current) {
+      if (isVideoInView) {
+        videoRef.current.play().catch(e => console.error("Video play failed:", e));
+      } else {
+        videoRef.current.pause();
+      }
+    }
+  }, [isVideoInView]);
+
   const containerVariants: Variants = {
     hidden: { opacity: 0 },
     visible: {
@@ -139,13 +154,14 @@ export default function LandingPage() {
       </section>
 
       {/* Reloop Video Section */}
-      <section className="w-full bg-black py-0">
+      <section ref={videoSectionRef} className="w-full bg-black py-0">
         <div className="w-full">
           <video 
-            autoPlay 
+            ref={videoRef}
             loop 
             muted 
             playsInline
+            preload="auto"
             className="w-full h-auto object-cover"
           >
             <source src="/assets/videos/reloop-video.mp4" type="video/mp4" />
