@@ -55,28 +55,46 @@ export default function LandingPage() {
           >
             <motion.h1
               variants={itemVariants}
-              className="text-[4.5rem] font-display font-black leading-tight tracking-tight mb-4"
-              style={{ letterSpacing: '-0.02em' }}
+              className="text-[4.5rem] font-display font-extrabold leading-tight tracking-tight mb-4"
+              style={{ letterSpacing: '-0.02em', color: '#fefefd', textShadow: '0 0 15px rgba(255, 255, 255, 0.2)' }}
             >
-              <span className="text-white drop-shadow-2xl block">Smarter Flyer Marketing.</span>
-              <span className="text-gradient-cyan-blue block mt-2">GPS-Verified. Scan-Tracked.</span>
+              Smarter Flyer Marketing.
             </motion.h1>
+
+            <motion.h2
+              variants={itemVariants}
+              className="text-5xl md:text-7xl font-display font-extrabold mb-8 tracking-tight"
+            >
+              <span style={{ color: '#eeabf9', textShadow: '0 0 20px rgba(206, 166, 247, 0.4)' }}>GPS-Verified,</span>
+              <br />
+              <span style={{ color: '#708bfc', textShadow: '0 0 20px rgba(112, 139, 252, 0.4)' }}>Scan-Tracked<span style={{ color: '#708bfc' }}>.</span></span>
+            </motion.h2>
 
             <motion.div 
               variants={itemVariants}
-              className="flex flex-wrap items-center justify-center gap-6 md:gap-12 text-blue-200/80 font-medium text-lg md:text-xl"
+              className="flex flex-wrap items-center justify-center gap-6 md:gap-12 font-medium text-lg md:text-xl"
             >
               <div className="flex items-center gap-3">
-                <Map className="w-6 h-6 text-secondary glow-triple-cyan" />
-                <span>Map your delivery zone.</span>
+                <div className="text-3xl" style={{ color: '#01b0f8' }}>
+                  <Map className="w-8 h-8" />
+                </div>
+                <span>Map your delivery zone</span>
               </div>
               <div className="flex items-center gap-3">
-                <BarChart3 className="w-6 h-6 text-primary glow-triple-blue" />
-                <span>See scan rates live.</span>
+                <div className="text-3xl" style={{ color: '#4972e6' }}>
+                   <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="2" y1="12" x2="22" y2="12"></line>
+                        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                    </svg>
+                </div>
+                <span>See scan rates live</span>
               </div>
               <div className="flex items-center gap-3">
-                <Receipt className="w-6 h-6 text-purple-500 glow-triple-blue" />
-                <span>Know the cost before you commit.</span>
+                <div className="text-3xl" style={{ color: '#25a7da' }}>
+                  <Receipt className="w-8 h-8" />
+                </div>
+                <span>Know the cost before you commit</span>
               </div>
             </motion.div>
 

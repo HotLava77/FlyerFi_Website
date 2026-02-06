@@ -54,8 +54,8 @@
   --color-sidebar-border: hsl(var(--sidebar-border));
   --color-sidebar-ring: hsl(var(--sidebar-ring));
 
-  --font-sans: "Space Mono", monospace;
-  --font-display: "Orbitron", sans-serif;
+  --font-sans: "Inter", "Space Mono", monospace;
+  --font-display: "Inter", sans-serif;
   --font-mono: "Space Mono", monospace;
   
   --radius: 0.25rem;

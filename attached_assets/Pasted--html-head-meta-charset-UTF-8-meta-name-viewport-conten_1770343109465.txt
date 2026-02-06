@@ -1,0 +1,81 @@
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #02040a;
+        }
+        .bg-hero {
+            background: linear-gradient(to bottom, rgba(2, 4, 10, 0.8), rgba(2, 4, 10, 0.9)), url('https://images.unsplash.com/photo-1475274047050-1d0c0975c63e?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80');
+            background-size: cover;
+            background-position: center;
+        }
+        .text-glow {
+            text-shadow: 0 0 15px rgba(255, 255, 255, 0.2);
+        }
+        .text-purple-glow {
+            text-shadow: 0 0 20px rgba(206, 166, 247, 0.4);
+        }
+        .text-blue-glow {
+            text-shadow: 0 0 20px rgba(112, 139, 252, 0.4);
+        }
+    </style>
+</head>
+<body class="bg-hero min-h-screen flex items-center justify-center text-white overflow-hidden">
+
+    <div class="max-w-6xl w-full px-4 text-center">
+        <!-- Main Heading -->
+        <h1 class="text-5xl md:text-7xl font-extrabold mb-2 tracking-tight text-glow" style="color: #fefefd;">
+            Smarter Flyer Marketing.
+        </h1>
+
+        <!-- Subheading -->
+        <h2 class="text-5xl md:text-7xl font-extrabold mb-16 tracking-tight">
+            <span class="text-purple-glow" style="color: #eeabf9;">GPS-Verified,</span>
+            <span class="text-blue-glow" style="color: #708bfc;">Scan-Tracked<span style="color: #708bfc;">.</span></span>
+        </h2>
+
+        <!-- Icon Row -->
+        <div class="flex flex-col md:flex-row items-center justify-center gap-8 md:gap-12">
+            
+            <!-- Map your delivery zone -->
+            <div class="flex items-center space-x-3">
+                <div class="text-3xl" style="color: #01b0f8;">
+                    <i class="fas fa-map-marker-alt"></i>
+                </div>
+                <span class="text-lg md:text-xl font-medium">Map your delivery zone</span>
+            </div>
+
+            <!-- See scan rates live -->
+            <div class="flex items-center space-x-3">
+                <div class="text-3xl" style="color: #4972e6;">
+                    <!-- Custom SVG for the mini QR/Globe symbol as seen in screenshot -->
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="2" y1="12" x2="22" y2="12"></line>
+                        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                    </svg>
+                </div>
+                <span class="text-lg md:text-xl font-medium">See scan rates live</span>
+            </div>
+
+            <!-- Know the cost before you commit -->
+            <div class="flex items-center space-x-3">
+                <div class="text-3xl" style="color: #25a7da;">
+                    <i class="far fa-envelope"></i>
+                </div>
+                <span class="text-lg md:text-xl font-medium">Know the cost before you commit</span>
+            </div>
+
+        </div>
+    </div>
+
+</body>
+</html>
