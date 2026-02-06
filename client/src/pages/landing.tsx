@@ -138,6 +138,22 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* Reloop Video Section */}
+      <section className="w-full bg-black py-0">
+        <div className="w-full">
+          <video 
+            autoPlay 
+            loop 
+            muted 
+            playsInline
+            className="w-full h-auto object-cover"
+          >
+            <source src="/assets/videos/reloop-video.mp4" type="video/mp4" />
+            Your browser does not support the video tag.
+          </video>
+        </div>
+      </section>
+
       {/* Features Section - Keep existing but update spacing if needed */}
       <section id="features" className="py-24 relative overflow-hidden">
         {/* ... (Keeping existing content for now as focus was on Hero) ... */}
