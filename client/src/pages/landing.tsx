@@ -124,7 +124,7 @@ export default function LandingPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 1, duration: 1 }}
-            className="absolute bottom-10 left-0 right-0 flex justify-center z-30"
+            className="absolute bottom-6 left-0 right-0 flex justify-center z-30"
           >
               <Link href="/contractor">
                 <a className="text-blue-300/70 hover:text-white transition-colors text-sm md:text-base mt-2 flex items-center gap-1 group">
