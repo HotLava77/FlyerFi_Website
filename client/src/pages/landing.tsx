@@ -66,11 +66,11 @@ export default function LandingPage() {
             variants={containerVariants}
             initial="hidden"
             animate="visible"
-            className="max-w-5xl mx-auto space-y-8 flex flex-col items-center mt-[-150px]"
+            className="max-w-5xl mx-auto space-y-8 flex flex-col items-center mt-0 md:mt-[-150px]"
           >
             <motion.h1
               variants={itemVariants}
-              className="text-[4.5rem] font-display font-extrabold leading-tight tracking-tight mb-4"
+              className="text-5xl md:text-[4.5rem] font-display font-extrabold leading-tight tracking-tight mb-4"
               style={{ letterSpacing: '-0.02em', color: '#fefefd', textShadow: '0 0 15px rgba(255, 255, 255, 0.2)' }}
             >
               Smarter Flyer Marketing.
@@ -78,7 +78,7 @@ export default function LandingPage() {
 
             <motion.h2
               variants={itemVariants}
-              className="text-5xl md:text-7xl font-display font-extrabold mb-8 tracking-tight"
+              className="text-3xl md:text-7xl font-display font-extrabold mb-8 tracking-tight"
             >
               <span style={{ color: '#eeabf9', textShadow: '0 0 20px rgba(206, 166, 247, 0.4)' }}>GPS-Verified,</span>
               <br />
