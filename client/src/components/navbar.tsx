@@ -18,12 +18,11 @@ export function Navbar() {
   }, []);
 
   const navLinks = [
-    { name: "How it Works", href: "/#how-it-works" },
+    { name: "How it Works", href: "/how-it-works" },
     { name: "Features", href: "/#features" },
-    { name: "Pricing", href: "/#pricing" },
   ];
 
-  if (location.startsWith("/dashboard") || location.startsWith("/contractor")) {
+  if (location.startsWith("/dashboard") || location.startsWith("/app") || location.startsWith("/admin")) {
     return null;
   }
 
@@ -35,44 +34,40 @@ export function Navbar() {
       )}
     >
       <div className="container mx-auto px-4 flex items-center justify-between">
-        <Link href="/">
-          <a className="flex items-center gap-2 group">
-            <div className="w-8 h-8 rounded bg-primary/20 flex items-center justify-center border border-primary/50 group-hover:neon-border-blue transition-all">
-              <MapPin className="w-5 h-5 text-primary" />
-            </div>
-            <span className="font-display font-bold text-xl tracking-wider text-white">
-              FLYER<span className="text-primary">FI</span>
-            </span>
-          </a>
+        <Link href="/" className="flex items-center gap-2 group">
+          <div className="w-8 h-8 rounded bg-primary/20 flex items-center justify-center border border-primary/50 group-hover:neon-border-blue transition-all">
+            <MapPin className="w-5 h-5 text-primary" />
+          </div>
+          <span className="font-display font-bold text-xl tracking-wider text-white">
+            FLYER<span className="text-primary">FI</span>
+          </span>
         </Link>
 
-        {/* Desktop Nav */}
         <div className="hidden md:flex items-center gap-8">
           {navLinks.map((link) => (
-            <a
+            <Link
               key={link.name}
               href={link.href}
               className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors hover:text-glow"
             >
               {link.name}
-            </a>
+            </Link>
           ))}
         </div>
 
         <div className="hidden md:flex items-center gap-4">
-          <Link href="/contractor">
+          <Link href="/login">
             <Button variant="ghost" className="hover:text-primary hover:bg-primary/10">
-              Contractor Login
+              Login
             </Button>
           </Link>
-          <Link href="/dashboard">
+          <Link href="/register">
             <Button className="bg-primary hover:bg-primary/90 text-white shadow-[0_0_15px_rgba(37,99,235,0.5)] border border-primary/50 font-display tracking-wide">
               Launch Campaign
             </Button>
           </Link>
         </div>
 
-        {/* Mobile Nav */}
         <Sheet>
           <SheetTrigger asChild className="md:hidden">
             <Button variant="ghost" size="icon">
@@ -82,21 +77,21 @@ export function Navbar() {
           <SheetContent side="right" className="bg-background/95 backdrop-blur-xl border-l border-white/10">
             <div className="flex flex-col gap-8 mt-10">
               {navLinks.map((link) => (
-                <a
+                <Link
                   key={link.name}
                   href={link.href}
                   className="text-lg font-medium hover:text-primary"
                 >
                   {link.name}
-                </a>
+                </Link>
               ))}
               <div className="flex flex-col gap-4 mt-4">
-                <Link href="/contractor">
+                <Link href="/login">
                   <Button variant="outline" className="w-full justify-start">
-                    Contractor Login
+                    Login
                   </Button>
                 </Link>
-                <Link href="/dashboard">
+                <Link href="/register">
                   <Button className="w-full bg-primary shadow-lg shadow-primary/25">
                     Launch Campaign
                   </Button>

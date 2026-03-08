@@ -1,16 +1,824 @@
 import type { Express } from "express";
-import { createServer, type Server } from "http";
+import type { Server } from "http";
+import passport from "passport";
+import bcrypt from "bcryptjs";
 import { storage } from "./storage";
+import { setupAuth, requireAuth, requireRole } from "./auth";
+import { setupWebSocket, sendToUser } from "./websocket";
+import {
+  registerClientSchema, registerContractorSchema, loginSchema,
+} from "@shared/schema";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  setupAuth(app);
+  setupWebSocket(httpServer);
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  app.post("/api/auth/register-client", async (req, res, next) => {
+    try {
+      const parsed = registerClientSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid input", errors: parsed.error.flatten() });
+      }
+      const { email, password, firstName, lastName, businessName } = parsed.data;
+
+      const existing = await storage.getUserByEmail(email);
+      if (existing) {
+        return res.status(409).json({ message: "Email already registered" });
+      }
+
+      const passwordHash = await bcrypt.hash(password, 10);
+      const user = await storage.createUser({
+        email, passwordHash, role: "client", firstName, lastName,
+      });
+      await storage.createClient({ userId: user.id, businessName });
+
+      req.login({ id: user.id, email: user.email, role: user.role, firstName: user.firstName, lastName: user.lastName }, (err) => {
+        if (err) return next(err);
+        res.json({ id: user.id, email: user.email, role: user.role, firstName: user.firstName, lastName: user.lastName });
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/auth/register-contractor", async (req, res, next) => {
+    try {
+      const parsed = registerContractorSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid input", errors: parsed.error.flatten() });
+      }
+      const { email, password, firstName, lastName, phone, city, state, zip, transportTypes } = parsed.data;
+
+      const existing = await storage.getUserByEmail(email);
+      if (existing) {
+        return res.status(409).json({ message: "Email already registered" });
+      }
+
+      const passwordHash = await bcrypt.hash(password, 10);
+      const user = await storage.createUser({
+        email, passwordHash, role: "contractor", firstName, lastName, phone,
+      });
+      await storage.createContractor({
+        userId: user.id, city, state, zip, transportTypes,
+      });
+
+      req.login({ id: user.id, email: user.email, role: user.role, firstName: user.firstName, lastName: user.lastName }, (err) => {
+        if (err) return next(err);
+        res.json({ id: user.id, email: user.email, role: user.role, firstName: user.firstName, lastName: user.lastName });
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/auth/login", (req, res, next) => {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: "Invalid input" });
+    }
+
+    passport.authenticate("local", (err: any, user: any, info: any) => {
+      if (err) return next(err);
+      if (!user) return res.status(401).json({ message: info?.message || "Invalid credentials" });
+      req.login(user, (err) => {
+        if (err) return next(err);
+        res.json(user);
+      });
+    })(req, res, next);
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    req.logout((err) => {
+      if (err) return res.status(500).json({ message: "Logout failed" });
+      res.json({ message: "Logged out" });
+    });
+  });
+
+  app.get("/api/auth/me", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+    const user = req.user!;
+    let profile: any = { ...user };
+
+    if (user.role === "client") {
+      const client = await storage.getClientByUserId(user.id);
+      profile.client = client;
+    } else if (user.role === "contractor") {
+      const contractor = await storage.getContractorByUserId(user.id);
+      profile.contractor = contractor;
+    }
+
+    res.json(profile);
+  });
+
+  app.get("/api/client/dashboard", requireAuth, requireRole("client"), async (req, res, next) => {
+    try {
+      const client = await storage.getClientByUserId(req.user!.id);
+      if (!client) return res.status(404).json({ message: "Client not found" });
+
+      const stats = await storage.getDashboardStats(client.id);
+      const recentCampaigns = await storage.getCampaignsByClientId(client.id);
+
+      res.json({ stats, recentCampaigns: recentCampaigns.slice(0, 5) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/campaigns", requireAuth, requireRole("client"), async (req, res, next) => {
+    try {
+      const client = await storage.getClientByUserId(req.user!.id);
+      if (!client) return res.status(404).json({ message: "Client not found" });
+
+      const campaign = await storage.createCampaign({
+        ...req.body,
+        clientId: client.id,
+      });
+      res.json(campaign);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/campaigns", requireAuth, requireRole("client"), async (req, res, next) => {
+    try {
+      const client = await storage.getClientByUserId(req.user!.id);
+      if (!client) return res.status(404).json({ message: "Client not found" });
+
+      const campaignList = await storage.getCampaignsByClientId(client.id);
+      res.json(campaignList);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/campaigns/:id", requireAuth, async (req, res, next) => {
+    try {
+      const campaign = await storage.getCampaign(req.params.id);
+      if (!campaign) return res.status(404).json({ message: "Campaign not found" });
+
+      const assignmentList = await storage.getAssignmentsByCampaignId(campaign.id);
+      const qrScanList = await storage.getQrScansByCampaignId(campaign.id);
+      const leadList = await storage.getLeadsByCampaignId(campaign.id);
+      const proofReport = await storage.getProofReportByCampaignId(campaign.id);
+
+      let gpsSessList: any[] = [];
+      for (const a of assignmentList) {
+        const sessions = await storage.getGpsSessionsByAssignmentId(a.id);
+        gpsSessList.push(...sessions);
+      }
+
+      res.json({ ...campaign, assignments: assignmentList, qrScans: qrScanList, leads: leadList, proofReport, gpsSessions: gpsSessList });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/campaigns/calculate-price", async (req, res) => {
+    const { flyerType, campaignType, printOrdered, hasQR, hasSMS, smsDripCount, estimatedHomes } = req.body;
+    const homes = estimatedHomes || 500;
+    const flyersNeeded = Math.ceil(homes * 1.1);
+
+    let baseCost = homes * 50;
+    if (flyerType === "door_hanger") baseCost += homes * 10;
+    if (printOrdered) baseCost += flyersNeeded * 8;
+    if (hasQR) baseCost += 4900;
+    if (hasSMS) baseCost += (smsDripCount || 1) <= 1 ? 2900 : smsDripCount <= 2 ? 5900 : 7900;
+
+    res.json({
+      estimatedHomes: homes,
+      flyersNeeded,
+      totalPriceCents: baseCost,
+      breakdown: {
+        delivery: homes * 50,
+        doorHanger: flyerType === "door_hanger" ? homes * 10 : 0,
+        printing: printOrdered ? flyersNeeded * 8 : 0,
+        qr: hasQR ? 4900 : 0,
+        sms: hasSMS ? ((smsDripCount || 1) <= 1 ? 2900 : smsDripCount <= 2 ? 5900 : 7900) : 0,
+      },
+    });
+  });
+
+  app.get("/api/campaigns/:id/analytics", requireAuth, async (req, res, next) => {
+    try {
+      const scans = await storage.getQrScansByCampaignId(req.params.id);
+      const leadList = await storage.getLeadsByCampaignId(req.params.id);
+      const conversionRate = scans.length > 0 ? (leadList.length / scans.length) * 100 : 0;
+      res.json({ scans, leads: leadList, conversionRate: Math.round(conversionRate * 10) / 10 });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/admin/dashboard-stats", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const stats = await storage.getAdminDashboardStats();
+      res.json(stats);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/admin/campaigns", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const filter = req.query.filter as string | undefined;
+      const campaignList = await storage.getCampaigns(filter);
+      res.json(campaignList);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/admin/campaigns/:id/assign", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const { contractorId, pickupLocation, pickupAddress, timeline, earningsCents, adminNotes } = req.body;
+      const campaign = await storage.getCampaign(req.params.id);
+      if (!campaign) return res.status(404).json({ message: "Campaign not found" });
+
+      const assignment = await storage.createAssignment({
+        campaignId: campaign.id,
+        contractorId,
+        contractorEarningsCents: earningsCents,
+        pickupLocation,
+        pickupAddress,
+        timeline,
+        adminNotes,
+      });
+
+      await storage.updateCampaign(campaign.id, { status: "assigned" });
+
+      const contractor = await storage.getContractor(contractorId);
+      if (contractor) {
+        await storage.createNotification({
+          userId: contractor.userId,
+          title: "New Job Assignment",
+          body: `You've been assigned to campaign: ${campaign.name}`,
+          type: "assignment",
+          link: `/app/jobs/${assignment.id}`,
+        });
+        sendToUser(contractor.userId, {
+          type: "notification",
+          title: "New Job Assignment",
+          body: `You've been assigned to: ${campaign.name}`,
+        });
+      }
+
+      res.json(assignment);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/admin/contractors", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const tab = req.query.tab as string | undefined;
+      const contractorList = await storage.getContractors(tab);
+      res.json(contractorList);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/admin/contractors/:id/approve", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const contractor = await storage.getContractor(req.params.id);
+      if (!contractor) return res.status(404).json({ message: "Contractor not found" });
+
+      await storage.updateContractor(contractor.id, { status: "approved" });
+      await storage.createWallet(contractor.id);
+
+      await storage.createNotification({
+        userId: contractor.userId,
+        title: "Application Approved!",
+        body: "Your contractor application has been approved. You can now accept jobs.",
+        type: "approval",
+        link: "/app",
+      });
+
+      sendToUser(contractor.userId, {
+        type: "notification",
+        title: "Application Approved!",
+        body: "Your contractor application has been approved!",
+      });
+
+      res.json({ message: "Contractor approved" });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/admin/contractors/:id/reject", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const contractor = await storage.getContractor(req.params.id);
+      if (!contractor) return res.status(404).json({ message: "Contractor not found" });
+
+      await storage.updateContractor(contractor.id, {
+        status: "rejected",
+        adminNotes: req.body.reason,
+      });
+
+      await storage.createNotification({
+        userId: contractor.userId,
+        title: "Application Update",
+        body: `Your application was not approved. Reason: ${req.body.reason || "Not specified"}`,
+        type: "rejection",
+      });
+
+      res.json({ message: "Contractor rejected" });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/admin/proof-submissions", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const campaignList = await storage.getCampaigns("proof_submitted");
+      res.json(campaignList);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/admin/proof-review/:campaignId", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const campaign = await storage.getCampaign(req.params.campaignId);
+      if (!campaign) return res.status(404).json({ message: "Campaign not found" });
+
+      const assignmentList = await storage.getAssignmentsByCampaignId(campaign.id);
+      let gpsSessList: any[] = [];
+      for (const a of assignmentList) {
+        const sessions = await storage.getGpsSessionsByAssignmentId(a.id);
+        gpsSessList.push(...sessions);
+      }
+      const proofReport = await storage.getProofReportByCampaignId(campaign.id);
+
+      res.json({ campaign, assignments: assignmentList, gpsSessions: gpsSessList, proofReport });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/admin/proof/:campaignId/approve", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const campaign = await storage.getCampaign(req.params.campaignId);
+      if (!campaign) return res.status(404).json({ message: "Campaign not found" });
+
+      await storage.updateCampaign(campaign.id, { status: "completed" });
+      const proofReport = await storage.getProofReportByCampaignId(campaign.id);
+      if (proofReport) {
+        await storage.updateProofReport(proofReport.id, { approvedAt: new Date() });
+      }
+
+      const assignmentList = await storage.getAssignmentsByCampaignId(campaign.id);
+      for (const a of assignmentList) {
+        const contractor = await storage.getContractor(a.contractorId);
+        if (contractor) {
+          const wallet = await storage.getWalletByContractorId(contractor.id);
+          if (wallet) {
+            await storage.updateWallet(wallet.id, {
+              balanceCents: wallet.balanceCents + a.contractorEarningsCents,
+              totalEarnedCents: wallet.totalEarnedCents + a.contractorEarningsCents,
+            });
+            await storage.createTransaction({
+              walletId: wallet.id,
+              type: "credit",
+              amountCents: a.contractorEarningsCents,
+              description: `Payment for campaign: ${campaign.name}`,
+              campaignId: campaign.id,
+            });
+          }
+          await storage.createNotification({
+            userId: contractor.userId,
+            title: "Proof Approved!",
+            body: `Your proof for "${campaign.name}" was approved. Payment credited to your wallet.`,
+            type: "proof_approved",
+            link: "/app/wallet",
+          });
+        }
+      }
+
+      res.json({ message: "Proof approved" });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/admin/proof/:campaignId/reject", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const campaign = await storage.getCampaign(req.params.campaignId);
+      if (!campaign) return res.status(404).json({ message: "Campaign not found" });
+
+      await storage.updateCampaign(campaign.id, { status: "proof_rejected" });
+      const proofReport = await storage.getProofReportByCampaignId(campaign.id);
+      if (proofReport) {
+        await storage.updateProofReport(proofReport.id, { rejectedAt: new Date(), rejectReason: req.body.reason });
+      }
+
+      res.json({ message: "More proof requested" });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/admin/withdrawals", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const status = req.query.status as string | undefined;
+      const withdrawalList = await storage.getWithdrawals(status);
+      res.json(withdrawalList);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/admin/withdrawals/:id/approve", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const withdrawal = await storage.updateWithdrawal(req.params.id, {
+        status: "approved",
+        resolvedAt: new Date(),
+      });
+      if (!withdrawal) return res.status(404).json({ message: "Withdrawal not found" });
+
+      const wallet = await getWalletById(withdrawal.walletId);
+      if (wallet) {
+        await storage.updateWallet(wallet.id, {
+          balanceCents: wallet.balanceCents - withdrawal.amountCents,
+        });
+        await storage.createTransaction({
+          walletId: wallet.id,
+          type: "debit",
+          amountCents: withdrawal.amountCents,
+          description: "Withdrawal approved",
+        });
+      }
+
+      res.json({ message: "Withdrawal approved" });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/admin/withdrawals/:id/reject", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      await storage.updateWithdrawal(req.params.id, {
+        status: "rejected",
+        resolvedAt: new Date(),
+        adminNotes: req.body.reason,
+      });
+      res.json({ message: "Withdrawal rejected" });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/contractor/profile", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const contractor = await storage.getContractorByUserId(req.user!.id);
+      if (!contractor) return res.status(404).json({ message: "Contractor not found" });
+      res.json(contractor);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.put("/api/contractor/profile", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const contractor = await storage.getContractorByUserId(req.user!.id);
+      if (!contractor) return res.status(404).json({ message: "Contractor not found" });
+
+      const { city, zip, transportTypes, isAvailable } = req.body;
+      const updated = await storage.updateContractor(contractor.id, {
+        ...(city && { city }),
+        ...(zip && { zip }),
+        ...(transportTypes && { transportTypes }),
+        ...(isAvailable !== undefined && { isAvailable }),
+      });
+      res.json(updated);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.put("/api/contractor/availability", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const contractor = await storage.getContractorByUserId(req.user!.id);
+      if (!contractor) return res.status(404).json({ message: "Contractor not found" });
+
+      const updated = await storage.updateContractor(contractor.id, { isAvailable: req.body.isAvailable });
+      res.json(updated);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/contractor/jobs", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const contractor = await storage.getContractorByUserId(req.user!.id);
+      if (!contractor) return res.status(404).json({ message: "Contractor not found" });
+
+      const assignmentList = await storage.getAssignmentsByContractorId(contractor.id);
+      const jobsWithCampaigns = await Promise.all(
+        assignmentList.map(async (a) => {
+          const campaign = await storage.getCampaign(a.campaignId);
+          return { ...a, campaign };
+        })
+      );
+
+      res.json(jobsWithCampaigns);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/contractor/jobs/:assignmentId", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const assignment = await storage.getAssignment(req.params.assignmentId);
+      if (!assignment) return res.status(404).json({ message: "Assignment not found" });
+
+      const campaign = await storage.getCampaign(assignment.campaignId);
+      const sessions = await storage.getGpsSessionsByAssignmentId(assignment.id);
+
+      res.json({ ...assignment, campaign, gpsSessions: sessions });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.put("/api/contractor/jobs/:assignmentId/accept", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const updated = await storage.updateAssignment(req.params.assignmentId, { acceptedAt: new Date() });
+      res.json(updated);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.put("/api/contractor/jobs/:assignmentId/reject", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const updated = await storage.updateAssignment(req.params.assignmentId, { rejectedAt: new Date() });
+      if (updated) {
+        await storage.updateCampaign(updated.campaignId, { status: "pending_assignment" });
+      }
+      res.json(updated);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/contractor/jobs/:assignmentId/start", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const assignment = await storage.getAssignment(req.params.assignmentId);
+      if (!assignment) return res.status(404).json({ message: "Assignment not found" });
+
+      const session = await storage.createGpsSession({
+        assignmentId: assignment.id,
+        startTime: new Date(),
+        dayNumber: 1,
+      });
+
+      await storage.updateAssignment(assignment.id, { startedAt: new Date() });
+      await storage.updateCampaign(assignment.campaignId, { status: "in_progress" });
+
+      res.json({ sessionId: session.id });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/contractor/jobs/:assignmentId/gps-ping", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const { lat, lng, speed, timestamp, sessionId } = req.body;
+      const session = await storage.getGpsSession(sessionId);
+      if (!session) return res.status(404).json({ message: "Session not found" });
+
+      const coords = (session.pathCoords || []) as Array<{ lat: number; lng: number; speed: number; timestamp: string }>;
+      coords.push({ lat, lng, speed: speed || 0, timestamp: timestamp || new Date().toISOString() });
+
+      const anomalies = (session.anomalyFlags || []) as Array<{ reason: string; timestamp: string }>;
+      if (speed && speed > 3.58) {
+        anomalies.push({ reason: `Speed exceeded 8mph (${(speed * 2.237).toFixed(1)}mph)`, timestamp: timestamp || new Date().toISOString() });
+      }
+
+      await storage.updateGpsSession(sessionId, { pathCoords: coords, anomalyFlags: anomalies });
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/contractor/jobs/:assignmentId/pause", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const { sessionId } = req.body;
+      await storage.updateGpsSession(sessionId, { endTime: new Date() });
+      const assignment = await storage.getAssignment(req.params.assignmentId);
+      if (assignment) {
+        await storage.updateCampaign(assignment.campaignId, { status: "paused" });
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/contractor/jobs/:assignmentId/resume", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const existingSessions = await storage.getGpsSessionsByAssignmentId(req.params.assignmentId);
+      const session = await storage.createGpsSession({
+        assignmentId: req.params.assignmentId,
+        startTime: new Date(),
+        dayNumber: existingSessions.length + 1,
+      });
+
+      const assignment = await storage.getAssignment(req.params.assignmentId);
+      if (assignment) {
+        await storage.updateCampaign(assignment.campaignId, { status: "in_progress" });
+      }
+
+      res.json({ sessionId: session.id });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/contractor/jobs/:assignmentId/end", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const { endPhotoUrl, notes, sessionId } = req.body;
+      const assignment = await storage.getAssignment(req.params.assignmentId);
+      if (!assignment) return res.status(404).json({ message: "Assignment not found" });
+
+      if (sessionId) {
+        const session = await storage.getGpsSession(sessionId);
+        if (session) {
+          const coords = (session.pathCoords || []) as Array<{ lat: number; lng: number; speed: number; timestamp: string }>;
+          let totalSpeed = 0, maxSpd = 0;
+          coords.forEach(c => { totalSpeed += c.speed; if (c.speed > maxSpd) maxSpd = c.speed; });
+          const avgSpd = coords.length > 0 ? totalSpeed / coords.length : 0;
+
+          await storage.updateGpsSession(sessionId, {
+            endTime: new Date(),
+            endPhotoUrl,
+            avgSpeed: avgSpd,
+            maxSpeed: maxSpd,
+          });
+        }
+      }
+
+      await storage.updateAssignment(assignment.id, { completedAt: new Date() });
+
+      const allSessions = await storage.getGpsSessionsByAssignmentId(assignment.id);
+      await storage.createProofReport({
+        campaignId: assignment.campaignId,
+        photoUrls: endPhotoUrl ? [endPhotoUrl] : [],
+        gpsSummary: {
+          totalSessions: allSessions.length,
+          totalPoints: allSessions.reduce((sum, s) => sum + ((s.pathCoords as any[])?.length || 0), 0),
+        },
+      });
+
+      await storage.updateCampaign(assignment.campaignId, { status: "proof_submitted" });
+
+      res.json({ message: "Campaign ended, proof submitted" });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/contractor/wallet", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const contractor = await storage.getContractorByUserId(req.user!.id);
+      if (!contractor) return res.status(404).json({ message: "Contractor not found" });
+
+      const wallet = await storage.getWalletByContractorId(contractor.id);
+      res.json(wallet || { balanceCents: 0, totalEarnedCents: 0 });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/contractor/wallet/transactions", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const contractor = await storage.getContractorByUserId(req.user!.id);
+      if (!contractor) return res.status(404).json({ message: "Contractor not found" });
+
+      const wallet = await storage.getWalletByContractorId(contractor.id);
+      if (!wallet) return res.json([]);
+
+      const txns = await storage.getTransactionsByWalletId(wallet.id);
+      res.json(txns);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/contractor/wallet/withdraw", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const contractor = await storage.getContractorByUserId(req.user!.id);
+      if (!contractor) return res.status(404).json({ message: "Contractor not found" });
+
+      const wallet = await storage.getWalletByContractorId(contractor.id);
+      if (!wallet) return res.status(400).json({ message: "No wallet found" });
+
+      const { amountCents } = req.body;
+      if (amountCents > wallet.balanceCents) {
+        return res.status(400).json({ message: "Insufficient balance" });
+      }
+
+      const withdrawal = await storage.createWithdrawal({ walletId: wallet.id, amountCents });
+      res.json(withdrawal);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/lp/:slug", async (req, res, next) => {
+    try {
+      const allCampaigns = await storage.getCampaigns();
+      const campaign = allCampaigns.find(c => c.landingPageSlug === req.params.slug);
+      if (!campaign || !campaign.landingPageData) {
+        return res.status(404).json({ message: "Landing page not found" });
+      }
+      res.json({ campaignId: campaign.id, ...campaign.landingPageData as any });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/lp/:slug/submit", async (req, res, next) => {
+    try {
+      const allCampaigns = await storage.getCampaigns();
+      const campaign = allCampaigns.find(c => c.landingPageSlug === req.params.slug);
+      if (!campaign) return res.status(404).json({ message: "Campaign not found" });
+
+      const { firstName, phone, email, optedInSms } = req.body;
+      await storage.createLead({
+        campaignId: campaign.id,
+        firstName,
+        phone,
+        email,
+        optedInSms: optedInSms || false,
+      });
+
+      res.json({ success: true, message: `Thanks ${firstName}!` });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/lp/:slug/scan", async (req, res, next) => {
+    try {
+      const allCampaigns = await storage.getCampaigns();
+      const campaign = allCampaigns.find(c => c.landingPageSlug === req.params.slug);
+      if (!campaign) return res.status(404).json({ message: "Campaign not found" });
+
+      await storage.createQrScan({
+        campaignId: campaign.id,
+        deviceType: req.body.deviceType,
+        ip: req.ip,
+      });
+
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/notifications", requireAuth, async (req, res, next) => {
+    try {
+      const notifs = await storage.getNotificationsByUserId(req.user!.id);
+      res.json(notifs);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.put("/api/notifications/:id/read", requireAuth, async (req, res, next) => {
+    try {
+      await storage.markNotificationRead(req.params.id);
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.put("/api/notifications/read-all", requireAuth, async (req, res, next) => {
+    try {
+      await storage.markAllNotificationsRead(req.user!.id);
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   return httpServer;
+}
+
+async function getWalletById(walletId: string) {
+  const { db } = await import("./db");
+  const { wallets } = await import("@shared/schema");
+  const { eq } = await import("drizzle-orm");
+  const [wallet] = await db.select().from(wallets).where(eq(wallets.id, walletId));
+  return wallet;
 }

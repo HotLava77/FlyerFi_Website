@@ -1,18 +1,244 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, boolean, real, timestamp, json, pgEnum } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+export const roleEnum = pgEnum("role", ["client", "contractor", "admin"]);
+export const contractorStatusEnum = pgEnum("contractor_status", [
+  "pending_review", "approved", "rejected", "suspended"
+]);
+export const campaignStatusEnum = pgEnum("campaign_status", [
+  "draft", "pending_assignment", "assigned", "in_progress",
+  "paused", "proof_submitted", "proof_rejected", "completed", "cancelled"
+]);
+export const withdrawalStatusEnum = pgEnum("withdrawal_status", [
+  "pending", "approved", "rejected"
+]);
+
 export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  role: roleEnum("role").notNull(),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  phone: text("phone"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const clients = pgTable("clients", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  userId: text("user_id").notNull().references(() => users.id),
+  businessName: text("business_name").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
+export const contractors = pgTable("contractors", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  userId: text("user_id").notNull().references(() => users.id),
+  status: contractorStatusEnum("status").default("pending_review").notNull(),
+  city: text("city").notNull(),
+  state: text("state").notNull().default("FL"),
+  zip: text("zip").notNull(),
+  transportTypes: json("transport_types").$type<string[]>().default([]),
+  idFrontUrl: text("id_front_url"),
+  idBackUrl: text("id_back_url"),
+  ssnOrEinDoc: text("ssn_or_ein_doc"),
+  insuranceDoc: text("insurance_doc"),
+  businessDoc: text("business_doc"),
+  adminNotes: text("admin_notes"),
+  isAvailable: boolean("is_available").default(false).notNull(),
+  reliabilityScore: real("reliability_score").default(100).notNull(),
+  totalJobsCompleted: integer("total_jobs_completed").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const campaigns = pgTable("campaigns", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  clientId: text("client_id").notNull().references(() => clients.id),
+  name: text("name").notNull(),
+  businessType: text("business_type").notNull(),
+  status: campaignStatusEnum("status").default("draft").notNull(),
+  flyerUrl: text("flyer_url"),
+  printOrdered: boolean("print_ordered").default(false).notNull(),
+  printQuantity: integer("print_quantity"),
+  deliveryAreaGeo: json("delivery_area_geo"),
+  areaType: text("area_type").default("polygon"),
+  estimatedHomes: integer("estimated_homes").default(0).notNull(),
+  flyersNeeded: integer("flyers_needed").default(0).notNull(),
+  totalPriceCents: integer("total_price_cents").default(0).notNull(),
+  scheduledDate: timestamp("scheduled_date"),
+  isRecurring: boolean("is_recurring").default(false).notNull(),
+  recurringFreq: text("recurring_freq"),
+  campaignType: text("campaign_type").default("residential").notNull(),
+  flyerType: text("flyer_type").default("flyer").notNull(),
+  hasQR: boolean("has_qr").default(false).notNull(),
+  qrUrl: text("qr_url"),
+  landingPageSlug: text("landing_page_slug").unique(),
+  landingPageData: json("landing_page_data"),
+  hasSms: boolean("has_sms").default(false).notNull(),
+  smsMessage: text("sms_message"),
+  smsDripCount: integer("sms_drip_count").default(1),
+  smsMmsUrl: text("sms_mms_url"),
+  stripePaymentId: text("stripe_payment_id"),
+  paidAt: timestamp("paid_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const assignments = pgTable("assignments", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  campaignId: text("campaign_id").notNull().references(() => campaigns.id),
+  contractorId: text("contractor_id").notNull().references(() => contractors.id),
+  contractorEarningsCents: integer("contractor_earnings_cents").notNull(),
+  pickupLocation: text("pickup_location").notNull(),
+  pickupAddress: text("pickup_address").notNull(),
+  timeline: text("timeline").notNull(),
+  adminNotes: text("admin_notes"),
+  acceptedAt: timestamp("accepted_at"),
+  rejectedAt: timestamp("rejected_at"),
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const gpsSessions = pgTable("gps_sessions", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  assignmentId: text("assignment_id").notNull().references(() => assignments.id),
+  startTime: timestamp("start_time").notNull(),
+  endTime: timestamp("end_time"),
+  startPhotoUrl: text("start_photo_url"),
+  endPhotoUrl: text("end_photo_url"),
+  pathCoords: json("path_coords").$type<Array<{lat: number, lng: number, speed: number, timestamp: string}>>().default([]),
+  totalSteps: integer("total_steps"),
+  avgSpeed: real("avg_speed"),
+  maxSpeed: real("max_speed"),
+  anomalyFlags: json("anomaly_flags").$type<Array<{reason: string, timestamp: string}>>().default([]),
+  dayNumber: integer("day_number").default(1).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const proofReports = pgTable("proof_reports", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  campaignId: text("campaign_id").notNull().references(() => campaigns.id),
+  approvedAt: timestamp("approved_at"),
+  rejectedAt: timestamp("rejected_at"),
+  rejectReason: text("reject_reason"),
+  pdfUrl: text("pdf_url"),
+  gpsSummary: json("gps_summary"),
+  photoUrls: json("photo_urls").$type<string[]>().default([]),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const qrScans = pgTable("qr_scans", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  campaignId: text("campaign_id").notNull().references(() => campaigns.id),
+  scannedAt: timestamp("scanned_at").defaultNow().notNull(),
+  deviceType: text("device_type"),
+  lat: real("lat"),
+  lng: real("lng"),
+  ip: text("ip"),
+});
+
+export const leads = pgTable("leads", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  campaignId: text("campaign_id").notNull().references(() => campaigns.id),
+  firstName: text("first_name").notNull(),
+  phone: text("phone").notNull(),
+  email: text("email"),
+  optedInSms: boolean("opted_in_sms").default(false).notNull(),
+  smsSent: integer("sms_sent").default(0).notNull(),
+  smsReplied: boolean("sms_replied").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const wallets = pgTable("wallets", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  contractorId: text("contractor_id").notNull().references(() => contractors.id),
+  balanceCents: integer("balance_cents").default(0).notNull(),
+  totalEarnedCents: integer("total_earned_cents").default(0).notNull(),
+});
+
+export const transactions = pgTable("transactions", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  walletId: text("wallet_id").notNull().references(() => wallets.id),
+  type: text("type").notNull(),
+  amountCents: integer("amount_cents").notNull(),
+  description: text("description").notNull(),
+  campaignId: text("campaign_id"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const withdrawals = pgTable("withdrawals", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  walletId: text("wallet_id").notNull().references(() => wallets.id),
+  amountCents: integer("amount_cents").notNull(),
+  status: withdrawalStatusEnum("status").default("pending").notNull(),
+  adminNotes: text("admin_notes"),
+  requestedAt: timestamp("requested_at").defaultNow().notNull(),
+  resolvedAt: timestamp("resolved_at"),
+});
+
+export const notifications = pgTable("notifications", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  userId: text("user_id").notNull().references(() => users.id),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  type: text("type").notNull(),
+  read: boolean("read").default(false).notNull(),
+  link: text("link"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
+export const insertClientSchema = createInsertSchema(clients).omit({ id: true, createdAt: true });
+export const insertContractorSchema = createInsertSchema(contractors).omit({ id: true, createdAt: true });
+export const insertCampaignSchema = createInsertSchema(campaigns).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertAssignmentSchema = createInsertSchema(assignments).omit({ id: true, createdAt: true });
+export const insertLeadSchema = createInsertSchema(leads).omit({ id: true, createdAt: true });
+export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
+
 export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type Client = typeof clients.$inferSelect;
+export type InsertClient = z.infer<typeof insertClientSchema>;
+export type Contractor = typeof contractors.$inferSelect;
+export type InsertContractor = z.infer<typeof insertContractorSchema>;
+export type Campaign = typeof campaigns.$inferSelect;
+export type InsertCampaign = z.infer<typeof insertCampaignSchema>;
+export type Assignment = typeof assignments.$inferSelect;
+export type InsertAssignment = z.infer<typeof insertAssignmentSchema>;
+export type GpsSession = typeof gpsSessions.$inferSelect;
+export type ProofReport = typeof proofReports.$inferSelect;
+export type QrScan = typeof qrScans.$inferSelect;
+export type Lead = typeof leads.$inferSelect;
+export type InsertLead = z.infer<typeof insertLeadSchema>;
+export type Wallet = typeof wallets.$inferSelect;
+export type Transaction = typeof transactions.$inferSelect;
+export type Withdrawal = typeof withdrawals.$inferSelect;
+export type Notification = typeof notifications.$inferSelect;
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+
+export const registerClientSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(6),
+  firstName: z.string().min(1),
+  lastName: z.string().min(1),
+  businessName: z.string().min(1),
+});
+
+export const registerContractorSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(6),
+  firstName: z.string().min(1),
+  lastName: z.string().min(1),
+  phone: z.string().min(1),
+  city: z.string().min(1),
+  state: z.string().default("FL"),
+  zip: z.string().min(5),
+  transportTypes: z.array(z.string()).default([]),
+});
+
+export const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+});

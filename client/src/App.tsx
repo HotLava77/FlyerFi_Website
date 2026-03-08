@@ -5,10 +5,30 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import LandingPage from "@/pages/landing";
-// We will create these pages next
+import BecomeContractor from "@/pages/public/BecomeContractor";
+import HowItWorks from "@/pages/public/HowItWorks";
+import LandingPageView from "@/pages/public/LandingPageView";
 import DashboardPage from "@/pages/dashboard"; 
 import CreateCampaignPage from "@/pages/create-campaign";
-import ContractorAppPage from "@/pages/contractor-app";
+import LoginPage from "@/pages/auth/login";
+import RegisterPage from "@/pages/auth/register";
+
+// Contractor Pages
+import ContractorHome from "@/pages/contractor/ContractorHome";
+import ContractorJobs from "@/pages/contractor/ContractorJobs";
+import ContractorJobDetail from "@/pages/contractor/ContractorJobDetail";
+import ContractorActiveJob from "@/pages/contractor/ContractorActiveJob";
+import ContractorWallet from "@/pages/contractor/ContractorWallet";
+import ContractorProfile from "@/pages/contractor/ContractorProfile";
+import ContractorOnboarding from "@/pages/contractor/ContractorOnboarding";
+
+// Admin Pages
+import AdminDashboard from "@/pages/admin/AdminDashboard";
+import AdminCampaigns from "@/pages/admin/AdminCampaigns";
+import AdminContractors from "@/pages/admin/AdminContractors";
+import AdminProofReview from "@/pages/admin/AdminProofReview";
+import AdminWithdrawals from "@/pages/admin/AdminWithdrawals";
+
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/600.css";
 import "@fontsource/inter/700.css";
@@ -18,9 +38,30 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={LandingPage} />
+      <Route path="/become-a-contractor" component={BecomeContractor} />
+      <Route path="/how-it-works" component={HowItWorks} />
+      <Route path="/lp/:slug" component={LandingPageView} />
+      <Route path="/login" component={LoginPage} />
+      <Route path="/register" component={RegisterPage} />
       <Route path="/dashboard" component={DashboardPage} />
       <Route path="/dashboard/create" component={CreateCampaignPage} />
-      <Route path="/contractor" component={ContractorAppPage} />
+      
+      {/* Contractor Routes */}
+      <Route path="/app" component={ContractorHome} />
+      <Route path="/app/jobs" component={ContractorJobs} />
+      <Route path="/app/jobs/:id" component={ContractorJobDetail} />
+      <Route path="/app/jobs/:id/active" component={ContractorActiveJob} />
+      <Route path="/app/wallet" component={ContractorWallet} />
+      <Route path="/app/profile" component={ContractorProfile} />
+      <Route path="/app/onboarding" component={ContractorOnboarding} />
+
+      {/* Admin Routes */}
+      <Route path="/admin" component={AdminDashboard} />
+      <Route path="/admin/campaigns" component={AdminCampaigns} />
+      <Route path="/admin/contractors" component={AdminContractors} />
+      <Route path="/admin/proof-review" component={AdminProofReview} />
+      <Route path="/admin/withdrawals" component={AdminWithdrawals} />
+
       <Route component={NotFound} />
     </Switch>
   );

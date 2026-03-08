@@ -1,7 +1,7 @@
 import { motion, Variants, useInView } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
-import { ArrowRight, Map, BarChart3, Receipt, Upload, Play, Home, Layers, DollarSign, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, Map, BarChart3, Receipt, Upload, Play, Home, Layers, DollarSign, ShieldCheck, Users, Check, X, MapPin } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { cn } from "@/lib/utils";
 import { useRef, useEffect } from "react";
@@ -141,13 +141,11 @@ export default function LandingPage() {
             transition={{ delay: 1, duration: 1 }}
             className="absolute bottom-2 left-0 right-0 flex justify-center z-30"
           >
-              <Link href="/contractor">
-                <a 
+              <Link href="/become-a-contractor"
                   className="hover:text-white transition-colors text-sm md:text-base mt-2 flex items-center gap-1 group font-medium"
                   style={{ color: '#fefefd', textShadow: '0 0 15px rgba(255, 255, 255, 0.2)' }}
                 >
                   Looking to deliver flyers? Become a Contractor <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                </a>
               </Link>
           </motion.div>
         </div>
@@ -227,10 +225,159 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Footer (Simplified) */}
+      {/* How It Works Section */}
+      <section className="py-24 relative overflow-hidden bg-background/80">
+        <div className="container mx-auto px-4">
+          <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
+            <h2 className="text-3xl md:text-5xl font-display font-bold">How It Works</h2>
+            <p className="text-lg text-muted-foreground">Three simple steps to smarter flyer marketing</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+            {[
+              {
+                step: "01",
+                title: "Draw Your Area",
+                desc: "Use our interactive map to draw your exact delivery zone. Get an instant price based on home density.",
+                color: "#01b0f8",
+              },
+              {
+                step: "02",
+                title: "We Handle Delivery",
+                desc: "A verified contractor GPS-tracks every single flyer delivery in real-time. No guesswork.",
+                color: "#4972e6",
+              },
+              {
+                step: "03",
+                title: "See Proof + Results",
+                desc: "Receive a GPS proof report, track QR scan analytics, and capture SMS leads — all from your dashboard.",
+                color: "#25a7da",
+              },
+            ].map((item, i) => (
+              <div key={i} className="relative p-8 rounded-xl bg-card/40 backdrop-blur-sm border border-white/5 text-center group hover:bg-card/60 transition-all">
+                <div className="text-6xl font-extrabold mb-4 opacity-20" style={{ color: item.color }}>{item.step}</div>
+                <h3 className="text-xl font-display font-semibold mb-3">{item.title}</h3>
+                <p className="text-muted-foreground leading-relaxed">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* VS Competitors Table */}
+      <section className="py-24 relative overflow-hidden">
+        <div className="container mx-auto px-4">
+          <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
+            <h2 className="text-3xl md:text-5xl font-display font-bold">Why Flyify?</h2>
+            <p className="text-lg text-muted-foreground">See how we compare to traditional methods</p>
+          </div>
+
+          <div className="max-w-5xl mx-auto overflow-x-auto">
+            <table className="w-full text-left border-collapse" data-testid="comparison-table">
+              <thead>
+                <tr className="border-b border-white/10">
+                  <th className="py-4 px-4 text-muted-foreground font-medium">Feature</th>
+                  <th className="py-4 px-4 text-center font-bold" style={{ color: '#708bfc' }}>Flyify</th>
+                  <th className="py-4 px-4 text-center text-muted-foreground font-medium">USPS EDDM</th>
+                  <th className="py-4 px-4 text-center text-muted-foreground font-medium">Valpak</th>
+                  <th className="py-4 px-4 text-center text-muted-foreground font-medium hidden md:table-cell">Generic</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  ["GPS Proof of Delivery", true, false, false, false],
+                  ["QR Scan Analytics", true, false, false, false],
+                  ["SMS/MMS Follow-Up", true, false, false, false],
+                  ["Custom Delivery Area", true, "Limited", false, "Limited"],
+                  ["Instant Price Calculator", true, false, false, false],
+                  ["Real-Time Dashboard", true, false, false, false],
+                  ["Recurring Campaigns", true, "Manual", "Manual", false],
+                ].map(([feature, ...vals], i) => (
+                  <tr key={i} className="border-b border-white/5 hover:bg-white/[0.02]">
+                    <td className="py-3 px-4 text-sm font-medium">{feature as string}</td>
+                    {(vals as (boolean | string)[]).map((val, j) => (
+                      <td key={j} className={`py-3 px-4 text-center ${j >= 3 ? "hidden md:table-cell" : ""}`}>
+                        {val === true ? (
+                          <Check className="w-5 h-5 mx-auto" style={{ color: '#708bfc' }} />
+                        ) : val === false ? (
+                          <X className="w-5 h-5 mx-auto text-white/20" />
+                        ) : (
+                          <span className="text-xs text-muted-foreground">{val}</span>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {/* Coverage Area */}
+      <section className="py-24 relative overflow-hidden bg-background/80">
+        <div className="container mx-auto px-4">
+          <div className="text-center max-w-3xl mx-auto mb-12 space-y-4">
+            <h2 className="text-3xl md:text-5xl font-display font-bold">Coverage Area</h2>
+            <p className="text-lg text-muted-foreground">Launching in Tampa Bay, FL — expanding soon</p>
+          </div>
+
+          <div className="max-w-4xl mx-auto">
+            <div className="flex flex-wrap justify-center gap-3 mb-8">
+              {["Tampa", "Riverview", "Brandon", "Lithia", "Wimauma", "Gibsonton"].map((city) => (
+                <div key={city} className="flex items-center gap-2 px-4 py-2 rounded-full bg-card/40 backdrop-blur-sm border border-white/10">
+                  <MapPin className="w-4 h-4" style={{ color: '#708bfc' }} />
+                  <span className="text-sm font-medium">{city}</span>
+                </div>
+              ))}
+            </div>
+            <div className="rounded-xl overflow-hidden border border-white/10 h-[300px] bg-card/20 flex items-center justify-center">
+              <div className="text-center text-muted-foreground">
+                <MapPin className="w-12 h-12 mx-auto mb-3 opacity-40" />
+                <p className="text-sm">Tampa Bay Service Area</p>
+                <p className="text-xs mt-1 opacity-60">Interactive map available in dashboard</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Dual CTA Section */}
+      <section className="py-0 relative overflow-hidden">
+        <div className="grid grid-cols-1 md:grid-cols-2">
+          <div className="p-12 md:p-16 flex flex-col justify-center items-center text-center" style={{ background: 'linear-gradient(135deg, #1a1f3a 0%, #0f1328 100%)' }}>
+            <h3 className="text-2xl md:text-3xl font-display font-bold mb-4">For Local Businesses</h3>
+            <p className="text-muted-foreground mb-6 max-w-md">Get GPS-verified flyer delivery with real-time tracking and QR analytics.</p>
+            <Link href="/register">
+              <Button className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-6 text-lg" data-testid="button-start-campaign">
+                Start Your First Campaign <ArrowRight className="ml-2 w-5 h-5" />
+              </Button>
+            </Link>
+          </div>
+          <div className="p-12 md:p-16 flex flex-col justify-center items-center text-center" style={{ background: 'linear-gradient(135deg, #0f1328 0%, #0a0e1f 100%)' }}>
+            <h3 className="text-2xl md:text-3xl font-display font-bold mb-4">For Contractors</h3>
+            <p className="text-muted-foreground mb-2 max-w-md">Set your schedule. Get paid per campaign.</p>
+            <p className="text-sm text-muted-foreground mb-6">Earn $40–$120 per delivery</p>
+            <Link href="/become-a-contractor">
+              <Button variant="outline" className="border-white/20 hover:bg-white/10 px-8 py-6 text-lg" data-testid="button-earn-delivering">
+                Earn Money Delivering <ArrowRight className="ml-2 w-5 h-5" />
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
       <footer className="py-12 border-t border-white/10 bg-background/50">
-        <div className="container mx-auto px-4 text-center text-muted-foreground text-sm">
-          <p>© 2026 FlyerFi. All rights reserved.</p>
+        <div className="container mx-auto px-4">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="flex flex-wrap items-center gap-6 text-sm text-muted-foreground">
+              <Link href="/how-it-works" className="hover:text-white transition-colors">How It Works</Link>
+              <Link href="/become-a-contractor" className="hover:text-white transition-colors">Become a Contractor</Link>
+              <Link href="/login" className="hover:text-white transition-colors">Login</Link>
+            </div>
+            <p className="text-muted-foreground text-sm">© 2025 Flyify LLC · Tampa, FL</p>
+          </div>
         </div>
       </footer>
     </div>
