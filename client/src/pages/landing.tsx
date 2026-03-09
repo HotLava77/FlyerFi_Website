@@ -102,27 +102,23 @@ export default function LandingPage() {
 
             <motion.div
               variants={itemVariants}
-              className="flex flex-col sm:flex-row items-center gap-3 pt-2"
+              className="flex flex-col items-center gap-4 pt-4"
             >
               <Link href="/dashboard">
-                <Button
-                  size="lg"
-                  className="h-12 px-8 text-sm font-semibold tracking-wide bg-blue-600 hover:bg-blue-500 text-white border border-blue-500/50 shadow-[0_0_24px_rgba(59,130,246,0.35)] hover:shadow-[0_0_32px_rgba(59,130,246,0.5)] transition-all duration-200 font-display"
-                  data-testid="button-start-campaign-hero"
-                >
-                  Start a Campaign
-                  <ArrowRight className="w-4 h-4 ml-2" />
-                </Button>
+                <div className="button-container" data-testid="button-start-campaign-hero">
+                  <div className="corner corner-tl"></div>
+                  <div className="corner corner-tr"></div>
+                  <div className="corner corner-bl"></div>
+                  <div className="corner corner-br"></div>
+                  <div className="button-inner-border">
+                    <button className="advertise-button">
+                      <span className="button-text">Advertise My Business</span>
+                    </button>
+                  </div>
+                </div>
               </Link>
-              <a href="#how-it-works">
-                <Button
-                  size="lg"
-                  variant="ghost"
-                  className="h-12 px-8 text-sm font-medium text-white/70 hover:text-white hover:bg-white/8 border border-white/10 hover:border-white/20 transition-all duration-200"
-                  data-testid="button-how-it-works"
-                >
-                  See How It Works
-                </Button>
+              <a href="#how-it-works" className="text-xs text-white/40 hover:text-white/70 transition-colors font-medium tracking-wide uppercase" data-testid="button-how-it-works">
+                See How It Works
               </a>
             </motion.div>
 
