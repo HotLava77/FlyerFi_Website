@@ -75,22 +75,20 @@ export default function LandingPage() {
 
             <motion.h1
               variants={itemVariants}
-              className="font-display font-extrabold leading-[1.05] tracking-tight"
-              style={{ fontSize: "clamp(2.6rem, 7vw, 5.5rem)" }}
+              className="text-5xl md:text-[4.5rem] font-display font-extrabold leading-tight tracking-tight mb-4"
+              style={{ letterSpacing: '-0.02em', color: '#fefefd', textShadow: '0 0 15px rgba(255, 255, 255, 0.2)' }}
             >
-              <span className="text-white">Your Flyers.</span>
-              <br />
-              <span
-                style={{
-                  background: "linear-gradient(135deg, #60a5fa 0%, #3b82f6 40%, #06b6d4 100%)",
-                  WebkitBackgroundClip: "text",
-                  WebkitTextFillColor: "transparent",
-                  backgroundClip: "text",
-                }}
-              >
-                Delivered. Proven.
-              </span>
+              Smarter Flyer Marketing.
             </motion.h1>
+
+            <motion.h2
+              variants={itemVariants}
+              className="text-3xl md:text-7xl font-display font-extrabold mb-4 tracking-tight"
+            >
+              <span style={{ color: '#eeabf9', textShadow: '0 0 20px rgba(206, 166, 247, 0.4)' }}>GPS-Verified,</span>
+              <br />
+              <span style={{ color: '#708bfc', textShadow: '0 0 20px rgba(112, 139, 252, 0.4)' }}>Scan-Tracked<span style={{ color: '#708bfc' }}>.</span></span>
+            </motion.h2>
 
             <motion.p
               variants={itemVariants}
@@ -127,15 +125,15 @@ export default function LandingPage() {
               className="flex flex-wrap items-center justify-center gap-3 pt-4"
             >
               {[
-                { icon: MapPin,      label: "Draw your delivery zone" },
-                { icon: ShieldCheck, label: "GPS-verified every delivery" },
-                { icon: BarChart3,   label: "QR scan analytics included" },
-              ].map(({ icon: Icon, label }) => (
+                { icon: MapPin,      label: "Draw your delivery zone", color: "#01b0f8" },
+                { icon: ShieldCheck, label: "GPS-verified every delivery", color: "#4972e6" },
+                { icon: BarChart3,   label: "QR scan analytics included", color: "#25a7da" },
+              ].map(({ icon: Icon, label, color }) => (
                 <div
                   key={label}
                   className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/5 backdrop-blur-sm border border-white/10 text-white/60 text-xs font-medium"
                 >
-                  <Icon className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
+                  <Icon className="w-3.5 h-3.5 flex-shrink-0" style={{ color }} />
                   {label}
                 </div>
               ))}
