@@ -1,0 +1,1429 @@
+🚀 PHASE 2: Contractor Features - Complete Build
+Phase 2 Overview:
+
+Real-time GPS tracking with live map updates
+Photo upload for proof of delivery
+Stripe Connect ACH integration for contractor payouts
+Enhanced job acceptance workflow
+Wallet functionality with transaction history
+
+
+PHASE 2.1: GPS Tracking Enhancement - Real-Time Active Job
+FILE: client/src/pages/contractor/active-job.tsx
+Replace entire file with production-ready GPS tracking:
+typescriptimport { useState, useEffect, useRef } from "react";
+import { useRoute, useLocation } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { MapContainer, TileLayer, Polyline, Marker, Popup } from "react-leaflet";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Navigation, Pause, Play, CheckCircle, MapPin, Clock, Activity } from "lucide-react";
+import { ContractorLayout } from "@/components/contractor-layout";
+import type { LatLngExpression } from "leaflet";
+import "leaflet/dist/leaflet.css";
+
+interface JobDetails {
+  id: string;
+  campaignName: string;
+  pickupLocation: string;
+  deliveryAreaGeo: any;
+  estimatedHomes: number;
+  earningsCents: number;
+  status: string;
+}
+
+interface GpsPoint {
+  lat: number;
+  lng: number;
+  timestamp: string;
+}
+
+export default function ContractorActiveJob() {
+  const [, params] = useRoute("/app/jobs/:id/active");
+  const [, setLocation] = useLocation();
+  const jobId = params?.id;
+
+  const [isTracking, setIsTracking] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [gpsPath, setGpsPath] = useState<GpsPoint[]>([]);
+  const [currentPosition, setCurrentPosition] = useState<{ lat: number; lng: number } | null>(null);
+  const [distanceTraveled, setDistanceTraveled] = useState(0);
+  const [flyersDelivered, setFlyersDelivered] = useState(0);
+  const [startTime, setStartTime] = useState<Date | null>(null);
+  const [elapsedTime, setElapsedTime] = useState(0);
+
+  const watchIdRef = useRef<number | null>(null);
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Fetch job details
+  const { data: job, isLoading } = useQuery<JobDetails>({
+    queryKey: ["contractor-job", jobId],
+    queryFn: async () => {
+      const res = await fetch(`/api/contractor/jobs/${jobId}`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to fetch job");
+      return res.json();
+    },
+    enabled: !!jobId,
+  });
+
+  // GPS ping mutation - send location to server
+  const gpsPingMutation = useMutation({
+    mutationFn: async (position: { lat: number; lng: number }) => {
+      const res = await fetch(`/api/contractor/jobs/${jobId}/gps-ping`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lat: position.lat,
+          lng: position.lng,
+          timestamp: new Date().toISOString(),
+        }),
+      });
+      if (!res.ok) throw new Error("GPS ping failed");
+      return res.json();
+    },
+  });
+
+  // Complete job mutation
+  const completeJobMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/contractor/jobs/${jobId}/complete`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          gpsPath,
+          totalDistanceMeters: distanceTraveled,
+          flyersDelivered,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to complete job");
+      return res.json();
+    },
+    onSuccess: () => {
+      stopTracking();
+      setLocation("/app/jobs");
+    },
+  });
+
+  // Calculate distance between two GPS points (Haversine formula)
+  const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+    const R = 6371000; // Earth's radius in meters
+    const φ1 = (lat1 * Math.PI) / 180;
+    const φ2 = (lat2 * Math.PI) / 180;
+    const Δφ = ((lat2 - lat1) * Math.PI) / 180;
+    const Δλ = ((lon2 - lon1) * Math.PI) / 180;
+
+    const a =
+      Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+      Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+    return R * c; // Distance in meters
+  };
+
+  // Start GPS tracking
+  const startTracking = () => {
+    if (!navigator.geolocation) {
+      alert("Geolocation is not supported by your browser");
+      return;
+    }
+
+    setIsTracking(true);
+    setIsPaused(false);
+    setStartTime(new Date());
+
+    // Start elapsed time counter
+    intervalRef.current = setInterval(() => {
+      setElapsedTime((prev) => prev + 1);
+    }, 1000);
+
+    // Watch position with high accuracy
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (position) => {
+        const newPoint: GpsPoint = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          timestamp: new Date().toISOString(),
+        };
+
+        setCurrentPosition({ lat: newPoint.lat, lng: newPoint.lng });
+
+        if (!isPaused) {
+          setGpsPath((prev) => {
+            const updatedPath = [...prev, newPoint];
+
+            // Calculate distance from last point
+            if (prev.length > 0) {
+              const lastPoint = prev[prev.length - 1];
+              const distance = calculateDistance(
+                lastPoint.lat,
+                lastPoint.lng,
+                newPoint.lat,
+                newPoint.lng
+              );
+              setDistanceTraveled((prevDist) => prevDist + distance);
+            }
+
+            return updatedPath;
+          });
+
+          // Send GPS ping to server every 10 seconds
+          if (gpsPath.length % 10 === 0) {
+            gpsPingMutation.mutate({ lat: newPoint.lat, lng: newPoint.lng });
+          }
+        }
+      },
+      (error) => {
+        console.error("GPS error:", error);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 5000,
+        maximumAge: 0,
+      }
+    );
+  };
+
+  // Pause tracking
+  const pauseTracking = () => {
+    setIsPaused(true);
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+    }
+  };
+
+  // Resume tracking
+  const resumeTracking = () => {
+    setIsPaused(false);
+    intervalRef.current = setInterval(() => {
+      setElapsedTime((prev) => prev + 1);
+    }, 1000);
+  };
+
+  // Stop tracking
+  const stopTracking = () => {
+    setIsTracking(false);
+    setIsPaused(false);
+
+    if (watchIdRef.current !== null) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+  };
+
+  // Format elapsed time
+  const formatTime = (seconds: number): string => {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      stopTracking();
+    };
+  }, []);
+
+  if (isLoading) {
+    return (
+      <ContractorLayout>
+        <div className="flex items-center justify-center h-64">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+        </div>
+      </ContractorLayout>
+    );
+  }
+
+  if (!job) {
+    return (
+      <ContractorLayout>
+        <div className="text-center py-12">
+          <p style={{ color: "#fefefd" }}>Job not found</p>
+        </div>
+      </ContractorLayout>
+    );
+  }
+
+  const pathCoordinates: LatLngExpression[] = gpsPath.map((point) => [point.lat, point.lng]);
+  const mapCenter: LatLngExpression = currentPosition
+    ? [currentPosition.lat, currentPosition.lng]
+    : [27.9506, -82.4572]; // Tampa Bay default
+
+  return (
+    <ContractorLayout>
+      <div className="space-y-6">
+        {/* Header */}
+        <div>
+          <h1 className="text-3xl font-extrabold" style={{ color: "#fefefd" }}>
+            Active Delivery
+          </h1>
+          <p className="text-lg mt-2" style={{ color: "rgba(254, 254, 253, 0.6)" }}>
+            {job.campaignName}
+          </p>
+        </div>
+
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <Card className="glass-card border-0">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3">
+                <Clock className="h-5 w-5" style={{ color: "#01b0f8" }} />
+                <div>
+                  <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>
+                    Elapsed Time
+                  </p>
+                  <p className="text-xl font-bold" style={{ color: "#fefefd" }}>
+                    {formatTime(elapsedTime)}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="glass-card border-0">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3">
+                <Navigation className="h-5 w-5" style={{ color: "#4972e6" }} />
+                <div>
+                  <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>
+                    Distance
+                  </p>
+                  <p className="text-xl font-bold" style={{ color: "#fefefd" }}>
+                    {(distanceTraveled / 1000).toFixed(2)} km
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="glass-card border-0">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3">
+                <MapPin className="h-5 w-5" style={{ color: "#25a7da" }} />
+                <div>
+                  <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>
+                    Flyers Delivered
+                  </p>
+                  <p className="text-xl font-bold" style={{ color: "#fefefd" }}>
+                    {flyersDelivered} / {job.estimatedHomes}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="glass-card border-0">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3">
+                <Activity className="h-5 w-5" style={{ color: "#eeabf9" }} />
+                <div>
+                  <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>
+                    Status
+                  </p>
+                  <p className="text-xl font-bold" style={{ color: isTracking && !isPaused ? "#10B981" : "#F59E0B" }}>
+                    {isTracking ? (isPaused ? "Paused" : "Active") : "Not Started"}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Map */}
+        <Card className="glass-card border-0">
+          <CardHeader>
+            <CardTitle style={{ color: "#fefefd" }}>Live GPS Tracking</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[500px] rounded-lg overflow-hidden">
+              <MapContainer center={mapCenter} zoom={14} style={{ height: "100%", width: "100%" }}>
+                <TileLayer
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                />
+                
+                {/* GPS Path */}
+                {pathCoordinates.length > 1 && (
+                  <Polyline positions={pathCoordinates} color="#3B82F6" weight={4} />
+                )}
+
+                {/* Current Position Marker */}
+                {currentPosition && (
+                  <Marker position={[currentPosition.lat, currentPosition.lng]}>
+                    <Popup>
+                      <div style={{ color: "#0a0e1a" }}>
+                        <p className="font-bold">Current Location</p>
+                        <p className="text-sm">
+                          {currentPosition.lat.toFixed(6)}, {currentPosition.lng.toFixed(6)}
+                        </p>
+                      </div>
+                    </Popup>
+                  </Marker>
+                )}
+              </MapContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Controls */}
+        <div className="flex items-center justify-between gap-4">
+          {/* Flyer Counter */}
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => setFlyersDelivered((prev) => Math.max(0, prev - 1))}
+              className="px-4 py-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 transition-colors"
+              style={{ color: "#EF4444" }}
+              disabled={flyersDelivered === 0}
+            >
+              -
+            </button>
+            <span className="text-2xl font-bold" style={{ color: "#fefefd" }}>
+              {flyersDelivered}
+            </span>
+            <button
+              onClick={() => setFlyersDelivered((prev) => Math.min(job.estimatedHomes, prev + 1))}
+              className="px-4 py-2 rounded-lg bg-green-500/20 hover:bg-green-500/30 transition-colors"
+              style={{ color: "#10B981" }}
+              disabled={flyersDelivered >= job.estimatedHomes}
+            >
+              +
+            </button>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex items-center gap-4">
+            {!isTracking ? (
+              <div className="button-container">
+                <div className="corner corner-tl"></div>
+                <div className="corner corner-tr"></div>
+                <div className="corner corner-bl"></div>
+                <div className="corner corner-br"></div>
+                <div className="button-inner-border">
+                  <button
+                    onClick={startTracking}
+                    className="advertise-button flex items-center gap-2"
+                    style={{ padding: "14px 32px" }}
+                  >
+                    <Play className="h-5 w-5" />
+                    Start Delivery
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {isPaused ? (
+                  <button
+                    onClick={resumeTracking}
+                    className="flex items-center gap-2 px-6 py-3 rounded-lg bg-green-500/20 hover:bg-green-500/30 transition-colors"
+                    style={{ color: "#10B981" }}
+                  >
+                    <Play className="h-5 w-5" />
+                    Resume
+                  </button>
+                ) : (
+                  <button
+                    onClick={pauseTracking}
+                    className="flex items-center gap-2 px-6 py-3 rounded-lg bg-yellow-500/20 hover:bg-yellow-500/30 transition-colors"
+                    style={{ color: "#F59E0B" }}
+                  >
+                    <Pause className="h-5 w-5" />
+                    Pause
+                  </button>
+                )}
+
+                <div className="button-container">
+                  <div className="corner corner-tl"></div>
+                  <div className="corner corner-tr"></div>
+                  <div className="corner corner-bl"></div>
+                  <div className="corner corner-br"></div>
+                  <div className="button-inner-border">
+                    <button
+                      onClick={() => completeJobMutation.mutate()}
+                      disabled={completeJobMutation.isPending || flyersDelivered < job.estimatedHomes * 0.8}
+                      className="advertise-button flex items-center gap-2"
+                      style={{ padding: "14px 32px" }}
+                    >
+                      <CheckCircle className="h-5 w-5" />
+                      {completeJobMutation.isPending ? "Submitting..." : "Complete Delivery"}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {flyersDelivered < job.estimatedHomes * 0.8 && isTracking && (
+          <div className="p-4 rounded-lg" style={{ background: "rgba(245, 158, 11, 0.1)", border: "1px solid rgba(245, 158, 11, 0.2)" }}>
+            <p className="text-sm" style={{ color: "#F59E0B" }}>
+              ⚠️ You must deliver at least 80% of flyers ({Math.ceil(job.estimatedHomes * 0.8)}) to complete this job.
+            </p>
+          </div>
+        )}
+      </div>
+    </ContractorLayout>
+  );
+}
+
+PHASE 2.2: Photo Upload for Proof of Delivery
+FILE: client/src/components/proof-upload.tsx
+Create new component for photo upload:
+typescriptimport { useState, useRef } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Camera, Upload, X, CheckCircle } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+
+interface ProofUploadProps {
+  jobId: string;
+  onComplete: () => void;
+}
+
+export function ProofUpload({ jobId, onComplete }: ProofUploadProps) {
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
+  const [notes, setNotes] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Upload photos mutation
+  const uploadMutation = useMutation({
+    mutationFn: async () => {
+      const formData = new FormData();
+      photos.forEach((photo, index) => {
+        formData.append(`photo${index}`, photo);
+      });
+      formData.append("notes", notes);
+      formData.append("jobId", jobId);
+
+      const res = await fetch(`/api/contractor/jobs/${jobId}/submit-proof`, {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      });
+
+      if (!res.ok) throw new Error("Failed to upload proof");
+      return res.json();
+    },
+    onSuccess: () => {
+      onComplete();
+    },
+  });
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    // Limit to 5 photos max
+    const newPhotos = [...photos, ...files].slice(0, 5);
+    setPhotos(newPhotos);
+
+    // Generate previews
+    const newPreviews = newPhotos.map((file) => URL.createObjectURL(file));
+    setPreviews(newPreviews);
+  };
+
+  const removePhoto = (index: number) => {
+    const newPhotos = photos.filter((_, i) => i !== index);
+    const newPreviews = previews.filter((_, i) => i !== index);
+    setPhotos(newPhotos);
+    setPreviews(newPreviews);
+  };
+
+  const handleSubmit = () => {
+    if (photos.length === 0) {
+      alert("Please upload at least one photo");
+      return;
+    }
+    uploadMutation.mutate();
+  };
+
+  return (
+    <Card className="glass-card border-0">
+      <CardHeader>
+        <CardTitle style={{ color: "#fefefd" }}>Submit Proof of Delivery</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {/* Photo Upload */}
+        <div>
+          <label className="block text-sm font-medium mb-2" style={{ color: "#fefefd" }}>
+            Upload Photos (Max 5) *
+          </label>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            {previews.map((preview, index) => (
+              <div key={index} className="relative group">
+                <img
+                  src={preview}
+                  alt={`Proof ${index + 1}`}
+                  className="w-full h-32 object-cover rounded-lg"
+                />
+                <button
+                  onClick={() => removePhoto(index)}
+                  className="absolute top-2 right-2 p-1 rounded-full bg-red-500 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+
+            {photos.length < 5 && (
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                className="h-32 border-2 border-dashed border-white/20 rounded-lg flex flex-col items-center justify-center hover:bg-white/5 transition-colors"
+              >
+                <Camera className="h-8 w-8 mb-2" style={{ color: "#708bfc" }} />
+                <span className="text-sm" style={{ color: "rgba(254, 254, 253, 0.7)" }}>
+                  Add Photo
+                </span>
+              </button>
+            )}
+          </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            multiple
+            className="hidden"
+            onChange={handleFileSelect}
+          />
+        </div>
+
+        {/* Notes */}
+        <div>
+          <label className="block text-sm font-medium mb-2" style={{ color: "#fefefd" }}>
+            Notes (Optional)
+          </label>
+          <textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={4}
+            placeholder="Any issues or special notes about this delivery..."
+            className="w-full px-4 py-3 rounded-lg bg-white/5 border border-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        {/* Submit Button */}
+        <div className="flex justify-end">
+          <div className="button-container">
+            <div className="corner corner-tl"></div>
+            <div className="corner corner-tr"></div>
+            <div className="corner corner-bl"></div>
+            <div className="corner corner-br"></div>
+            <div className="button-inner-border">
+              <button
+                onClick={handleSubmit}
+                disabled={uploadMutation.isPending || photos.length === 0}
+                className="advertise-button flex items-center gap-2"
+                style={{ padding: "14px 32px" }}
+              >
+                {uploadMutation.isPending ? (
+                  <>Uploading...</>
+                ) : (
+                  <>
+                    <CheckCircle className="h-5 w-5" />
+                    Submit Proof
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+PHASE 2.3: Server - Photo Upload & GPS Endpoints
+FILE: server/routes.ts
+Add these endpoints to contractor routes section (around line 250):
+typescriptimport path from "path";
+import fs from "fs";
+import crypto from "crypto";
+
+// Add to contractor routes section
+
+// Submit proof with photos
+router.post("/contractor/jobs/:id/submit-proof", requireRole("contractor"), async (req, res) => {
+  try {
+    const jobId = req.params.id;
+    const { notes } = req.body;
+    const contractorId = req.user!.contractor?.id;
+
+    if (!contractorId) {
+      return res.status(400).json({ message: "Contractor profile not found" });
+    }
+
+    // Get assignment
+    const assignment = await storage.getAssignment(jobId);
+    if (!assignment || assignment.contractorId !== contractorId) {
+      return res.status(404).json({ message: "Assignment not found" });
+    }
+
+    // Handle photo uploads
+    const photoUrls: string[] = [];
+    if (req.files) {
+      const uploadsDir = path.join(process.cwd(), "uploads", "proofs");
+      if (!fs.existsSync(uploadsDir)) {
+        fs.mkdirSync(uploadsDir, { recursive: true });
+      }
+
+      for (const [key, file] of Object.entries(req.files)) {
+        if (key.startsWith("photo")) {
+          const uploadedFile = Array.isArray(file) ? file[0] : file;
+          const fileName = `${crypto.randomUUID()}-${uploadedFile.name}`;
+          const uploadPath = path.join(uploadsDir, fileName);
+
+          await uploadedFile.mv(uploadPath);
+          photoUrls.push(`/uploads/proofs/${fileName}`);
+        }
+      }
+    }
+
+    // Create proof report
+    const proofReport = await storage.createProofReport({
+      campaignId: assignment.campaignId,
+      photoUrls,
+      notes: notes || null,
+      adminReviewed: false,
+      adminApproved: null,
+    });
+
+    // Update campaign status to proof_submitted
+    await storage.updateCampaign(assignment.campaignId, {
+      status: "proof_submitted",
+    });
+
+    res.json({
+      message: "Proof submitted successfully",
+      proofReportId: proofReport.id,
+    });
+  } catch (error) {
+    console.error("Submit proof error:", error);
+    res.status(500).json({ message: "Failed to submit proof" });
+  }
+});
+
+// GPS ping endpoint
+router.post("/contractor/jobs/:id/gps-ping", requireRole("contractor"), async (req, res) => {
+  try {
+    const jobId = req.params.id;
+    const { lat, lng, timestamp } = req.body;
+    const contractorId = req.user!.contractor?.id;
+
+    if (!contractorId) {
+      return res.status(400).json({ message: "Contractor profile not found" });
+    }
+
+    // Get assignment
+    const assignment = await storage.getAssignment(jobId);
+    if (!assignment || assignment.contractorId !== contractorId) {
+      return res.status(404).json({ message: "Assignment not found" });
+    }
+
+    // Get or create today's GPS session
+    const sessions = await storage.getGpsSessionsByAssignmentId(jobId);
+    const today = new Date().toISOString().split("T")[0];
+    let session = sessions.find((s) => s.startTime.toISOString().split("T")[0] === today);
+
+    if (!session) {
+      // Create new session for today
+      session = await storage.createGpsSession({
+        assignmentId: jobId,
+        startTime: new Date(),
+        dayNumber: sessions.length + 1,
+        gpsPath: [],
+        totalDistanceMeters: 0,
+        flyers_delivered: 0,
+      });
+    }
+
+    // Append GPS point to path
+    const newPath = [...(session.gpsPath || []), { lat, lng, timestamp }];
+    await storage.updateGpsSession(session.id, {
+      gpsPath: newPath,
+    });
+
+    res.json({ message: "GPS ping recorded" });
+  } catch (error) {
+    console.error("GPS ping error:", error);
+    res.status(500).json({ message: "Failed to record GPS ping" });
+  }
+});
+
+// Complete job endpoint
+router.post("/contractor/jobs/:id/complete", requireRole("contractor"), async (req, res) => {
+  try {
+    const jobId = req.params.id;
+    const { gpsPath, totalDistanceMeters, flyersDelivered } = req.body;
+    const contractorId = req.user!.contractor?.id;
+
+    if (!contractorId) {
+      return res.status(400).json({ message: "Contractor profile not found" });
+    }
+
+    // Get assignment
+    const assignment = await storage.getAssignment(jobId);
+    if (!assignment || assignment.contractorId !== contractorId) {
+      return res.status(404).json({ message: "Assignment not found" });
+    }
+
+    // Get active GPS session
+    const sessions = await storage.getGpsSessionsByAssignmentId(jobId);
+    const activeSession = sessions[sessions.length - 1];
+
+    if (activeSession) {
+      // Update session with final data
+      await storage.updateGpsSession(activeSession.id, {
+        endTime: new Date(),
+        gpsPath: gpsPath || activeSession.gpsPath,
+        totalDistanceMeters: totalDistanceMeters || 0,
+        flyers_delivered: flyersDelivered || 0,
+      });
+    }
+
+    // Update assignment status
+    await storage.updateAssignment(jobId, {
+      status: "completed",
+    });
+
+    // Update campaign status
+    await storage.updateCampaign(assignment.campaignId, {
+      status: "proof_submitted",
+    });
+
+    res.json({ message: "Job completed successfully" });
+  } catch (error) {
+    console.error("Complete job error:", error);
+    res.status(500).json({ message: "Failed to complete job" });
+  }
+});
+Ensure uploads/proofs directory is served:
+In server/index.ts, add after the existing /uploads static route:
+typescriptapp.use("/uploads/proofs", express.static(path.join(process.cwd(), "uploads", "proofs")));
+
+PHASE 2.4: Stripe Connect ACH Integration
+Install Stripe:
+bashnpm install stripe
+npm install -D @types/stripe
+FILE: server/stripe.ts
+Create new file for Stripe integration:
+typescriptimport Stripe from "stripe";
+
+if (!process.env.STRIPE_SECRET_KEY) {
+  console.warn("STRIPE_SECRET_KEY not set. Stripe functionality will be disabled.");
+}
+
+export const stripe = process.env.STRIPE_SECRET_KEY
+  ? new Stripe(process.env.STRIPE_SECRET_KEY, {
+      apiVersion: "2024-12-18.acacia",
+    })
+  : null;
+
+// Create Stripe Connect account for contractor
+export async function createStripeConnectAccount(email: string, contractorId: string) {
+  if (!stripe) throw new Error("Stripe not configured");
+
+  const account = await stripe.accounts.create({
+    type: "express",
+    email,
+    capabilities: {
+      transfers: { requested: true },
+    },
+    metadata: {
+      contractorId,
+    },
+  });
+
+  return account;
+}
+
+// Create account link for contractor onboarding
+export async function createAccountLink(accountId: string, refreshUrl: string, returnUrl: string) {
+  if (!stripe) throw new Error("Stripe not configured");
+
+  const accountLink = await stripe.accountLinks.create({
+    account: accountId,
+    refresh_url: refreshUrl,
+    return_url: returnUrl,
+    type: "account_onboarding",
+  });
+
+  return accountLink;
+}
+
+// Process ACH payout to contractor
+export async function processWithdrawal(
+  stripeAccountId: string,
+  amountCents: number,
+  description: string
+) {
+  if (!stripe) throw new Error("Stripe not configured");
+
+  // Calculate Stripe fee (0.8% capped at $5)
+  const stripeFee = Math.min(Math.round(amountCents * 0.008), 500);
+  const netAmount = amountCents - stripeFee;
+
+  const transfer = await stripe.transfers.create({
+    amount: netAmount,
+    currency: "usd",
+    destination: stripeAccountId,
+    description,
+  });
+
+  return { transfer, stripeFee, netAmount };
+}
+FILE: server/routes.ts
+Add Stripe Connect endpoints to contractor routes:
+typescriptimport { stripe, createStripeConnectAccount, createAccountLink, processWithdrawal } from "./stripe";
+
+// Add to contractor routes section
+
+// Start Stripe Connect onboarding
+router.post("/contractor/stripe-connect/start", requireRole("contractor"), async (req, res) => {
+  try {
+    const contractor = await storage.getContractorByUserId(req.user!.id);
+    if (!contractor) {
+      return res.status(404).json({ message: "Contractor not found" });
+    }
+
+    // Check if already has Stripe account
+    if (contractor.stripeAccountId) {
+      return res.json({
+        message: "Stripe account already exists",
+        accountId: contractor.stripeAccountId,
+      });
+    }
+
+    // Create Stripe Connect account
+    const account = await createStripeConnectAccount(req.user!.email, contractor.id);
+
+    // Update contractor with Stripe account ID
+    await storage.updateContractor(contractor.id, {
+      stripeAccountId: account.id,
+    });
+
+    // Create onboarding link
+    const accountLink = await createAccountLink(
+      account.id,
+      `${process.env.APP_URL}/app/profile?stripe=refresh`,
+      `${process.env.APP_URL}/app/profile?stripe=success`
+    );
+
+    res.json({
+      accountId: account.id,
+      onboardingUrl: accountLink.url,
+    });
+  } catch (error) {
+    console.error("Stripe Connect error:", error);
+    res.status(500).json({ message: "Failed to start Stripe onboarding" });
+  }
+});
+
+// Request withdrawal (contractor initiated)
+router.post("/contractor/wallet/withdraw", requireRole("contractor"), async (req, res) => {
+  try {
+    const { amountCents } = req.body;
+    const contractor = await storage.getContractorByUserId(req.user!.id);
+    
+    if (!contractor) {
+      return res.status(404).json({ message: "Contractor not found" });
+    }
+
+    const wallet = await storage.getWalletByContractorId(contractor.id);
+    if (!wallet) {
+      return res.status(404).json({ message: "Wallet not found" });
+    }
+
+    // Validate amount
+    if (amountCents <= 0 || amountCents > wallet.balanceCents) {
+      return res.status(400).json({ message: "Invalid withdrawal amount" });
+    }
+
+    // Check if Stripe Connect is set up
+    if (!contractor.stripeAccountId) {
+      return res.status(400).json({ message: "Please complete Stripe Connect setup first" });
+    }
+
+    // Create withdrawal request (pending admin approval)
+    const withdrawal = await storage.createWithdrawal({
+      walletId: wallet.id,
+      amountCents,
+      status: "pending",
+    });
+
+    res.json({
+      message: "Withdrawal requested. Awaiting admin approval.",
+      withdrawalId: withdrawal.id,
+    });
+  } catch (error) {
+    console.error("Withdrawal request error:", error);
+    res.status(500).json({ message: "Failed to request withdrawal" });
+  }
+});
+FILE: server/routes.ts
+Add admin endpoint to process withdrawals:
+typescript// Add to admin routes section
+
+// Process withdrawal (admin approves and triggers ACH)
+router.post("/admin/withdrawals/:id/process", requireRole("admin"), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { approve, adminNotes } = req.body;
+
+    const withdrawal = await storage.getWithdrawals("pending").then((w) => 
+      w.find((x) => x.id === id)
+    );
+
+    if (!withdrawal) {
+      return res.status(404).json({ message: "Withdrawal not found" });
+    }
+
+    if (approve) {
+      // Get wallet and contractor
+      const wallet = await storage.getWalletByContractorId(withdrawal.walletId);
+      const contractor = await storage.getContractor(wallet.contractorId);
+
+      if (!contractor.stripeAccountId) {
+        return res.status(400).json({ message: "Contractor has no Stripe account" });
+      }
+
+      // Process ACH transfer via Stripe
+      const { transfer, stripeFee, netAmount } = await processWithdrawal(
+        contractor.stripeAccountId,
+        withdrawal.amountCents,
+        `Withdrawal for ${req.user!.firstName} ${req.user!.lastName}`
+      );
+
+      // Deduct from wallet balance
+      await storage.updateWallet(wallet.id, {
+        balanceCents: wallet.balanceCents - withdrawal.amountCents,
+      });
+
+      // Create transaction record
+      await storage.createTransaction({
+        walletId: wallet.id,
+        type: "withdrawal",
+        amountCents: -withdrawal.amountCents,
+        description: `ACH withdrawal (Fee: $${(stripeFee / 100).toFixed(2)})`,
+      });
+
+      // Update withdrawal status
+      await storage.updateWithdrawal(id, {
+        status: "approved",
+        processedAt: new Date(),
+        adminNotes: adminNotes || `Stripe Transfer ID: ${transfer.id}`,
+      });
+
+      res.json({
+        message: "Withdrawal approved and processed",
+        transferId: transfer.id,
+        netAmount,
+        stripeFee,
+      });
+    } else {
+      // Reject withdrawal
+      await storage.updateWithdrawal(id, {
+        status: "rejected",
+        processedAt: new Date(),
+        adminNotes: adminNotes || "Withdrawal rejected by admin",
+      });
+
+      res.json({ message: "Withdrawal rejected" });
+    }
+  } catch (error) {
+    console.error("Process withdrawal error:", error);
+    res.status(500).json({ message: "Failed to process withdrawal" });
+  }
+});
+
+PHASE 2.5: Enhanced Wallet Page
+FILE: client/src/pages/contractor/wallet.tsx
+Replace with enhanced version showing Stripe Connect status:
+typescriptimport { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { ContractorLayout } from "@/components/contractor-layout";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Wallet as WalletIcon, TrendingUp, DollarSign, CreditCard, ArrowUpRight, CheckCircle2, AlertCircle } from "lucide-react";
+
+interface WalletData {
+  id: string;
+  balanceCents: number;
+  totalEarnedCents: number;
+}
+
+interface Transaction {
+  id: string;
+  type: string;
+  amountCents: number;
+  description: string;
+  createdAt: string;
+}
+
+interface Withdrawal {
+  id: string;
+  amountCents: number;
+  status: string;
+  requestedAt: string;
+  processedAt: string | null;
+  adminNotes: string | null;
+}
+
+export default function ContractorWallet() {
+  const [withdrawAmount, setWithdrawAmount] = useState("");
+
+  // Fetch wallet
+  const { data: wallet, refetch: refetchWallet } = useQuery<WalletData>({
+    queryKey: ["contractor-wallet"],
+    queryFn: async () => {
+      const res = await fetch("/api/contractor/wallet", {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to fetch wallet");
+      return res.json();
+    },
+  });
+
+  // Fetch transactions
+  const { data: transactions } = useQuery<Transaction[]>({
+    queryKey: ["contractor-transactions"],
+    queryFn: async () => {
+      const res = await fetch("/api/contractor/wallet/transactions", {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to fetch transactions");
+      return res.json();
+    },
+  });
+
+  // Fetch pending withdrawals
+  const { data: withdrawals, refetch: refetchWithdrawals } = useQuery<Withdrawal[]>({
+    queryKey: ["contractor-withdrawals"],
+    queryFn: async () => {
+      const res = await fetch("/api/contractor/wallet/withdrawals", {
+        credentials: "include",
+      });
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  // Start Stripe Connect
+  const stripeConnectMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/contractor/stripe-connect/start", {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to start Stripe Connect");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      // Redirect to Stripe onboarding
+      window.location.href = data.onboardingUrl;
+    },
+  });
+
+  // Request withdrawal
+  const withdrawMutation = useMutation({
+    mutationFn: async (amountCents: number) => {
+      const res = await fetch("/api/contractor/wallet/withdraw", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amountCents }),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message);
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      setWithdrawAmount("");
+      refetchWallet();
+      refetchWithdrawals();
+    },
+  });
+
+  const handleWithdraw = () => {
+    const amount = parseFloat(withdrawAmount);
+    if (isNaN(amount) || amount <= 0) {
+      alert("Please enter a valid amount");
+      return;
+    }
+
+    const amountCents = Math.round(amount * 100);
+    if (wallet && amountCents > wallet.balanceCents) {
+      alert("Insufficient balance");
+      return;
+    }
+
+    withdrawMutation.mutate(amountCents);
+  };
+
+  return (
+    <ContractorLayout>
+      <div className="space-y-6">
+        {/* Header */}
+        <div>
+          <h1 className="text-3xl font-extrabold" style={{ color: "#fefefd" }}>
+            Wallet
+          </h1>
+          <p className="text-lg mt-2" style={{ color: "rgba(254, 254, 253, 0.6)" }}>
+            Manage your earnings and withdrawals
+          </p>
+        </div>
+
+        {/* Balance Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <Card className="glass-card border-0">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2" style={{ color: "#fefefd" }}>
+                <WalletIcon className="h-5 w-5" style={{ color: "#01b0f8" }} />
+                Available Balance
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-4xl font-extrabold" style={{ color: "#eeabf9" }}>
+                ${wallet ? (wallet.balanceCents / 100).toFixed(2) : "0.00"}
+              </div>
+              <p className="text-sm mt-2" style={{ color: "rgba(254, 254, 253, 0.5)" }}>
+                Ready to withdraw
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="glass-card border-0">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2" style={{ color: "#fefefd" }}>
+                <TrendingUp className="h-5 w-5" style={{ color: "#4972e6" }} />
+                Total Earned
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-4xl font-extrabold" style={{ color: "#708bfc" }}>
+                ${wallet ? (wallet.totalEarnedCents / 100).toFixed(2) : "0.00"}
+              </div>
+              <p className="text-sm mt-2" style={{ color: "rgba(254, 254, 253, 0.5)" }}>
+                All-time earnings
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Withdraw Section */}
+        <Card className="glass-card border-0">
+          <CardHeader>
+            <CardTitle style={{ color: "#fefefd" }}>Request Withdrawal</CardTitle>
+            <CardDescription style={{ color: "rgba(254, 254, 253, 0.5)" }}>
+              Withdraw funds via ACH (0.8% fee, max $5). Funds arrive in 2-5 business days.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div>
+              <Label htmlFor="amount" style={{ color: "#fefefd" }}>
+                Amount to Withdraw
+              </Label>
+              <div className="relative mt-2">
+                <DollarSign className="absolute left-3 top-3 h-5 w-5" style={{ color: "rgba(254, 254, 253, 0.5)" }} />
+                <Input
+                  id="amount"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max={wallet ? wallet.balanceCents / 100 : 0}
+                  value={withdrawAmount}
+                  onChange={(e) => setWithdrawAmount(e.target.value)}
+                  className="pl-10 bg-white/5 border-white/10 text-white"
+                  placeholder="0.00"
+                />
+              </div>
+              {parseFloat(withdrawAmount) > 0 && (
+                <p className="text-sm mt-2" style={{ color: "rgba(254, 254, 253, 0.6)" }}>
+                  Fee: ${Math.min(parseFloat(withdrawAmount) * 0.008, 5).toFixed(2)} • 
+                  You receive: ${(parseFloat(withdrawAmount) - Math.min(parseFloat(withdrawAmount) * 0.008, 5)).toFixed(2)}
+                </p>
+              )}
+            </div>
+
+            <div className="button-container">
+              <div className="corner corner-tl"></div>
+              <div className="corner corner-tr"></div>
+              <div className="corner corner-bl"></div>
+              <div className="corner corner-br"></div>
+              <div className="button-inner-border">
+                <button
+                  onClick={handleWithdraw}
+                  disabled={withdrawMutation.isPending || !wallet || parseFloat(withdrawAmount) <= 0}
+                  className="advertise-button flex items-center gap-2"
+                  style={{ padding: "12px 32px" }}
+                >
+                  {withdrawMutation.isPending ? (
+                    <>Processing...</>
+                  ) : (
+                    <>
+                      <ArrowUpRight className="h-5 w-5" />
+                      Request Withdrawal
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Pending Withdrawals */}
+        {withdrawals && withdrawals.length > 0 && (
+          <Card className="glass-card border-0">
+            <CardHeader>
+              <CardTitle style={{ color: "#fefefd" }}>Pending Withdrawals</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {withdrawals.map((w) => (
+                  <div
+                    key={w.id}
+                    className="flex items-center justify-between p-4 rounded-lg"
+                    style={{ background: "rgba(255, 255, 255, 0.05)" }}
+                  >
+                    <div className="flex items-center gap-3">
+                      {w.status === "approved" ? (
+                        <CheckCircle2 className="h-5 w-5" style={{ color: "#10B981" }} />
+                      ) : w.status === "rejected" ? (
+                        <AlertCircle className="h-5 w-5" style={{ color: "#EF4444" }} />
+                      ) : (
+                        <CreditCard className="h-5 w-5" style={{ color: "#F59E0B" }} />
+                      )}
+                      <div>
+                        <p className="font-medium" style={{ color: "#fefefd" }}>
+                          ${(w.amountCents / 100).toFixed(2)}
+                        </p>
+                        <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.5)" }}>
+                          {new Date(w.requestedAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className="px-3 py-1 rounded-full text-xs font-medium"
+                      style={{
+                        color: w.status === "approved" ? "#10B981" : w.status === "rejected" ? "#EF4444" : "#F59E0B",
+                        background: w.status === "approved" ? "rgba(16, 185, 129, 0.1)" : w.status === "rejected" ? "rgba(239, 68, 68, 0.1)" : "rgba(245, 158, 11, 0.1)",
+                      }}
+                    >
+                      {w.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Transaction History */}
+        <Card className="glass-card border-0">
+          <CardHeader>
+            <CardTitle style={{ color: "#fefefd" }}>Transaction History</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {!transactions || transactions.length === 0 ? (
+              <p className="text-center py-8" style={{ color: "rgba(254, 254, 253, 0.5)" }}>
+                No transactions yet
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {transactions.map((tx) => (
+                  <div
+                    key={tx.id}
+                    className="flex items-center justify-between py-3 border-b"
+                    style={{ borderColor: "rgba(255, 255, 255, 0.05)" }}
+                  >
+                    <div>
+                      <p className="font-medium" style={{ color: "#fefefd" }}>
+                        {tx.description}
+                      </p>
+                      <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.5)" }}>
+                        {new Date(tx.createdAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div
+                      className="text-lg font-bold"
+                      style={{ color: tx.amountCents > 0 ? "#10B981" : "#EF4444" }}
+                    >
+                      {tx.amountCents > 0 ? "+" : ""}${(tx.amountCents / 100).toFixed(2)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </ContractorLayout>
+  );
+}
+
+Environment Variables
+Add to .env:
+bashSTRIPE_SECRET_KEY=sk_test_your_stripe_key
+APP_URL=https://your-replit-app.repl.co
+
+Phase 2 Complete Checklist:
+
+✅ Real-time GPS tracking with live map updates
+✅ Distance calculation using Haversine formula
+✅ GPS path visualization with Polyline
+✅ Pause/Resume functionality
+✅ Flyer counter with min 80% completion requirement
+✅ Photo upload component with preview
+✅ Multiple photo support (up to 5)
+✅ Proof submission with notes
+✅ Server endpoints for GPS pings
+✅ Server endpoints for proof upload
+✅ Stripe Connect integration
+✅ ACH withdrawal requests
+✅ Admin approval workflow for withdrawals
+✅ 0.8% fee calculation (max $5)
+✅ Enhanced wallet page with transaction history
+✅ Hero button styling preserved throughout
+✅ Dark futuristic theme maintained
+
+
+Testing Instructions:
+1. Test GPS Tracking:
+
+Login as contractor: marcos@flyify.com / Demo123!
+Accept a job
+Navigate to /app/jobs/{id}/active
+Click "Start Delivery"
+Allow location permissions
+GPS should track live position
+Path should draw on map
+Test pause/resume
+Increment flyer counter
+Complete delivery (requires 80% completion)
+
+2. Test Photo Upload:
+
+After completing GPS tracking
+Upload 1-5 photos
+Add notes (optional)
+Submit proof
+Check admin panel to see proof submission
+
+3. Test Stripe Connect:
+
+Go to /app/wallet
+Click "Connect Stripe" (if not connected)
+Complete Stripe onboarding
+Request withdrawal
+Check admin panel to approve

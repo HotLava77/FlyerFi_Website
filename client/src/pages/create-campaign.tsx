@@ -1,220 +1,471 @@
-import { DashboardSidebar } from "@/components/dashboard-sidebar";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { useState, useRef } from "react";
+import { MapContainer, TileLayer, FeatureGroup } from "react-leaflet";
+import { EditControl } from "react-leaflet-draw";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
-import { MapContainer, TileLayer, Polygon, useMapEvents } from "react-leaflet";
-import { useState } from "react";
-import { Upload, Map as MapIcon, Check, CreditCard, MoveRight } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DashboardSidebar } from "@/components/dashboard-sidebar";
+import { ArrowLeft, ArrowRight, Upload, MapPin, DollarSign } from "lucide-react";
+import { Link, useLocation } from "wouter";
+import { useMutation } from "@tanstack/react-query";
+import type { FeatureGroup as FeatureGroupType } from "leaflet";
 import "leaflet/dist/leaflet.css";
+import "leaflet-draw/dist/leaflet.draw.css";
 
-// Fix Leaflet marker icon issue in React
-import L from 'leaflet';
-import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
+const TAMPA_CENTER = { lat: 27.9506, lng: -82.4572 };
+const BASE_RATE_PER_HOME = 0.68;
 
-delete (L.Icon.Default.prototype as any)._getIconUrl;
-L.Icon.Default.mergeOptions({
-    iconRetinaUrl: markerIcon2x,
-    iconUrl: markerIcon,
-    shadowUrl: markerShadow,
-});
-
-
-function MapComponent() {
-  return (
-    <MapContainer 
-      center={[37.7749, -122.4194]} 
-      zoom={13} 
-      className="w-full h-full rounded-lg"
-      style={{ background: '#0f172a' }} // Dark bg before load
-    >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-        url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-      />
-      {/* Mock delivery zone */}
-      <Polygon 
-        positions={[
-          [37.7749, -122.4194],
-          [37.7849, -122.4094],
-          [37.7649, -122.4094]
-        ]}
-        pathOptions={{ color: '#06b6d4', fillColor: '#06b6d4', fillOpacity: 0.2 }}
-      />
-    </MapContainer>
-  );
+interface CampaignFormData {
+  name: string;
+  businessType: string;
+  flyerFile: File | null;
+  deliveryAreaGeo: any;
+  estimatedHomes: number;
+  flyersNeeded: number;
+  totalPriceCents: number;
+  scheduledDate: string;
 }
 
 export default function CreateCampaignPage() {
+  const [, setLocation] = useLocation();
   const [step, setStep] = useState(1);
+  const [formData, setFormData] = useState<CampaignFormData>({
+    name: "",
+    businessType: "",
+    flyerFile: null,
+    deliveryAreaGeo: null,
+    estimatedHomes: 0,
+    flyersNeeded: 0,
+    totalPriceCents: 0,
+    scheduledDate: "",
+  });
+
+  const mapRef = useRef<FeatureGroupType | null>(null);
+
+  const uploadFlyerMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const fd = new FormData();
+      fd.append("flyer", file);
+      const res = await fetch("/api/client/upload-flyer", {
+        method: "POST",
+        credentials: "include",
+        body: fd,
+      });
+      if (!res.ok) throw new Error("Failed to upload flyer");
+      return res.json();
+    },
+  });
+
+  const createCampaignMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await fetch("/api/client/campaigns", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to create campaign");
+      return res.json();
+    },
+    onSuccess: () => {
+      setLocation("/dashboard");
+    },
+  });
+
+  const calculatePricing = (layer: any) => {
+    const coords = layer.getLatLngs()[0];
+    let area = 0;
+    for (let i = 0; i < coords.length; i++) {
+      const j = (i + 1) % coords.length;
+      area += coords[i].lat * coords[j].lng;
+      area -= coords[j].lat * coords[i].lng;
+    }
+    area = Math.abs(area / 2);
+    const areaKm2 = area * 12000 * Math.cos((28 * Math.PI) / 180);
+    const estimatedHomes = Math.max(1, Math.round(areaKm2 * 100));
+    const flyersNeeded = Math.round(estimatedHomes * 1.1);
+    const basePrice = estimatedHomes * BASE_RATE_PER_HOME;
+    const printingCost = flyersNeeded * 0.15;
+    const totalPrice = basePrice + printingCost;
+    return { estimatedHomes, flyersNeeded, totalPriceCents: Math.round(totalPrice * 100) };
+  };
+
+  const handleCreated = (e: any) => {
+    const { layer } = e;
+    const geoJSON = layer.toGeoJSON();
+    const pricing = calculatePricing(layer);
+    setFormData((prev) => ({ ...prev, deliveryAreaGeo: geoJSON, ...pricing }));
+  };
+
+  const handleSubmit = async () => {
+    try {
+      let flyerUrl = null;
+      if (formData.flyerFile) {
+        const uploadResult = await uploadFlyerMutation.mutateAsync(formData.flyerFile);
+        flyerUrl = uploadResult.url;
+      }
+      await createCampaignMutation.mutateAsync({
+        name: formData.name,
+        businessType: formData.businessType,
+        flyerUrl,
+        deliveryAreaGeo: formData.deliveryAreaGeo,
+        estimatedHomes: formData.estimatedHomes,
+        flyersNeeded: formData.flyersNeeded,
+        totalPriceCents: formData.totalPriceCents,
+        scheduledDate: formData.scheduledDate || null,
+        status: "pending_assignment",
+      });
+    } catch (error) {
+      console.error("Failed to create campaign:", error);
+    }
+  };
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="flex min-h-screen" style={{ background: "#0a0e1a" }}>
       <DashboardSidebar />
-      
-      <main className="flex-1 p-8 overflow-y-auto">
-        <div className="max-w-5xl mx-auto">
-          <div className="mb-8">
-            <h1 className="text-3xl font-display font-bold text-white mb-2">Create New Campaign</h1>
-            
-            {/* Steps Indicator */}
-            <div className="flex items-center gap-4 mt-6">
-              {[
-                { num: 1, label: "Details & Upload" },
-                { num: 2, label: "Target Map" },
-                { num: 3, label: "Review & Pay" }
-              ].map((s, i) => (
-                <div key={s.num} className="flex items-center gap-2">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm border ${
-                    step >= s.num 
-                      ? "bg-primary text-white border-primary shadow-[0_0_10px_rgba(37,99,235,0.4)]" 
-                      : "bg-background text-muted-foreground border-white/20"
-                  }`}>
-                    {step > s.num ? <Check className="w-4 h-4" /> : s.num}
-                  </div>
-                  <span className={step >= s.num ? "text-white font-medium" : "text-muted-foreground"}>
-                    {s.label}
-                  </span>
-                  {i < 2 && <div className="w-12 h-px bg-white/10 mx-2" />}
-                </div>
-              ))}
+
+      <main className="flex-1 p-8">
+        <div className="mb-8">
+          <Link href="/dashboard">
+            <button className="flex items-center gap-2 mb-4 text-blue-400 hover:text-blue-300 transition-colors" data-testid="button-back">
+              <ArrowLeft className="h-4 w-4" />
+              Back to Dashboard
+            </button>
+          </Link>
+          <h1 className="text-4xl font-extrabold mb-2" style={{ color: "#fefefd" }}>
+            Create New Campaign
+          </h1>
+          <p className="text-lg" style={{ color: "rgba(254, 254, 253, 0.6)" }}>
+            Set up your flyer distribution campaign
+          </p>
+        </div>
+
+        <div className="flex items-center justify-center mb-8 gap-4">
+          {[1, 2, 3].map((num) => (
+            <div key={num} className="flex items-center gap-2">
+              <div
+                className={`w-10 h-10 rounded-full flex items-center justify-center font-bold transition-all ${
+                  step >= num ? "bg-blue-500 text-white" : "bg-white/10 text-white/40"
+                }`}
+              >
+                {num}
+              </div>
+              {num < 3 && (
+                <div
+                  className="h-1 w-16 transition-all rounded-full"
+                  style={{ background: step > num ? "#3B82F6" : "rgba(255,255,255,0.1)" }}
+                />
+              )}
             </div>
-          </div>
+          ))}
+        </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {/* Main Form Area */}
-            <div className="lg:col-span-2 space-y-6">
-              {step === 1 && (
-                <Card className="bg-card/50 backdrop-blur-sm border-white/5 animate-in slide-in-from-left-4 fade-in duration-300">
-                  <CardContent className="p-6 space-y-6">
-                    <div className="space-y-2">
-                      <Label htmlFor="campaign-name">Campaign Name</Label>
-                      <Input id="campaign-name" placeholder="e.g. Summer Promotion 2026" className="bg-background/50 border-white/10" />
-                    </div>
+        {step === 1 && (
+          <Card className="glass-card border-0 max-w-2xl mx-auto">
+            <CardHeader>
+              <CardTitle style={{ color: "#fefefd" }}>Campaign Details</CardTitle>
+              <CardDescription style={{ color: "rgba(254, 254, 253, 0.5)" }}>
+                Tell us about your marketing campaign
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div>
+                <Label htmlFor="name" style={{ color: "#fefefd" }}>Campaign Name *</Label>
+                <Input
+                  id="name"
+                  placeholder="e.g., Spring Sale 2026"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  className="mt-2 bg-white/5 border-white/10 text-white"
+                  data-testid="input-campaign-name"
+                />
+              </div>
 
-                    <div className="space-y-2">
-                      <Label>Flyer Design</Label>
-                      <div className="border-2 border-dashed border-white/10 rounded-lg p-12 flex flex-col items-center justify-center text-center hover:bg-white/5 transition-colors cursor-pointer group">
-                        <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                          <Upload className="w-6 h-6 text-muted-foreground group-hover:text-primary" />
-                        </div>
-                        <p className="font-medium text-white">Click to upload or drag and drop</p>
-                        <p className="text-sm text-muted-foreground mt-1">PDF, PNG, JPG up to 10MB</p>
-                      </div>
+              <div>
+                <Label htmlFor="businessType" style={{ color: "#fefefd" }}>Business Type *</Label>
+                <Select
+                  value={formData.businessType}
+                  onValueChange={(value) => setFormData({ ...formData, businessType: value })}
+                >
+                  <SelectTrigger className="mt-2 bg-white/5 border-white/10 text-white" data-testid="select-business-type">
+                    <SelectValue placeholder="Select business type" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-slate-900 border-white/10">
+                    <SelectItem value="restaurant">Restaurant</SelectItem>
+                    <SelectItem value="retail">Retail</SelectItem>
+                    <SelectItem value="service">Service</SelectItem>
+                    <SelectItem value="real_estate">Real Estate</SelectItem>
+                    <SelectItem value="fitness">Fitness</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label htmlFor="flyer" style={{ color: "#fefefd" }}>Upload Flyer (PNG/JPG) *</Label>
+                <div className="mt-2">
+                  <label
+                    htmlFor="flyer"
+                    className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-white/20 rounded-lg cursor-pointer hover:bg-white/5 transition-colors"
+                  >
+                    <Upload className="h-8 w-8 mb-2" style={{ color: "#708bfc" }} />
+                    <span style={{ color: "rgba(254, 254, 253, 0.7)" }}>
+                      {formData.flyerFile ? formData.flyerFile.name : "Click to upload"}
+                    </span>
+                    <input
+                      id="flyer"
+                      type="file"
+                      accept="image/png,image/jpeg"
+                      className="hidden"
+                      data-testid="input-flyer-upload"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) setFormData({ ...formData, flyerFile: file });
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <Label htmlFor="scheduledDate" style={{ color: "#fefefd" }}>Scheduled Date</Label>
+                <Input
+                  id="scheduledDate"
+                  type="date"
+                  value={formData.scheduledDate}
+                  onChange={(e) => setFormData({ ...formData, scheduledDate: e.target.value })}
+                  className="mt-2 bg-white/5 border-white/10 text-white"
+                  data-testid="input-scheduled-date"
+                />
+              </div>
+
+              <div className="flex justify-end pt-4">
+                <div className="button-container">
+                  <div className="corner corner-tl"></div>
+                  <div className="corner corner-tr"></div>
+                  <div className="corner corner-bl"></div>
+                  <div className="corner corner-br"></div>
+                  <div className="button-inner-border">
+                    <button
+                      onClick={() => setStep(2)}
+                      disabled={!formData.name || !formData.businessType || !formData.flyerFile}
+                      className="advertise-button flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                      style={{ padding: "12px 32px", fontSize: "1rem" }}
+                      data-testid="button-next-step-1"
+                    >
+                      Next Step
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {step === 2 && (
+          <Card className="glass-card border-0">
+            <CardHeader>
+              <CardTitle style={{ color: "#fefefd" }}>Define Delivery Area</CardTitle>
+              <CardDescription style={{ color: "rgba(254, 254, 253, 0.5)" }}>
+                Draw a polygon on the map to select your target neighborhood
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[500px] rounded-lg overflow-hidden">
+                <MapContainer
+                  center={[TAMPA_CENTER.lat, TAMPA_CENTER.lng]}
+                  zoom={12}
+                  style={{ height: "100%", width: "100%" }}
+                >
+                  <TileLayer
+                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                  />
+                  <FeatureGroup ref={mapRef}>
+                    <EditControl
+                      position="topright"
+                      onCreated={handleCreated}
+                      draw={{
+                        rectangle: false,
+                        circle: false,
+                        circlemarker: false,
+                        marker: false,
+                        polyline: false,
+                        polygon: {
+                          shapeOptions: {
+                            color: "#3B82F6",
+                            fillColor: "#3B82F6",
+                            fillOpacity: 0.2,
+                          },
+                        },
+                      }}
+                    />
+                  </FeatureGroup>
+                </MapContainer>
+              </div>
+
+              {formData.estimatedHomes > 0 && (
+                <div
+                  className="mt-6 p-6 rounded-lg"
+                  style={{ background: "rgba(59, 130, 246, 0.1)", border: "1px solid rgba(59, 130, 246, 0.2)" }}
+                  data-testid="pricing-preview"
+                >
+                  <div className="grid grid-cols-3 gap-4">
+                    <div>
+                      <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Estimated Homes</p>
+                      <p className="text-2xl font-bold mt-1" style={{ color: "#fefefd" }} data-testid="text-estimated-homes">
+                        {formData.estimatedHomes.toLocaleString()}
+                      </p>
                     </div>
-                  </CardContent>
-                </Card>
+                    <div>
+                      <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Flyers Needed</p>
+                      <p className="text-2xl font-bold mt-1" style={{ color: "#fefefd" }} data-testid="text-flyers-needed">
+                        {formData.flyersNeeded.toLocaleString()}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Total Cost</p>
+                      <p className="text-2xl font-bold mt-1" style={{ color: "#eeabf9" }} data-testid="text-total-cost">
+                        ${(formData.totalPriceCents / 100).toFixed(2)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
               )}
 
-              {step === 2 && (
-                <Card className="bg-card/50 backdrop-blur-sm border-white/5 h-[500px] overflow-hidden animate-in slide-in-from-left-4 fade-in duration-300 relative">
-                  <div className="absolute inset-0 z-0">
-                    <MapComponent />
+              <div className="flex justify-between pt-6">
+                <button
+                  onClick={() => setStep(1)}
+                  className="flex items-center gap-2 px-6 py-3 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
+                  style={{ color: "#fefefd" }}
+                  data-testid="button-back-step-2"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  Back
+                </button>
+
+                <div className="button-container">
+                  <div className="corner corner-tl"></div>
+                  <div className="corner corner-tr"></div>
+                  <div className="corner corner-bl"></div>
+                  <div className="corner corner-br"></div>
+                  <div className="button-inner-border">
+                    <button
+                      onClick={() => setStep(3)}
+                      disabled={!formData.deliveryAreaGeo}
+                      className="advertise-button flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                      style={{ padding: "12px 32px", fontSize: "1rem" }}
+                      data-testid="button-next-step-2"
+                    >
+                      Review & Pay
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
                   </div>
-                  <div className="absolute top-4 left-4 z-[400] bg-background/90 backdrop-blur border border-white/10 p-4 rounded-lg shadow-lg">
-                    <p className="text-sm font-medium mb-2">Drawing Tools</p>
-                    <div className="flex gap-2">
-                      <Button size="sm" variant="outline" className="bg-white/5 border-white/10"><MapIcon className="w-4 h-4 mr-2"/> Draw Zone</Button>
-                      <Button size="sm" variant="ghost">Clear</Button>
-                    </div>
-                  </div>
-                </Card>
-              )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
-              {step === 3 && (
-                <Card className="bg-card/50 backdrop-blur-sm border-white/5 animate-in slide-in-from-left-4 fade-in duration-300">
-                  <CardContent className="p-6 space-y-6">
-                    <div className="rounded-lg bg-green-500/10 border border-green-500/20 p-4 flex items-center gap-4">
-                      <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
-                        <Check className="w-5 h-5 text-green-500" />
-                      </div>
-                      <div>
-                        <p className="font-bold text-green-500">Ready to Launch</p>
-                        <p className="text-sm text-green-200/60">Review your campaign details below.</p>
-                      </div>
-                    </div>
+        {step === 3 && (
+          <Card className="glass-card border-0 max-w-2xl mx-auto">
+            <CardHeader>
+              <CardTitle style={{ color: "#fefefd" }}>Review Campaign</CardTitle>
+              <CardDescription style={{ color: "rgba(254, 254, 253, 0.5)" }}>
+                Confirm details and create your campaign
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="space-y-4">
+                <div className="flex justify-between py-3 border-b border-white/10">
+                  <span style={{ color: "rgba(254, 254, 253, 0.7)" }}>Campaign Name</span>
+                  <span style={{ color: "#fefefd" }} className="font-medium">{formData.name}</span>
+                </div>
+                <div className="flex justify-between py-3 border-b border-white/10">
+                  <span style={{ color: "rgba(254, 254, 253, 0.7)" }}>Business Type</span>
+                  <span style={{ color: "#fefefd" }} className="font-medium capitalize">{formData.businessType}</span>
+                </div>
+                <div className="flex justify-between py-3 border-b border-white/10">
+                  <span style={{ color: "rgba(254, 254, 253, 0.7)" }}>Flyer</span>
+                  <span style={{ color: "#fefefd" }} className="font-medium">{formData.flyerFile?.name || "—"}</span>
+                </div>
+                <div className="flex justify-between py-3 border-b border-white/10">
+                  <span style={{ color: "rgba(254, 254, 253, 0.7)" }}>Estimated Homes</span>
+                  <span style={{ color: "#fefefd" }} className="font-medium">{formData.estimatedHomes.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between py-3 border-b border-white/10">
+                  <span style={{ color: "rgba(254, 254, 253, 0.7)" }}>Flyers to Print</span>
+                  <span style={{ color: "#fefefd" }} className="font-medium">{formData.flyersNeeded.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between py-3 border-b border-white/10">
+                  <span style={{ color: "rgba(254, 254, 253, 0.7)" }}>
+                    Distribution Cost <span className="text-xs opacity-60">(${BASE_RATE_PER_HOME}/home)</span>
+                  </span>
+                  <span style={{ color: "#fefefd" }} className="font-medium">
+                    ${(formData.estimatedHomes * BASE_RATE_PER_HOME).toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between py-3 border-b border-white/10">
+                  <span style={{ color: "rgba(254, 254, 253, 0.7)" }}>
+                    Printing Cost <span className="text-xs opacity-60">($0.15/flyer)</span>
+                  </span>
+                  <span style={{ color: "#fefefd" }} className="font-medium">
+                    ${(formData.flyersNeeded * 0.15).toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between py-4">
+                  <span className="text-lg font-bold" style={{ color: "#fefefd" }}>Total Cost</span>
+                  <span className="text-2xl font-extrabold" style={{ color: "#eeabf9" }}>
+                    ${(formData.totalPriceCents / 100).toFixed(2)}
+                  </span>
+                </div>
+              </div>
 
-                    <div className="space-y-4">
-                      <div className="flex justify-between py-2 border-b border-white/5">
-                        <span className="text-muted-foreground">Estimated Homes</span>
-                        <span className="font-mono font-bold">2,500</span>
-                      </div>
-                      <div className="flex justify-between py-2 border-b border-white/5">
-                        <span className="text-muted-foreground">Printing Cost</span>
-                        <span className="font-mono">$450.00</span>
-                      </div>
-                      <div className="flex justify-between py-2 border-b border-white/5">
-                        <span className="text-muted-foreground">Distribution Cost</span>
-                        <span className="font-mono">$1,250.00</span>
-                      </div>
-                      <div className="flex justify-between py-2 text-xl font-bold">
-                        <span>Total</span>
-                        <span className="text-primary">$1,700.00</span>
-                      </div>
-                    </div>
-
-                    <Button className="w-full h-12 text-lg bg-gradient-to-r from-primary to-secondary">
-                      <CreditCard className="w-5 h-5 mr-2" /> Pay & Launch Campaign
-                    </Button>
-                  </CardContent>
-                </Card>
+              {createCampaignMutation.isError && (
+                <p className="text-red-400 text-sm text-center">Failed to create campaign. Please try again.</p>
               )}
 
               <div className="flex justify-between pt-4">
-                <Button 
-                  variant="ghost" 
-                  onClick={() => setStep(Math.max(1, step - 1))}
-                  disabled={step === 1}
+                <button
+                  onClick={() => setStep(2)}
+                  className="flex items-center gap-2 px-6 py-3 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
+                  style={{ color: "#fefefd" }}
+                  data-testid="button-back-step-3"
                 >
+                  <ArrowLeft className="h-4 w-4" />
                   Back
-                </Button>
-                
-                {step < 3 && (
-                  <Button onClick={() => setStep(Math.min(3, step + 1))} className="bg-primary hover:bg-primary/90">
-                    Next Step <MoveRight className="w-4 h-4 ml-2" />
-                  </Button>
-                )}
+                </button>
+
+                <div className="button-container">
+                  <div className="corner corner-tl"></div>
+                  <div className="corner corner-tr"></div>
+                  <div className="corner corner-bl"></div>
+                  <div className="corner corner-br"></div>
+                  <div className="button-inner-border">
+                    <button
+                      onClick={handleSubmit}
+                      disabled={createCampaignMutation.isPending || uploadFlyerMutation.isPending}
+                      className="advertise-button flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                      style={{ padding: "14px 36px", fontSize: "1rem" }}
+                      data-testid="button-submit-campaign"
+                    >
+                      {createCampaignMutation.isPending || uploadFlyerMutation.isPending ? (
+                        <>Processing...</>
+                      ) : (
+                        <>
+                          <DollarSign className="h-5 w-5" />
+                          Create Campaign
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
-
-            {/* Summary Sidebar */}
-            <div className="space-y-6">
-              <Card className="bg-card/50 backdrop-blur-sm border-white/5 sticky top-8">
-                <CardContent className="p-6 space-y-6">
-                  <h3 className="font-display font-bold text-lg">Campaign Summary</h3>
-                  <Separator className="bg-white/10" />
-                  
-                  <div className="space-y-4">
-                    <div>
-                      <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Target Area</p>
-                      <p className="font-medium">San Francisco, Mission District</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Est. Reach</p>
-                      <div className="flex items-baseline gap-2">
-                        <p className="text-2xl font-bold text-white font-display">2,500</p>
-                        <span className="text-sm text-muted-foreground">homes</span>
-                      </div>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Est. Cost</p>
-                      <p className="text-2xl font-bold text-primary font-display">$1,700</p>
-                    </div>
-                  </div>
-
-                  <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3">
-                    <p className="text-xs text-blue-200">
-                      <span className="font-bold text-blue-400">Pro Tip:</span> Expanding your zone by 2 blocks adds ~150 homes.
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-        </div>
+            </CardContent>
+          </Card>
+        )}
       </main>
     </div>
   );

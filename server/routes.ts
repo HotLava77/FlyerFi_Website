@@ -1,7 +1,10 @@
 import type { Express } from "express";
 import type { Server } from "http";
+import type { UploadedFile } from "express-fileupload";
 import passport from "passport";
 import bcrypt from "bcryptjs";
+import path from "path";
+import fs from "fs";
 import { storage } from "./storage";
 import { setupAuth, requireAuth, requireRole } from "./auth";
 import { setupWebSocket, sendToUser } from "./websocket";
@@ -124,6 +127,63 @@ export async function registerRoutes(
       const recentCampaigns = await storage.getCampaignsByClientId(client.id);
 
       res.json({ stats, recentCampaigns: recentCampaigns.slice(0, 5) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/client/dashboard-stats", requireAuth, requireRole("client"), async (req, res, next) => {
+    try {
+      const client = await storage.getClientByUserId(req.user!.id);
+      if (!client) return res.status(404).json({ message: "Client not found" });
+      const stats = await storage.getDashboardStats(client.id);
+      res.json(stats);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/client/campaigns", requireAuth, requireRole("client"), async (req, res, next) => {
+    try {
+      const client = await storage.getClientByUserId(req.user!.id);
+      if (!client) return res.status(404).json({ message: "Client not found" });
+      const campaignList = await storage.getCampaignsByClientId(client.id);
+      const withScans = await Promise.all(
+        campaignList.map(async (c) => {
+          const scans = await storage.getQrScansByCampaignId(c.id);
+          return { ...c, qrScans: scans.length };
+        })
+      );
+      res.json(withScans);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/client/campaigns", requireAuth, requireRole("client"), async (req, res, next) => {
+    try {
+      const client = await storage.getClientByUserId(req.user!.id);
+      if (!client) return res.status(404).json({ message: "Client not found" });
+      const campaign = await storage.createCampaign({ ...req.body, clientId: client.id });
+      res.json(campaign);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/client/upload-flyer", requireAuth, requireRole("client"), async (req, res, next) => {
+    try {
+      if (!req.files || !req.files.flyer) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+      const file = Array.isArray(req.files.flyer)
+        ? (req.files.flyer[0] as UploadedFile)
+        : (req.files.flyer as UploadedFile);
+      const fileName = `${crypto.randomUUID()}-${file.name}`;
+      const uploadsDir = path.join(process.cwd(), "uploads");
+      if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+      await file.mv(path.join(uploadsDir, fileName));
+      res.json({ url: `/uploads/${fileName}`, fileName });
     } catch (err) {
       next(err);
     }
