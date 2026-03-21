@@ -29,6 +29,9 @@ import AdminContractors from "@/pages/admin/AdminContractors";
 import AdminProofReview from "@/pages/admin/AdminProofReview";
 import AdminWithdrawals from "@/pages/admin/AdminWithdrawals";
 
+import { PWAInstallPrompt } from "@/components/pwa-install-prompt";
+import { OfflineIndicator } from "@/components/offline-indicator";
+
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/600.css";
 import "@fontsource/inter/700.css";
@@ -73,6 +76,8 @@ function App() {
       <TooltipProvider>
         <Toaster />
         <Router />
+        <PWAInstallPrompt />
+        <OfflineIndicator />
       </TooltipProvider>
     </QueryClientProvider>
   );

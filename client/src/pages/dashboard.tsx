@@ -1,11 +1,13 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DashboardSidebar } from "@/components/dashboard-sidebar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { Calendar, Home, QrCode, DollarSign, MapPin, Eye } from "lucide-react";
+import { Calendar, Home, QrCode, DollarSign, MapPin, Eye, MessageSquare } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 import { format } from "date-fns";
+import { SMSCampaignModal } from "@/components/sms-campaign-modal";
 
 interface DashboardStats {
   activeCampaigns: number;
@@ -32,6 +34,7 @@ interface QrScanData {
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const [smsModalCampaignId, setSmsModalCampaignId] = useState<string | null>(null);
 
   const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
     queryKey: ["client-dashboard-stats"],
@@ -263,16 +266,27 @@ export default function DashboardPage() {
                                 : "Not scheduled"}
                             </td>
                             <td className="py-4 px-4">
-                              <Link href={`/dashboard/campaigns/${campaign.id}`}>
+                              <div className="flex items-center gap-2">
+                                <Link href={`/dashboard/campaigns/${campaign.id}`}>
+                                  <button
+                                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all hover:bg-blue-500/20"
+                                    style={{ color: "#3B82F6" }}
+                                    data-testid={`button-view-campaign-${campaign.id}`}
+                                  >
+                                    <Eye className="h-4 w-4" />
+                                    View
+                                  </button>
+                                </Link>
                                 <button
-                                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all hover:bg-blue-500/20"
-                                  style={{ color: "#3B82F6" }}
-                                  data-testid={`button-view-campaign-${campaign.id}`}
+                                  onClick={() => setSmsModalCampaignId(campaign.id)}
+                                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all hover:bg-purple-500/20"
+                                  style={{ color: "#eeabf9" }}
+                                  data-testid={`button-sms-campaign-${campaign.id}`}
                                 >
-                                  <Eye className="h-4 w-4" />
-                                  View
+                                  <MessageSquare className="h-4 w-4" />
+                                  SMS
                                 </button>
-                              </Link>
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -285,6 +299,14 @@ export default function DashboardPage() {
           </>
         )}
       </main>
+
+      {smsModalCampaignId && (
+        <SMSCampaignModal
+          campaignId={smsModalCampaignId}
+          isOpen={!!smsModalCampaignId}
+          onClose={() => setSmsModalCampaignId(null)}
+        />
+      )}
     </div>
   );
 }

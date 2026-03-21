@@ -1,15 +1,50 @@
 {
-  "name": "Flyify Contractor",
+  "name": "Flyify - GPS-Verified Flyer Distribution",
   "short_name": "Flyify",
-  "description": "GPS-verified flyer distribution — contractor app",
-  "start_url": "/app",
+  "description": "GPS-verified flyer distribution platform for businesses and contractors",
+  "start_url": "/",
   "display": "standalone",
-  "background_color": "#080B14",
-  "theme_color": "#2563eb",
+  "background_color": "#0a0e1a",
+  "theme_color": "#0a0e1a",
   "orientation": "portrait-primary",
+  "scope": "/",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
+    {
+      "src": "/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["business", "productivity", "navigation"],
+  "shortcuts": [
+    {
+      "name": "Active Jobs",
+      "short_name": "Jobs",
+      "description": "View your active delivery jobs",
+      "url": "/app/jobs",
+      "icons": [{ "src": "/favicon.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Wallet",
+      "short_name": "Wallet",
+      "description": "Check your earnings",
+      "url": "/app/wallet",
+      "icons": [{ "src": "/favicon.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Dashboard",
+      "short_name": "Dashboard",
+      "description": "Client dashboard",
+      "url": "/dashboard",
+      "icons": [{ "src": "/favicon.png", "sizes": "192x192" }]
+    }
+  ],
+  "prefer_related_applications": false
 }

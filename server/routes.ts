@@ -8,6 +8,7 @@ import fs from "fs";
 import crypto from "crypto";
 import { storage } from "./storage";
 import { stripe, createStripeConnectAccount, createAccountLink, processWithdrawal } from "./stripe";
+import { sendSMS, sendMMS, sendDripCampaign, handleIncomingSMS } from "./sms";
 import { setupAuth, requireAuth, requireRole } from "./auth";
 import { setupWebSocket, sendToUser } from "./websocket";
 import {
@@ -921,6 +922,70 @@ export async function registerRoutes(
       );
 
       res.json({ accountId: account.id, onboardingUrl: accountLink.url });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/client/campaigns/:id/send-sms", requireAuth, requireRole("client"), async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const { phoneNumbers, message, mediaUrl, isDrip, dripCount } = req.body;
+
+      const campaign = await storage.getCampaign(id);
+      if (!campaign) return res.status(404).json({ message: "Campaign not found" });
+
+      if (!Array.isArray(phoneNumbers) || phoneNumbers.length === 0) {
+        return res.status(400).json({ message: "Phone numbers required" });
+      }
+      if (!message) {
+        return res.status(400).json({ message: "Message is required" });
+      }
+
+      let results: any[];
+      if (isDrip && dripCount > 1) {
+        const messages = Array(dripCount).fill(message);
+        results = await sendDripCampaign(phoneNumbers, messages, 60);
+      } else if (mediaUrl) {
+        results = await Promise.all(phoneNumbers.map((phone: string) => sendMMS(phone, message, mediaUrl)));
+      } else {
+        results = await Promise.all(phoneNumbers.map((phone: string) => sendSMS(phone, message)));
+      }
+
+      await storage.updateCampaign(id, {
+        hasSms: true,
+        smsMessage: message,
+        smsDripCount: isDrip ? dripCount : 1,
+        smsMmsUrl: mediaUrl || null,
+      });
+
+      res.json({ message: "SMS sent successfully", sent: results.length, results });
+    } catch (err: any) {
+      console.error("SMS send error:", err);
+      res.status(500).json({ message: err.message || "Failed to send SMS" });
+    }
+  });
+
+  app.post("/api/public/sms-webhook", async (req, res, next) => {
+    try {
+      const { from, body, mediaUrl } = handleIncomingSMS(req.body);
+      const campaignIdMatch = body?.match(/campaign:(\w+)/i);
+      const campaignId = campaignIdMatch ? campaignIdMatch[1] : null;
+
+      if (campaignId) {
+        try {
+          await storage.createLead({
+            campaignId,
+            firstName: "SMS Lead",
+            phone: from,
+            email: null,
+            optedInSms: true,
+          });
+        } catch (e) {}
+      }
+
+      res.type('text/xml');
+      res.send(`<Response><Message>Thank you for your interest! We'll be in touch soon. - Flyify</Message></Response>`);
     } catch (err) {
       next(err);
     }
