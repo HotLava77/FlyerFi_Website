@@ -1,231 +1,396 @@
 import { useState, useEffect, useRef } from "react";
-import { useParams, useLocation } from "wouter";
+import { useRoute, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { MapContainer, TileLayer, Marker, Polyline, useMap } from "react-leaflet";
-import L from "leaflet";
+import { MapContainer, TileLayer, Polyline, Marker, Popup } from "react-leaflet";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Navigation, Pause, Play, CheckCircle, MapPin, Clock, Activity } from "lucide-react";
+import ContractorLayout from "./ContractorLayout";
+import type { LatLngExpression } from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { MapPin, Clock, Pause, Square, Camera, Send } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
 
-// Fix leaflet icon issue
-delete (L.Icon.Default.prototype as any)._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
-  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
-  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
-});
+interface JobDetails {
+  id: string;
+  campaignName: string;
+  pickupLocation: string;
+  deliveryAreaGeo: any;
+  estimatedHomes: number;
+  earningsCents: number;
+  status: string;
+}
 
-function MapUpdater({ center }: { center: [number, number] }) {
-  const map = useMap();
-  useEffect(() => {
-    map.setView(center);
-  }, [center, map]);
-  return null;
+interface GpsPoint {
+  lat: number;
+  lng: number;
+  timestamp: string;
 }
 
 export default function ContractorActiveJob() {
-  const { id } = useParams<{ id: string }>();
+  const [, params] = useRoute("/app/jobs/:id/active");
   const [, setLocation] = useLocation();
-  const [position, setPosition] = useState<[number, number] | null>(null);
-  const [path, setPath] = useState<[number, number][]>([]);
-  const [elapsedTime, setElapsedTime] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const [isEndDialogOpen, setIsEndDialogOpen] = useState(false);
-  const [notes, setNotes] = useState("");
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const jobId = params?.id;
 
-  const { data: job } = useQuery({
-    queryKey: [`/api/contractor/jobs/${id}`],
+  const [isTracking, setIsTracking] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [gpsPath, setGpsPath] = useState<GpsPoint[]>([]);
+  const [currentPosition, setCurrentPosition] = useState<{ lat: number; lng: number } | null>(null);
+  const [distanceTraveled, setDistanceTraveled] = useState(0);
+  const [flyersDelivered, setFlyersDelivered] = useState(0);
+  const [elapsedTime, setElapsedTime] = useState(0);
+
+  const watchIdRef = useRef<number | null>(null);
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const isPausedRef = useRef(false);
+
+  const { data: job, isLoading } = useQuery<JobDetails>({
+    queryKey: ["contractor-job", jobId],
     queryFn: async () => {
-      const res = await fetch(`/api/contractor/jobs/${id}`);
+      const res = await fetch(`/api/contractor/jobs/${jobId}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch job");
       return res.json();
-    }
+    },
+    enabled: !!jobId,
   });
 
   const gpsPingMutation = useMutation({
-    mutationFn: async (coords: { lat: number, lng: number }) => {
-      const res = await fetch(`/api/contractor/jobs/${id}/gps-ping`, {
+    mutationFn: async (position: { lat: number; lng: number }) => {
+      const res = await fetch(`/api/contractor/jobs/${jobId}/gps-ping`, {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(coords)
+        body: JSON.stringify({ lat: position.lat, lng: position.lng, timestamp: new Date().toISOString() }),
       });
       if (!res.ok) throw new Error("GPS ping failed");
       return res.json();
-    }
+    },
   });
 
-  const completeMutation = useMutation({
-    mutationFn: async (data: { notes: string, photo?: string }) => {
-      const res = await fetch(`/api/contractor/jobs/${id}/complete`, {
+  const completeJobMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/contractor/jobs/${jobId}/complete`, {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data)
+        body: JSON.stringify({ gpsPath, totalDistanceMeters: distanceTraveled, flyersDelivered }),
       });
       if (!res.ok) throw new Error("Failed to complete job");
       return res.json();
     },
     onSuccess: () => {
+      stopTracking();
       setLocation("/app/jobs");
-    }
+    },
   });
 
-  useEffect(() => {
-    // Timer
-    timerRef.current = setInterval(() => {
-      if (!isPaused) setElapsedTime(prev => prev + 1);
-    }, 1000);
-
-    // GPS Tracking
-    const trackLocation = () => {
-      if (navigator.geolocation && !isPaused) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const newPos: [number, number] = [pos.coords.latitude, pos.coords.longitude];
-            setPosition(newPos);
-            setPath(prev => [...prev, newPos]);
-            gpsPingMutation.mutate({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-          },
-          (err) => console.error("Geolocation error:", err),
-          { enableHighAccuracy: true }
-        );
-      }
-    };
-
-    trackLocation();
-    intervalRef.current = setInterval(trackLocation, 15000);
-
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [id, isPaused]);
-
-  const formatTime = (seconds: number) => {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = seconds % 60;
-    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+    const R = 6371000;
+    const φ1 = (lat1 * Math.PI) / 180;
+    const φ2 = (lat2 * Math.PI) / 180;
+    const Δφ = ((lat2 - lat1) * Math.PI) / 180;
+    const Δλ = ((lon2 - lon1) * Math.PI) / 180;
+    const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
   };
 
+  const startTracking = () => {
+    if (!navigator.geolocation) {
+      alert("Geolocation is not supported by your browser");
+      return;
+    }
+    setIsTracking(true);
+    setIsPaused(false);
+    isPausedRef.current = false;
+
+    intervalRef.current = setInterval(() => {
+      setElapsedTime((prev) => prev + 1);
+    }, 1000);
+
+    let pingCounter = 0;
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (position) => {
+        const newPoint: GpsPoint = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          timestamp: new Date().toISOString(),
+        };
+        setCurrentPosition({ lat: newPoint.lat, lng: newPoint.lng });
+
+        if (!isPausedRef.current) {
+          setGpsPath((prev) => {
+            if (prev.length > 0) {
+              const lastPoint = prev[prev.length - 1];
+              const distance = calculateDistance(lastPoint.lat, lastPoint.lng, newPoint.lat, newPoint.lng);
+              setDistanceTraveled((d) => d + distance);
+            }
+            return [...prev, newPoint];
+          });
+
+          pingCounter++;
+          if (pingCounter % 10 === 0) {
+            gpsPingMutation.mutate({ lat: newPoint.lat, lng: newPoint.lng });
+          }
+        }
+      },
+      (error) => { console.error("GPS error:", error); },
+      { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
+    );
+  };
+
+  const pauseTracking = () => {
+    setIsPaused(true);
+    isPausedRef.current = true;
+    if (intervalRef.current) clearInterval(intervalRef.current);
+  };
+
+  const resumeTracking = () => {
+    setIsPaused(false);
+    isPausedRef.current = false;
+    intervalRef.current = setInterval(() => {
+      setElapsedTime((prev) => prev + 1);
+    }, 1000);
+  };
+
+  const stopTracking = () => {
+    setIsTracking(false);
+    setIsPaused(false);
+    isPausedRef.current = false;
+    if (watchIdRef.current !== null) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+  };
+
+  const formatTime = (seconds: number): string => {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  useEffect(() => {
+    return () => { stopTracking(); };
+  }, []);
+
+  if (isLoading) {
+    return (
+      <ContractorLayout>
+        <div className="flex items-center justify-center h-64">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+        </div>
+      </ContractorLayout>
+    );
+  }
+
+  if (!job) {
+    return (
+      <ContractorLayout>
+        <div className="text-center py-12">
+          <p style={{ color: "#fefefd" }}>Job not found</p>
+        </div>
+      </ContractorLayout>
+    );
+  }
+
+  const pathCoordinates: LatLngExpression[] = gpsPath.map((point) => [point.lat, point.lng]);
+  const mapCenter: LatLngExpression = currentPosition
+    ? [currentPosition.lat, currentPosition.lng]
+    : [27.9506, -82.4572];
+
   return (
-    <div className="h-screen w-full relative bg-background overflow-hidden flex flex-col">
-      {/* Top Status Bar */}
-      <div className="absolute top-4 left-4 right-4 z-[1000] flex justify-between items-center bg-black/40 backdrop-blur-md p-4 rounded-2xl border border-white/10 shadow-xl">
-        <div className="flex items-center gap-3">
-          <Badge className="bg-red-500 animate-pulse-glow border-none uppercase text-[10px] font-bold">
-            LIVE
-          </Badge>
-          <div className="flex flex-col">
-            <span className="text-[10px] text-muted-foreground uppercase font-medium tracking-wider leading-none">Campaign</span>
-            <span className="text-white font-bold leading-none mt-1 truncate max-w-[120px]">{job?.campaignName}</span>
-          </div>
+    <ContractorLayout>
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-3xl font-extrabold" style={{ color: "#fefefd" }}>
+            Active Delivery
+          </h1>
+          <p className="text-lg mt-2" style={{ color: "rgba(254, 254, 253, 0.6)" }}>
+            {job.campaignName}
+          </p>
         </div>
-        <div className="flex flex-col items-end">
-          <span className="text-[10px] text-muted-foreground uppercase font-medium tracking-wider leading-none">Duration</span>
-          <span className="text-white font-mono font-bold text-lg leading-none mt-1">{formatTime(elapsedTime)}</span>
-        </div>
-      </div>
 
-      {/* Full Screen Map */}
-      <div className="flex-1 w-full relative">
-        <MapContainer 
-          center={position || [40.7128, -74.0060]} 
-          zoom={16} 
-          className="h-full w-full"
-          zoomControl={false}
-        >
-          <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-          {position && <Marker position={position} />}
-          {path.length > 1 && <Polyline positions={path} color="#3B82F6" weight={5} opacity={0.7} />}
-          {position && <MapUpdater center={position} />}
-        </MapContainer>
-      </div>
-
-      {/* Bottom Sheet UI */}
-      <div className="absolute bottom-0 left-0 right-0 z-[1000] p-4 bg-gradient-to-t from-[#0a0e1a] to-transparent">
-        <Card className="glass-card border-none shadow-2xl rounded-3xl">
-          <CardContent className="p-6 space-y-6">
-            <div className="flex items-center justify-between">
-              <div className="space-y-1">
-                <h3 className="text-lg font-bold text-white">Current Job</h3>
-                <div className="flex items-center gap-1.5 text-muted-foreground text-sm">
-                  <MapPin className="w-4 h-4" />
-                  <span>{job?.deliveryArea}</span>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <Card className="glass-card border-0">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3">
+                <Clock className="h-5 w-5" style={{ color: "#01b0f8" }} />
+                <div>
+                  <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Elapsed Time</p>
+                  <p className="text-xl font-bold" style={{ color: "#fefefd" }}>{formatTime(elapsedTime)}</p>
                 </div>
               </div>
-              <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center border border-primary/20">
-                <Clock className="w-6 h-6 text-primary" />
-              </div>
-            </div>
+            </CardContent>
+          </Card>
 
-            <div className="flex gap-4">
-              <Button 
-                variant="outline" 
-                className="flex-1 h-14 border-white/10 bg-white/5 font-bold rounded-2xl"
-                onClick={() => setIsPaused(!isPaused)}
-                data-testid="button-pause-job"
-              >
-                {isPaused ? <Send className="w-5 h-5 mr-2" /> : <Pause className="w-5 h-5 mr-2" />}
-                {isPaused ? "Resume" : "Pause"}
-              </Button>
-              <Button 
-                variant="destructive"
-                className="flex-1 h-14 bg-red-500 hover:bg-red-600 font-bold rounded-2xl shadow-[0_0_20px_rgba(239,68,68,0.3)]"
-                onClick={() => setIsEndDialogOpen(true)}
-                data-testid="button-end-job"
-              >
-                <Square className="w-5 h-5 mr-2 fill-current" />
-                End Job
-              </Button>
+          <Card className="glass-card border-0">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3">
+                <Navigation className="h-5 w-5" style={{ color: "#4972e6" }} />
+                <div>
+                  <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Distance</p>
+                  <p className="text-xl font-bold" style={{ color: "#fefefd" }}>{(distanceTraveled / 1000).toFixed(2)} km</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="glass-card border-0">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3">
+                <MapPin className="h-5 w-5" style={{ color: "#25a7da" }} />
+                <div>
+                  <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Flyers</p>
+                  <p className="text-xl font-bold" style={{ color: "#fefefd" }}>{flyersDelivered} / {job.estimatedHomes}</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="glass-card border-0">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3">
+                <Activity className="h-5 w-5" style={{ color: "#eeabf9" }} />
+                <div>
+                  <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Status</p>
+                  <p className="text-xl font-bold" style={{ color: isTracking && !isPaused ? "#10B981" : "#F59E0B" }}>
+                    {isTracking ? (isPaused ? "Paused" : "Active") : "Not Started"}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className="glass-card border-0">
+          <CardHeader>
+            <CardTitle style={{ color: "#fefefd" }}>Live GPS Tracking</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[400px] rounded-lg overflow-hidden">
+              <MapContainer center={mapCenter} zoom={14} style={{ height: "100%", width: "100%" }}>
+                <TileLayer
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                />
+                {pathCoordinates.length > 1 && (
+                  <Polyline positions={pathCoordinates} color="#3B82F6" weight={4} />
+                )}
+                {currentPosition && (
+                  <Marker position={[currentPosition.lat, currentPosition.lng]}>
+                    <Popup>
+                      <div style={{ color: "#0a0e1a" }}>
+                        <p className="font-bold">Current Location</p>
+                        <p className="text-sm">{currentPosition.lat.toFixed(6)}, {currentPosition.lng.toFixed(6)}</p>
+                      </div>
+                    </Popup>
+                  </Marker>
+                )}
+              </MapContainer>
             </div>
           </CardContent>
         </Card>
-      </div>
 
-      {/* End Job Modal */}
-      <Dialog open={isEndDialogOpen} onOpenChange={setIsEndDialogOpen}>
-        <DialogContent className="glass-card border-white/10 text-white max-w-[90vw] rounded-3xl">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-bold">Complete Campaign</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-6 py-4">
-            <div className="space-y-3">
-              <label className="text-sm font-medium text-muted-foreground">Proof of Delivery</label>
-              <div className="w-full aspect-video bg-white/5 rounded-2xl border-2 border-dashed border-white/10 flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-white/10 transition-colors">
-                <Camera className="w-8 h-8 text-primary" />
-                <span className="text-xs text-muted-foreground">Capture photo of delivery area</span>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <label className="text-sm font-medium text-muted-foreground">Notes (Optional)</label>
-              <Textarea 
-                placeholder="Any issues or details about the delivery area..."
-                className="bg-white/5 border-white/10 rounded-xl resize-none min-h-[100px]"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter className="flex gap-3">
-            <Button variant="ghost" onClick={() => setIsEndDialogOpen(false)} className="text-muted-foreground">Cancel</Button>
-            <Button 
-              className="flex-1 btn-primary-glow font-bold"
-              onClick={() => completeMutation.mutate({ notes })}
-              disabled={completeMutation.isPending}
-              data-testid="button-submit-complete"
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <button
+              data-testid="button-flyers-minus"
+              onClick={() => setFlyersDelivered((prev) => Math.max(0, prev - 1))}
+              className="px-4 py-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 transition-colors"
+              style={{ color: "#EF4444" }}
+              disabled={flyersDelivered === 0}
             >
-              Submit Report
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+              -
+            </button>
+            <span className="text-2xl font-bold" style={{ color: "#fefefd" }}>{flyersDelivered}</span>
+            <button
+              data-testid="button-flyers-plus"
+              onClick={() => setFlyersDelivered((prev) => Math.min(job.estimatedHomes, prev + 1))}
+              className="px-4 py-2 rounded-lg bg-green-500/20 hover:bg-green-500/30 transition-colors"
+              style={{ color: "#10B981" }}
+              disabled={flyersDelivered >= job.estimatedHomes}
+            >
+              +
+            </button>
+            <span className="text-sm" style={{ color: "rgba(254, 254, 253, 0.5)" }}>flyers delivered</span>
+          </div>
+
+          <div className="flex items-center gap-4">
+            {!isTracking ? (
+              <div className="button-container">
+                <div className="corner corner-tl"></div>
+                <div className="corner corner-tr"></div>
+                <div className="corner corner-bl"></div>
+                <div className="corner corner-br"></div>
+                <div className="button-inner-border">
+                  <button
+                    data-testid="button-start-delivery"
+                    onClick={startTracking}
+                    className="advertise-button flex items-center gap-2"
+                    style={{ padding: "14px 32px" }}
+                  >
+                    <Play className="h-5 w-5" />
+                    Start Delivery
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {isPaused ? (
+                  <button
+                    data-testid="button-resume"
+                    onClick={resumeTracking}
+                    className="flex items-center gap-2 px-6 py-3 rounded-lg bg-green-500/20 hover:bg-green-500/30 transition-colors"
+                    style={{ color: "#10B981" }}
+                  >
+                    <Play className="h-5 w-5" />
+                    Resume
+                  </button>
+                ) : (
+                  <button
+                    data-testid="button-pause"
+                    onClick={pauseTracking}
+                    className="flex items-center gap-2 px-6 py-3 rounded-lg bg-yellow-500/20 hover:bg-yellow-500/30 transition-colors"
+                    style={{ color: "#F59E0B" }}
+                  >
+                    <Pause className="h-5 w-5" />
+                    Pause
+                  </button>
+                )}
+
+                <div className="button-container">
+                  <div className="corner corner-tl"></div>
+                  <div className="corner corner-tr"></div>
+                  <div className="corner corner-bl"></div>
+                  <div className="corner corner-br"></div>
+                  <div className="button-inner-border">
+                    <button
+                      data-testid="button-complete-delivery"
+                      onClick={() => completeJobMutation.mutate()}
+                      disabled={completeJobMutation.isPending || flyersDelivered < job.estimatedHomes * 0.8}
+                      className="advertise-button flex items-center gap-2"
+                      style={{ padding: "14px 32px" }}
+                    >
+                      <CheckCircle className="h-5 w-5" />
+                      {completeJobMutation.isPending ? "Submitting..." : "Complete Delivery"}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {flyersDelivered < job.estimatedHomes * 0.8 && isTracking && (
+          <div className="p-4 rounded-lg" style={{ background: "rgba(245, 158, 11, 0.1)", border: "1px solid rgba(245, 158, 11, 0.2)" }}>
+            <p className="text-sm" style={{ color: "#F59E0B" }}>
+              ⚠️ You must deliver at least 80% of flyers ({Math.ceil(job.estimatedHomes * 0.8)}) to complete this job.
+            </p>
+          </div>
+        )}
+      </div>
+    </ContractorLayout>
   );
 }

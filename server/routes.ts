@@ -5,7 +5,9 @@ import passport from "passport";
 import bcrypt from "bcryptjs";
 import path from "path";
 import fs from "fs";
+import crypto from "crypto";
 import { storage } from "./storage";
+import { stripe, createStripeConnectAccount, createAccountLink, processWithdrawal } from "./stripe";
 import { setupAuth, requireAuth, requireRole } from "./auth";
 import { setupWebSocket, sendToUser } from "./websocket";
 import {
@@ -651,18 +653,33 @@ export async function registerRoutes(
   app.post("/api/contractor/jobs/:assignmentId/gps-ping", requireAuth, requireRole("contractor"), async (req, res, next) => {
     try {
       const { lat, lng, speed, timestamp, sessionId } = req.body;
-      const session = await storage.getGpsSession(sessionId);
-      if (!session) return res.status(404).json({ message: "Session not found" });
 
-      const coords = (session.pathCoords || []) as Array<{ lat: number; lng: number; speed: number; timestamp: string }>;
-      coords.push({ lat, lng, speed: speed || 0, timestamp: timestamp || new Date().toISOString() });
-
-      const anomalies = (session.anomalyFlags || []) as Array<{ reason: string; timestamp: string }>;
-      if (speed && speed > 3.58) {
-        anomalies.push({ reason: `Speed exceeded 8mph (${(speed * 2.237).toFixed(1)}mph)`, timestamp: timestamp || new Date().toISOString() });
+      if (sessionId) {
+        const session = await storage.getGpsSession(sessionId);
+        if (!session) return res.status(404).json({ message: "Session not found" });
+        const coords = (session.pathCoords || []) as Array<{ lat: number; lng: number; speed: number; timestamp: string }>;
+        coords.push({ lat, lng, speed: speed || 0, timestamp: timestamp || new Date().toISOString() });
+        const anomalies = (session.anomalyFlags || []) as Array<{ reason: string; timestamp: string }>;
+        if (speed && speed > 3.58) {
+          anomalies.push({ reason: `Speed exceeded 8mph (${(speed * 2.237).toFixed(1)}mph)`, timestamp: timestamp || new Date().toISOString() });
+        }
+        await storage.updateGpsSession(sessionId, { pathCoords: coords, anomalyFlags: anomalies });
+      } else {
+        // Simple ping from Phase 2 client — store in latest session or create one
+        const sessions = await storage.getGpsSessionsByAssignmentId(req.params.assignmentId);
+        let session = sessions[sessions.length - 1];
+        if (!session) {
+          session = await storage.createGpsSession({
+            assignmentId: req.params.assignmentId,
+            startTime: new Date(),
+            dayNumber: 1,
+          });
+        }
+        const coords = (session.pathCoords || []) as Array<{ lat: number; lng: number; timestamp: string }>;
+        coords.push({ lat, lng, timestamp: timestamp || new Date().toISOString() });
+        await storage.updateGpsSession(session.id, { pathCoords: coords });
       }
 
-      await storage.updateGpsSession(sessionId, { pathCoords: coords, anomalyFlags: anomalies });
       res.json({ ok: true });
     } catch (err) {
       next(err);
@@ -782,12 +799,181 @@ export async function registerRoutes(
       if (!wallet) return res.status(400).json({ message: "No wallet found" });
 
       const { amountCents } = req.body;
+      if (!amountCents || amountCents <= 0) {
+        return res.status(400).json({ message: "Invalid withdrawal amount" });
+      }
       if (amountCents > wallet.balanceCents) {
         return res.status(400).json({ message: "Insufficient balance" });
       }
+      if (!contractor.stripeAccountId) {
+        return res.status(400).json({ message: "Please complete Stripe Connect setup first" });
+      }
 
       const withdrawal = await storage.createWithdrawal({ walletId: wallet.id, amountCents });
-      res.json(withdrawal);
+      res.json({ message: "Withdrawal requested. Awaiting admin approval.", withdrawalId: withdrawal.id });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/contractor/wallet/withdrawals", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const contractor = await storage.getContractorByUserId(req.user!.id);
+      if (!contractor) return res.status(404).json({ message: "Contractor not found" });
+      const wallet = await storage.getWalletByContractorId(contractor.id);
+      if (!wallet) return res.json([]);
+      const all = await storage.getWithdrawals();
+      const mine = all.filter((w: any) => w.walletId === wallet.id);
+      res.json(mine);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/contractor/jobs/:id/submit-proof", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const jobId = req.params.id;
+      const { notes } = req.body;
+      const contractor = await storage.getContractorByUserId(req.user!.id);
+      if (!contractor) return res.status(400).json({ message: "Contractor profile not found" });
+
+      const assignment = await storage.getAssignment(jobId);
+      if (!assignment || assignment.contractorId !== contractor.id) {
+        return res.status(404).json({ message: "Assignment not found" });
+      }
+
+      const photoUrls: string[] = [];
+      if (req.files) {
+        const uploadsDir = path.join(process.cwd(), "uploads", "proofs");
+        if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+
+        for (const [key, file] of Object.entries(req.files)) {
+          if (key.startsWith("photo")) {
+            const uploadedFile = Array.isArray(file) ? file[0] : file as UploadedFile;
+            const fileName = `${crypto.randomUUID()}-${uploadedFile.name}`;
+            await uploadedFile.mv(path.join(uploadsDir, fileName));
+            photoUrls.push(`/uploads/proofs/${fileName}`);
+          }
+        }
+      }
+
+      const proofReport = await storage.createProofReport({
+        campaignId: assignment.campaignId,
+        photoUrls,
+        gpsSummary: { notes: notes || null },
+      });
+
+      await storage.updateCampaign(assignment.campaignId, { status: "proof_submitted" });
+
+      res.json({ message: "Proof submitted successfully", proofReportId: proofReport.id });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/contractor/jobs/:id/complete", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const jobId = req.params.id;
+      const { gpsPath, totalDistanceMeters, flyersDelivered } = req.body;
+      const contractor = await storage.getContractorByUserId(req.user!.id);
+      if (!contractor) return res.status(400).json({ message: "Contractor profile not found" });
+
+      const assignment = await storage.getAssignment(jobId);
+      if (!assignment || assignment.contractorId !== contractor.id) {
+        return res.status(404).json({ message: "Assignment not found" });
+      }
+
+      const sessions = await storage.getGpsSessionsByAssignmentId(jobId);
+      const activeSession = sessions[sessions.length - 1];
+      if (activeSession) {
+        await storage.updateGpsSession(activeSession.id, {
+          endTime: new Date(),
+          pathCoords: gpsPath || activeSession.pathCoords,
+        });
+      }
+
+      await storage.updateAssignment(assignment.id, { completedAt: new Date() });
+      await storage.updateCampaign(assignment.campaignId, { status: "proof_submitted" });
+
+      res.json({ message: "Job completed successfully" });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/contractor/stripe-connect/start", requireAuth, requireRole("contractor"), async (req, res, next) => {
+    try {
+      const contractor = await storage.getContractorByUserId(req.user!.id);
+      if (!contractor) return res.status(404).json({ message: "Contractor not found" });
+
+      if (contractor.stripeAccountId) {
+        return res.json({ message: "Stripe account already exists", accountId: contractor.stripeAccountId });
+      }
+
+      const account = await createStripeConnectAccount(req.user!.email, contractor.id);
+      await storage.updateContractor(contractor.id, { stripeAccountId: account.id });
+
+      const appUrl = process.env.APP_URL || `https://${req.hostname}`;
+      const accountLink = await createAccountLink(
+        account.id,
+        `${appUrl}/app/wallet?stripe=refresh`,
+        `${appUrl}/app/wallet?stripe=success`
+      );
+
+      res.json({ accountId: account.id, onboardingUrl: accountLink.url });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/admin/withdrawals/:id/process", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const { approve, adminNotes } = req.body;
+
+      const allWithdrawals = await storage.getWithdrawals("pending");
+      const withdrawal = allWithdrawals.find((w: any) => w.id === id);
+      if (!withdrawal) return res.status(404).json({ message: "Withdrawal not found" });
+
+      if (approve) {
+        const wallet = await getWalletById(withdrawal.walletId);
+        if (!wallet) return res.status(404).json({ message: "Wallet not found" });
+
+        const contractor = await storage.getContractor(wallet.contractorId);
+        if (!contractor || !contractor.stripeAccountId) {
+          return res.status(400).json({ message: "Contractor has no Stripe account" });
+        }
+
+        const { transfer, stripeFee, netAmount } = await processWithdrawal(
+          contractor.stripeAccountId,
+          withdrawal.amountCents,
+          `Flyify payout`
+        );
+
+        await storage.updateWallet(wallet.id, {
+          balanceCents: wallet.balanceCents - withdrawal.amountCents,
+        });
+        await storage.createTransaction({
+          walletId: wallet.id,
+          type: "debit",
+          amountCents: withdrawal.amountCents,
+          description: `ACH withdrawal processed (Fee: $${(stripeFee / 100).toFixed(2)})`,
+        });
+        await storage.updateWithdrawal(id, {
+          status: "approved",
+          resolvedAt: new Date(),
+          adminNotes: adminNotes || `Stripe Transfer ID: ${transfer.id}`,
+        });
+
+        res.json({ message: "Withdrawal approved and processed", transferId: transfer.id, netAmount, stripeFee });
+      } else {
+        await storage.updateWithdrawal(id, {
+          status: "rejected",
+          resolvedAt: new Date(),
+          adminNotes: adminNotes || "Withdrawal rejected by admin",
+        });
+        res.json({ message: "Withdrawal rejected" });
+      }
     } catch (err) {
       next(err);
     }

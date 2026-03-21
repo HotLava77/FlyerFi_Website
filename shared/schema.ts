@@ -49,6 +49,8 @@ export const contractors = pgTable("contractors", {
   isAvailable: boolean("is_available").default(false).notNull(),
   reliabilityScore: real("reliability_score").default(100).notNull(),
   totalJobsCompleted: integer("total_jobs_completed").default(0).notNull(),
+  stripeAccountId: text("stripe_account_id"),
+  stripeOnboardingComplete: boolean("stripe_onboarding_complete").default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
