@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Home, Briefcase, Wallet, User } from "lucide-react";
+import { Home, Briefcase, Wallet, User, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 
@@ -13,6 +13,7 @@ export default function ContractorLayout({ children }: ContractorLayoutProps) {
   const navItems = [
     { icon: Home, label: "Home", href: "/app" },
     { icon: Briefcase, label: "Jobs", href: "/app/jobs" },
+    { icon: Trophy, label: "Ranks", href: "/app/leaderboard" },
     { icon: Wallet, label: "Wallet", href: "/app/wallet" },
     { icon: User, label: "Profile", href: "/app/profile" },
   ];

@@ -191,6 +191,47 @@ export const notifications = pgTable("notifications", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const achievements = pgTable("achievements", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  contractorId: text("contractor_id").notNull().references(() => contractors.id),
+  type: text("type").notNull(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  icon: text("icon").notNull(),
+  tier: text("tier").notNull(),
+  unlockedAt: timestamp("unlocked_at").defaultNow().notNull(),
+});
+
+export const leaderboard = pgTable("leaderboard", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  contractorId: text("contractor_id").notNull().references(() => contractors.id),
+  period: text("period").notNull(),
+  rank: integer("rank").notNull(),
+  score: integer("score").notNull(),
+  earningsCents: integer("earnings_cents").notNull(),
+  completionRate: real("completion_rate").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const streaks = pgTable("streaks", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  contractorId: text("contractor_id").notNull().references(() => contractors.id).unique(),
+  currentStreak: integer("current_streak").default(0).notNull(),
+  longestStreak: integer("longest_streak").default(0).notNull(),
+  lastActiveDate: timestamp("last_active_date"),
+  bonusMultiplier: real("bonus_multiplier").default(1.0).notNull(),
+});
+
+export const contractorRatings = pgTable("contractor_ratings", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  campaignId: text("campaign_id").notNull().references(() => campaigns.id),
+  contractorId: text("contractor_id").notNull().references(() => contractors.id),
+  clientId: text("client_id").notNull().references(() => clients.id),
+  rating: integer("rating").notNull(),
+  feedback: text("feedback"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertClientSchema = createInsertSchema(clients).omit({ id: true, createdAt: true });
 export const insertContractorSchema = createInsertSchema(contractors).omit({ id: true, createdAt: true });
@@ -219,6 +260,11 @@ export type Transaction = typeof transactions.$inferSelect;
 export type Withdrawal = typeof withdrawals.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
 export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+
+export type Achievement = typeof achievements.$inferSelect;
+export type LeaderboardEntry = typeof leaderboard.$inferSelect;
+export type Streak = typeof streaks.$inferSelect;
+export type ContractorRating = typeof contractorRatings.$inferSelect;
 
 export const registerClientSchema = z.object({
   email: z.string().email(),

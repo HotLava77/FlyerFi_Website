@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { DashboardSidebar } from "@/components/dashboard-sidebar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { Calendar, Home, QrCode, DollarSign, MapPin, Eye, MessageSquare } from "lucide-react";
+import { Calendar, Home, QrCode, DollarSign, MapPin, Eye, MessageSquare, BarChart3 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 import { format } from "date-fns";
@@ -286,6 +286,16 @@ export default function DashboardPage() {
                                   <MessageSquare className="h-4 w-4" />
                                   SMS
                                 </button>
+                                <Link href={`/dashboard/campaigns/${campaign.id}/analytics`}>
+                                  <button
+                                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all hover:bg-cyan-500/20"
+                                    style={{ color: "#01b0f8" }}
+                                    data-testid={`button-analytics-campaign-${campaign.id}`}
+                                  >
+                                    <BarChart3 className="h-4 w-4" />
+                                    Analytics
+                                  </button>
+                                </Link>
                               </div>
                             </td>
                           </tr>

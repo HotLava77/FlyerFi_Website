@@ -24,17 +24,38 @@ GPS-verified, scan-tracked flyer marketing platform built with React + TypeScrip
 - `server/websocket.ts` - WebSocket server for real-time notifications
 - `server/seed.ts` - Seed script (run with `npx tsx server/seed.ts`)
 
+### Backend Services
+- `server/stripe.ts` - Stripe Connect for contractor ACH payouts
+- `server/sms.ts` - Twilio SMS/MMS campaigns + webhook
+- `server/email.ts` - Nodemailer transactional emails (gracefully disabled when SMTP not set)
+
 ### Shared
-- `shared/schema.ts` - Drizzle schema (users, clients, contractors, campaigns, assignments, GPS sessions, proof reports, QR scans, leads, wallets, transactions, withdrawals, notifications) + Zod validation schemas
+- `shared/schema.ts` - Drizzle schema: users, clients, contractors, campaigns, assignments, GPS sessions, proof reports, QR scans, leads, wallets, transactions, withdrawals, notifications, achievements, leaderboard, streaks, contractor_ratings + Zod schemas
 
 ### Frontend
 - `client/src/App.tsx` - Route definitions
-- `client/src/lib/auth.ts` - useAuth hook (login, register, logout mutations)
+- `client/src/lib/auth.ts` - useAuth hook
 - `client/src/pages/landing.tsx` - Marketing homepage
-- `client/src/pages/auth/` - Login + Register pages
-- `client/src/pages/admin/` - Admin dashboard (campaigns, contractors, proof review, withdrawals)
-- `client/src/pages/contractor/` - Contractor PWA (home, jobs, active tracking, wallet, profile, onboarding)
+- `client/src/pages/auth/` - Login + Register
+- `client/src/pages/admin/` - Admin: dashboard, campaigns, contractors, proof review, withdrawals, analytics
+- `client/src/pages/contractor/` - Contractor PWA: home, jobs, active GPS tracking, leaderboard, wallet, profile, onboarding
+- `client/src/pages/client/` - Campaign analytics with QR charts, leads, device breakdown, star ratings
 - `client/src/pages/public/` - BecomeContractor, HowItWorks, LandingPageView
+- `client/src/components/` - PWA install prompt, offline indicator, SMS modal, proof upload
+- `client/public/sw.js` - Production service worker (smart caching + offline + background sync)
+- `client/public/manifest.json` - PWA manifest with shortcuts
+
+## Phase 4 Features (Complete)
+- **Gamification**: Achievements, leaderboard (daily/weekly/monthly/all-time), streaks with bonus multiplier, contractor ratings (1-5 stars)
+- **Campaign Analytics**: Hourly QR scan activity, device breakdown pie chart, leads table, conversion rate
+- **Admin Analytics**: Monthly revenue chart, campaign status distribution, top contractors ranking
+- **Bulk Operations**: Multi-campaign approve/cancel/assign, multi-contractor approve/reject/suspend
+- **Email Notifications**: Contractor approved/rejected, job assigned, proof rejected, withdrawal processed (requires SMTP env vars)
+
+## Environment Secrets Needed
+- `STRIPE_SECRET_KEY` — Stripe Connect ACH payouts
+- `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN` + `TWILIO_PHONE_NUMBER` — SMS/MMS campaigns
+- `SMTP_HOST` + `SMTP_PORT` + `SMTP_USER` + `SMTP_PASS` + `SMTP_FROM` — Email notifications
 
 ## Design System
 - Font: Inter (extrabold for headers)

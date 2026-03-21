@@ -1,14 +1,16 @@
-import { eq, and, desc, sql, count } from "drizzle-orm";
+import { eq, and, desc, asc, sql, count } from "drizzle-orm";
 import { db } from "./db";
 import {
   users, clients, contractors, campaigns, assignments,
   gpsSessions, proofReports, qrScans, leads, wallets,
   transactions, withdrawals, notifications,
+  achievements, leaderboard, streaks, contractorRatings,
   type User, type InsertUser, type Client, type InsertClient,
   type Contractor, type InsertContractor, type Campaign, type InsertCampaign,
   type Assignment, type InsertAssignment, type GpsSession, type ProofReport,
   type QrScan, type Lead, type InsertLead, type Wallet, type Transaction,
   type Withdrawal, type Notification, type InsertNotification,
+  type Achievement, type LeaderboardEntry, type Streak, type ContractorRating,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -17,6 +19,7 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
 
   createClient(data: InsertClient): Promise<Client>;
+  getClientById(id: string): Promise<Client | undefined>;
   getClientByUserId(userId: string): Promise<Client | undefined>;
 
   createContractor(data: InsertContractor): Promise<Contractor>;
@@ -68,6 +71,19 @@ export interface IStorage {
   markNotificationRead(id: string): Promise<void>;
   markAllNotificationsRead(userId: string): Promise<void>;
 
+  createAchievement(data: Omit<Achievement, "id" | "unlockedAt">): Promise<Achievement>;
+  getAchievementsByContractorId(contractorId: string): Promise<Achievement[]>;
+
+  getLeaderboard(period: string, limit?: number): Promise<LeaderboardEntry[]>;
+  upsertLeaderboardEntry(contractorId: string, period: string, data: Partial<LeaderboardEntry>): Promise<void>;
+
+  getStreak(contractorId: string): Promise<Streak | undefined>;
+  upsertStreak(contractorId: string, data: Partial<Streak>): Promise<Streak>;
+
+  createRating(data: Omit<ContractorRating, "id" | "createdAt">): Promise<ContractorRating>;
+  getRatingsByContractorId(contractorId: string): Promise<ContractorRating[]>;
+  getAverageRating(contractorId: string): Promise<number>;
+
   getDashboardStats(clientId: string): Promise<{
     activeCampaigns: number;
     totalHomes: number;
@@ -104,6 +120,11 @@ export class DatabaseStorage implements IStorage {
 
   async createClient(data: InsertClient): Promise<Client> {
     const [client] = await db.insert(clients).values(data).returning();
+    return client;
+  }
+
+  async getClientById(id: string): Promise<Client | undefined> {
+    const [client] = await db.select().from(clients).where(eq(clients.id, id));
     return client;
   }
 
@@ -296,6 +317,60 @@ export class DatabaseStorage implements IStorage {
 
   async markAllNotificationsRead(userId: string): Promise<void> {
     await db.update(notifications).set({ read: true }).where(eq(notifications.userId, userId));
+  }
+
+  async createAchievement(data: Omit<Achievement, "id" | "unlockedAt">): Promise<Achievement> {
+    const [achievement] = await db.insert(achievements).values(data).returning();
+    return achievement;
+  }
+
+  async getAchievementsByContractorId(contractorId: string): Promise<Achievement[]> {
+    return db.select().from(achievements).where(eq(achievements.contractorId, contractorId)).orderBy(desc(achievements.unlockedAt));
+  }
+
+  async getLeaderboard(period: string, limit = 100): Promise<LeaderboardEntry[]> {
+    return db.select().from(leaderboard).where(eq(leaderboard.period, period)).orderBy(asc(leaderboard.rank)).limit(limit);
+  }
+
+  async upsertLeaderboardEntry(contractorId: string, period: string, data: Partial<LeaderboardEntry>): Promise<void> {
+    const [existing] = await db.select().from(leaderboard).where(and(eq(leaderboard.contractorId, contractorId), eq(leaderboard.period, period))).limit(1);
+    if (existing) {
+      await db.update(leaderboard).set({ ...data, updatedAt: new Date() }).where(eq(leaderboard.id, existing.id));
+    } else {
+      await db.insert(leaderboard).values({ contractorId, period, rank: 999, score: 0, earningsCents: 0, completionRate: 0, ...data });
+    }
+  }
+
+  async getStreak(contractorId: string): Promise<Streak | undefined> {
+    const [streak] = await db.select().from(streaks).where(eq(streaks.contractorId, contractorId)).limit(1);
+    return streak;
+  }
+
+  async upsertStreak(contractorId: string, data: Partial<Streak>): Promise<Streak> {
+    const existing = await this.getStreak(contractorId);
+    if (existing) {
+      const [updated] = await db.update(streaks).set(data).where(eq(streaks.contractorId, contractorId)).returning();
+      return updated;
+    }
+    const [created] = await db.insert(streaks).values({ contractorId, currentStreak: 0, longestStreak: 0, bonusMultiplier: 1.0, ...data }).returning();
+    return created;
+  }
+
+  async createRating(data: Omit<ContractorRating, "id" | "createdAt">): Promise<ContractorRating> {
+    const [rating] = await db.insert(contractorRatings).values(data).returning();
+    const avgRating = await this.getAverageRating(data.contractorId);
+    await this.updateContractor(data.contractorId, { reliabilityScore: Math.round(avgRating * 20) });
+    return rating;
+  }
+
+  async getRatingsByContractorId(contractorId: string): Promise<ContractorRating[]> {
+    return db.select().from(contractorRatings).where(eq(contractorRatings.contractorId, contractorId)).orderBy(desc(contractorRatings.createdAt));
+  }
+
+  async getAverageRating(contractorId: string): Promise<number> {
+    const ratings = await this.getRatingsByContractorId(contractorId);
+    if (ratings.length === 0) return 5.0;
+    return ratings.reduce((sum, r) => sum + r.rating, 0) / ratings.length;
   }
 
   async getDashboardStats(clientId: string) {

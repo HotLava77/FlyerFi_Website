@@ -9,6 +9,10 @@ import crypto from "crypto";
 import { storage } from "./storage";
 import { stripe, createStripeConnectAccount, createAccountLink, processWithdrawal } from "./stripe";
 import { sendSMS, sendMMS, sendDripCampaign, handleIncomingSMS } from "./sms";
+import {
+  sendContractorApproved, sendContractorRejected, sendContractorJobAssigned,
+  sendCampaignApproved, sendCampaignCompleted, sendProofRejected, sendWithdrawalProcessed,
+} from "./email";
 import { setupAuth, requireAuth, requireRole } from "./auth";
 import { setupWebSocket, sendToUser } from "./websocket";
 import {
@@ -328,6 +332,16 @@ export async function registerRoutes(
           title: "New Job Assignment",
           body: `You've been assigned to: ${campaign.name}`,
         });
+        const assignedUser = await storage.getUser(contractor.userId);
+        if (assignedUser) {
+          sendContractorJobAssigned(assignedUser.email, assignedUser.firstName, campaign.name).catch(() => {});
+        }
+      }
+
+      const campaignClient = await storage.getClientById(campaign.clientId);
+      if (campaignClient) {
+        const campaignClientUser = await storage.getUser(campaignClient.userId);
+        if (campaignClientUser) sendCampaignApproved(campaignClientUser.email, campaign.name).catch(() => {});
       }
 
       res.json(assignment);
@@ -368,6 +382,11 @@ export async function registerRoutes(
         body: "Your contractor application has been approved!",
       });
 
+      const contractorUser = await storage.getUser(contractor.userId);
+      if (contractorUser) {
+        sendContractorApproved(contractorUser.email, contractorUser.firstName).catch(() => {});
+      }
+
       res.json({ message: "Contractor approved" });
     } catch (err) {
       next(err);
@@ -390,6 +409,11 @@ export async function registerRoutes(
         body: `Your application was not approved. Reason: ${req.body.reason || "Not specified"}`,
         type: "rejection",
       });
+
+      const rejectedUser = await storage.getUser(contractor.userId);
+      if (rejectedUser) {
+        sendContractorRejected(rejectedUser.email, rejectedUser.firstName, req.body.reason).catch(() => {});
+      }
 
       res.json({ message: "Contractor rejected" });
     } catch (err) {
@@ -464,6 +488,12 @@ export async function registerRoutes(
         }
       }
 
+      const clientRecord = await storage.getClientById(campaign.clientId);
+      if (clientRecord) {
+        const clientUser = await storage.getUser(clientRecord.userId);
+        if (clientUser) sendCampaignCompleted(clientUser.email, campaign.name, campaign.estimatedHomes).catch(() => {});
+      }
+
       res.json({ message: "Proof approved" });
     } catch (err) {
       next(err);
@@ -479,6 +509,15 @@ export async function registerRoutes(
       const proofReport = await storage.getProofReportByCampaignId(campaign.id);
       if (proofReport) {
         await storage.updateProofReport(proofReport.id, { rejectedAt: new Date(), rejectReason: req.body.reason });
+      }
+
+      const assignmentList = await storage.getAssignmentsByCampaignId(campaign.id);
+      for (const a of assignmentList) {
+        const c = await storage.getContractor(a.contractorId);
+        if (c) {
+          const u = await storage.getUser(c.userId);
+          if (u) sendProofRejected(u.email, u.firstName, campaign.name, req.body.reason || "Not specified").catch(() => {});
+        }
       }
 
       res.json({ message: "More proof requested" });
@@ -516,6 +555,11 @@ export async function registerRoutes(
           amountCents: withdrawal.amountCents,
           description: "Withdrawal approved",
         });
+        const walletContractor = await storage.getContractors().then(list => list.find(c => c.id === wallet.contractorId));
+        if (walletContractor) {
+          const walletUser = await storage.getUser(walletContractor.userId);
+          if (walletUser) sendWithdrawalProcessed(walletUser.email, walletUser.firstName, withdrawal.amountCents).catch(() => {});
+        }
       }
 
       res.json({ message: "Withdrawal approved" });
@@ -1094,6 +1138,176 @@ export async function registerRoutes(
     } catch (err) {
       next(err);
     }
+  });
+
+  // ─── GAMIFICATION ────────────────────────────────────────────────────────────
+  app.get("/api/contractor/achievements", requireRole("contractor"), async (req, res, next) => {
+    try {
+      const contractor = await storage.getContractorByUserId(req.user!.id);
+      if (!contractor) return res.status(404).json({ message: "Contractor not found" });
+      const list = await storage.getAchievementsByContractorId(contractor.id);
+      res.json(list);
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/contractor/leaderboard", requireRole("contractor"), async (req, res, next) => {
+    try {
+      const { period = "all_time" } = req.query;
+      const entries = await storage.getLeaderboard(period as string, 100);
+      const populated = await Promise.all(entries.map(async (entry) => {
+        const c = await storage.getContractor(entry.contractorId);
+        const u = c ? await storage.getUser(c.userId) : undefined;
+        return { ...entry, contractorName: u ? `${u.firstName} ${u.lastName}` : "Unknown" };
+      }));
+      res.json(populated);
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/contractor/streak", requireRole("contractor"), async (req, res, next) => {
+    try {
+      const contractor = await storage.getContractorByUserId(req.user!.id);
+      if (!contractor) return res.status(404).json({ message: "Contractor not found" });
+      const streak = await storage.getStreak(contractor.id);
+      res.json(streak || { currentStreak: 0, longestStreak: 0, bonusMultiplier: 1.0 });
+    } catch (err) { next(err); }
+  });
+
+  app.post("/api/client/campaigns/:id/rate", requireRole("client"), async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const { rating, feedback } = req.body;
+      if (!rating || rating < 1 || rating > 5) return res.status(400).json({ message: "Rating must be 1-5" });
+      const campaign = await storage.getCampaign(id);
+      if (!campaign) return res.status(404).json({ message: "Campaign not found" });
+      const assignments = await storage.getAssignmentsByCampaignId(id);
+      if (assignments.length === 0) return res.status(400).json({ message: "No contractor assigned" });
+      const client = await storage.getClientByUserId(req.user!.id);
+      if (!client) return res.status(404).json({ message: "Client not found" });
+      const result = await storage.createRating({
+        campaignId: id,
+        contractorId: assignments[0].contractorId,
+        clientId: client.id,
+        rating,
+        feedback: feedback || null,
+      });
+      res.json({ message: "Rating submitted", rating: result });
+    } catch (err) { next(err); }
+  });
+
+  // ─── CAMPAIGN ANALYTICS ──────────────────────────────────────────────────────
+  app.get("/api/client/campaigns/:id/analytics", requireRole("client"), async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const campaign = await storage.getCampaign(id);
+      if (!campaign) return res.status(404).json({ message: "Campaign not found" });
+
+      const qrScans = await storage.getQrScansByCampaignId(id);
+      const leads = await storage.getLeadsByCampaignId(id);
+
+      const hourlyMap = new Map<number, number>();
+      for (let i = 0; i < 24; i++) hourlyMap.set(i, 0);
+      qrScans.forEach((scan) => {
+        const hour = new Date(scan.scannedAt).getHours();
+        hourlyMap.set(hour, (hourlyMap.get(hour) || 0) + 1);
+      });
+      const hourlyDistribution = Array.from(hourlyMap.entries()).map(([hour, scans]) => ({
+        hour: `${hour}:00`, scans,
+      }));
+
+      const deviceMap = new Map<string, number>();
+      qrScans.forEach((scan) => {
+        const device = scan.deviceType || "unknown";
+        deviceMap.set(device, (deviceMap.get(device) || 0) + 1);
+      });
+      const deviceBreakdown = Array.from(deviceMap.entries()).map(([name, value]) => ({ name, value }));
+
+      const conversionRate = qrScans.length > 0 ? leads.length / qrScans.length : 0;
+
+      const gpsSession = (await storage.getAssignmentsByCampaignId(id)).length > 0
+        ? await storage.getGpsSessionsByAssignmentId((await storage.getAssignmentsByCampaignId(id))[0].id)
+        : [];
+      const totalDistance = gpsSession.reduce((sum, s) => sum + ((s.pathCoords as any[])?.length || 0), 0);
+
+      res.json({ campaign, qrScans, leads, hourlyDistribution, deviceBreakdown, conversionRate, totalDistance });
+    } catch (err) { next(err); }
+  });
+
+  // ─── ADMIN ANALYTICS ─────────────────────────────────────────────────────────
+  app.get("/api/admin/analytics", requireRole("admin"), async (req, res, next) => {
+    try {
+      const allCampaigns = await storage.getCampaigns();
+      const allContractors = await storage.getContractors();
+
+      const revenueByMonth: Record<string, number> = {};
+      allCampaigns.filter(c => c.paidAt).forEach(c => {
+        const month = new Date(c.paidAt!).toLocaleString("default", { month: "short", year: "2-digit" });
+        revenueByMonth[month] = (revenueByMonth[month] || 0) + c.totalPriceCents;
+      });
+      const revenueChart = Object.entries(revenueByMonth).map(([month, revenue]) => ({ month, revenue: revenue / 100 }));
+
+      const statusCounts: Record<string, number> = {};
+      allCampaigns.forEach(c => { statusCounts[c.status] = (statusCounts[c.status] || 0) + 1; });
+      const statusChart = Object.entries(statusCounts).map(([name, value]) => ({ name, value }));
+
+      const topContractors = await Promise.all(
+        allContractors
+          .sort((a, b) => b.totalJobsCompleted - a.totalJobsCompleted)
+          .slice(0, 5)
+          .map(async (c) => {
+            const u = await storage.getUser(c.userId);
+            const avg = await storage.getAverageRating(c.id);
+            return { name: u ? `${u.firstName} ${u.lastName}` : "Unknown", jobs: c.totalJobsCompleted, score: c.reliabilityScore, rating: avg };
+          })
+      );
+
+      const totalRevenue = allCampaigns.filter(c => c.paidAt).reduce((sum, c) => sum + c.totalPriceCents, 0);
+      const totalCampaigns = allCampaigns.length;
+      const completedCampaigns = allCampaigns.filter(c => c.status === "completed").length;
+      const avgCampaignValue = totalCampaigns > 0 ? totalRevenue / totalCampaigns : 0;
+
+      res.json({ revenueChart, statusChart, topContractors, totalRevenue, totalCampaigns, completedCampaigns, avgCampaignValue });
+    } catch (err) { next(err); }
+  });
+
+  // ─── BULK ADMIN OPERATIONS ───────────────────────────────────────────────────
+  app.post("/api/admin/campaigns/bulk", requireRole("admin"), async (req, res, next) => {
+    try {
+      const { ids, action, assignTo } = req.body as { ids: string[]; action: string; assignTo?: string };
+      if (!ids?.length || !action) return res.status(400).json({ message: "ids and action required" });
+
+      const results = await Promise.all(ids.map(async (id) => {
+        if (action === "approve") {
+          return storage.updateCampaign(id, { status: "pending_assignment" });
+        } else if (action === "cancel") {
+          return storage.updateCampaign(id, { status: "cancelled" });
+        } else if (action === "assign" && assignTo) {
+          const contractor = await storage.getContractor(assignTo);
+          if (!contractor) return null;
+          const campaign = await storage.getCampaign(id);
+          if (!campaign) return null;
+          const earning = Math.round(campaign.totalPriceCents * 0.7);
+          await storage.createAssignment({ campaignId: id, contractorId: assignTo, contractorEarningsCents: earning, pickupLocation: "TBD", pickupAddress: "TBD", timeline: "ASAP" });
+          return storage.updateCampaign(id, { status: "assigned" });
+        }
+        return null;
+      }));
+
+      res.json({ updated: results.filter(Boolean).length });
+    } catch (err) { next(err); }
+  });
+
+  app.post("/api/admin/contractors/bulk", requireRole("admin"), async (req, res, next) => {
+    try {
+      const { ids, action } = req.body as { ids: string[]; action: "approve" | "reject" | "suspend" };
+      if (!ids?.length || !action) return res.status(400).json({ message: "ids and action required" });
+
+      const statusMap: Record<string, string> = { approve: "approved", reject: "rejected", suspend: "suspended" };
+      const newStatus = statusMap[action];
+      if (!newStatus) return res.status(400).json({ message: "Invalid action" });
+
+      await Promise.all(ids.map(id => storage.updateContractor(id, { status: newStatus as any })));
+      res.json({ updated: ids.length });
+    } catch (err) { next(err); }
   });
 
   app.get("/api/notifications", requireAuth, async (req, res, next) => {
