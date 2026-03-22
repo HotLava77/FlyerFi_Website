@@ -7,7 +7,8 @@ import {
   BarChart3, 
   Settings, 
   LogOut,
-  Layers
+  Layers,
+  Trophy
 } from "lucide-react";
 
 export function DashboardSidebar() {
@@ -19,6 +20,7 @@ export function DashboardSidebar() {
     { name: "Create Campaign", href: "/dashboard/create", icon: PlusCircle },
     { name: "Templates", href: "/dashboard/templates", icon: Layers },
     { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
+    { name: "Compete", href: "/dashboard/compete", icon: Trophy },
     { name: "Settings", href: "/dashboard/settings", icon: Settings },
   ];
 

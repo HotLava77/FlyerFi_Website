@@ -20,6 +20,7 @@ export function Navbar() {
   const navLinks = [
     { name: "How it Works", href: "/how-it-works" },
     { name: "Features", href: "/#features" },
+    { name: "🎯 Hunt", href: "/hunt" },
   ];
 
   if (location.startsWith("/dashboard") || location.startsWith("/app") || location.startsWith("/admin")) {
