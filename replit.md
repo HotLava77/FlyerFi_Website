@@ -2,6 +2,29 @@
 
 GPS-verified, scan-tracked flyer marketing platform built with React + TypeScript + Express.
 
+## Gamification System (Phase 5)
+
+### New Pages
+- `/hunt` - Public Scavenger Hunt (residents scan flyer QR codes to earn points + win prizes)
+- `/dashboard/compete` - Client Compete page (achievement badges + business leaderboard)
+- `/admin/gamification` - Admin Gamification Dashboard (contractor, client, resident stats)
+
+### New DB Tables (8)
+`client_achievements`, `client_leaderboard`, `hunt_participants`, `hunt_scans`, `hunt_prizes`, `hunt_redemptions`, `challenges`, `challenge_participants`
+
+### New Components
+- `client/src/components/AchievementPopup.tsx` - Animated achievement unlock modal with tier colors and confetti
+
+### API Endpoints Added
+- `POST/GET /api/public/hunt/*` - Join, leaderboard, prizes, progress, scan (public/no auth)
+- `GET /api/client/achievements` - Client's earned badges
+- `GET /api/client/leaderboard` - Business leaderboard by ROI
+- `GET /api/client/gamification-stats` - Client's campaign stats + rank
+- `GET /api/admin/gamification/stats` - All platform gamification stats
+- `GET /api/admin/gamification/contractor-leaderboard` - Contractor rankings
+- `GET /api/admin/gamification/client-leaderboard` - Client/business rankings
+- `GET /api/admin/gamification/resident-leaderboard` - Scavenger hunt rankings
+
 ## Architecture
 
 - **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS v4

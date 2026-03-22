@@ -306,3 +306,122 @@ export const campaignTemplates = pgTable("campaign_templates", {
 
 export type CampaignTemplate = typeof campaignTemplates.$inferSelect;
 export type InsertCampaignTemplate = typeof campaignTemplates.$inferInsert;
+
+// ============================================
+// CLIENT GAMIFICATION TABLES
+// ============================================
+
+export const clientAchievements = pgTable("client_achievements", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  clientId: text("client_id").notNull().references(() => clients.id),
+  type: text("type").notNull(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  icon: text("icon").notNull(),
+  tier: text("tier").notNull(),
+  unlockedAt: timestamp("unlocked_at").defaultNow().notNull(),
+});
+
+export const clientLeaderboard = pgTable("client_leaderboard", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  clientId: text("client_id").notNull().references(() => clients.id),
+  period: text("period").notNull(),
+  businessType: text("business_type").notNull(),
+  rank: integer("rank").notNull(),
+  totalCampaigns: integer("total_campaigns").notNull(),
+  totalHomesReached: integer("total_homes_reached").notNull(),
+  totalScans: integer("total_scans").notNull(),
+  totalLeads: integer("total_leads").notNull(),
+  avgRoi: real("avg_roi").notNull(),
+  score: integer("score").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// ============================================
+// RESIDENT/CONSUMER GAMIFICATION (SCAVENGER HUNT)
+// ============================================
+
+export const huntParticipants = pgTable("hunt_participants", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  phone: text("phone"),
+  totalPoints: integer("total_points").default(0).notNull(),
+  totalScans: integer("total_scans").default(0).notNull(),
+  uniqueBusinesses: integer("unique_businesses").default(0).notNull(),
+  tier: text("tier").default("bronze").notNull(),
+  prizesClaimed: integer("prizes_claimed").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  lastScanAt: timestamp("last_scan_at"),
+});
+
+export const huntScans = pgTable("hunt_scans", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  participantId: text("participant_id").notNull().references(() => huntParticipants.id),
+  campaignId: text("campaign_id").notNull().references(() => campaigns.id),
+  qrScanId: text("qr_scan_id").references(() => qrScans.id),
+  pointsEarned: integer("points_earned").default(10).notNull(),
+  bonusPoints: integer("bonus_points").default(0).notNull(),
+  scannedAt: timestamp("scanned_at").defaultNow().notNull(),
+});
+
+export const huntPrizes = pgTable("hunt_prizes", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  tier: text("tier").notNull(),
+  pointsRequired: integer("points_required").notNull(),
+  prizeType: text("prize_type").notNull(),
+  prizeValue: text("prize_value"),
+  sponsorClientId: text("sponsor_client_id").references(() => clients.id),
+  isActive: boolean("is_active").default(true).notNull(),
+  totalAvailable: integer("total_available"),
+  totalClaimed: integer("total_claimed").default(0).notNull(),
+});
+
+export const huntRedemptions = pgTable("hunt_redemptions", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  participantId: text("participant_id").notNull().references(() => huntParticipants.id),
+  prizeId: text("prize_id").notNull().references(() => huntPrizes.id),
+  redeemedAt: timestamp("redeemed_at").defaultNow().notNull(),
+  usedAt: timestamp("used_at"),
+  redemptionCode: text("redemption_code").notNull().unique(),
+});
+
+// ============================================
+// GAMIFICATION CHALLENGES & CONTESTS
+// ============================================
+
+export const challenges = pgTable("challenges", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  challengeType: text("challenge_type").notNull(),
+  targetMetric: text("target_metric").notNull(),
+  targetValue: integer("target_value").notNull(),
+  prizeDescription: text("prize_description"),
+  prizeValue: integer("prize_value_cents"),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  winnerId: text("winner_id"),
+  createdBy: text("created_by").notNull(),
+});
+
+export const challengeParticipants = pgTable("challenge_participants", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  challengeId: text("challenge_id").notNull().references(() => challenges.id),
+  participantId: text("participant_id").notNull(),
+  participantType: text("participant_type").notNull(),
+  currentProgress: integer("current_progress").default(0).notNull(),
+  joinedAt: timestamp("joined_at").defaultNow().notNull(),
+});
+
+export type ClientAchievement = typeof clientAchievements.$inferSelect;
+export type ClientLeaderboardEntry = typeof clientLeaderboard.$inferSelect;
+export type HuntParticipant = typeof huntParticipants.$inferSelect;
+export type HuntScan = typeof huntScans.$inferSelect;
+export type HuntPrize = typeof huntPrizes.$inferSelect;
+export type HuntRedemption = typeof huntRedemptions.$inferSelect;
+export type Challenge = typeof challenges.$inferSelect;
+export type ChallengeParticipant = typeof challengeParticipants.$inferSelect;

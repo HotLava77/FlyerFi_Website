@@ -9,7 +9,8 @@ import {
   LogOut,
   ShieldCheck,
   BarChart3,
-  Search
+  Search,
+  Trophy
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/lib/auth";
@@ -31,6 +32,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     { name: "Withdrawals", href: "/admin/withdrawals", icon: Wallet },
     { name: "Analytics", href: "/admin/analytics", icon: BarChart3 },
     { name: "Search", href: "/admin/campaigns/search", icon: Search },
+    { name: "Gamification", href: "/admin/gamification", icon: Trophy },
   ];
 
   return (

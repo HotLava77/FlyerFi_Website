@@ -18,6 +18,9 @@ import { setupWebSocket, sendToUser } from "./websocket";
 import {
   registerClientSchema, registerContractorSchema, loginSchema,
 } from "@shared/schema";
+import { db } from "./db";
+import * as schema from "@shared/schema";
+import { eq, desc, asc, and, inArray, sql } from "drizzle-orm";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -1354,6 +1357,239 @@ export async function registerRoutes(
     } catch (err) {
       next(err);
     }
+  });
+
+  // ============================================
+  // CLIENT GAMIFICATION ROUTES
+  // ============================================
+
+  app.get("/api/client/achievements", requireAuth, requireRole("client"), async (req, res, next) => {
+    try {
+      const client = await storage.getClientByUserId(req.user!.id);
+      if (!client) return res.status(404).send("Client not found");
+      const achievements = await db
+        .select()
+        .from(schema.clientAchievements)
+        .where(eq(schema.clientAchievements.clientId, client.id))
+        .orderBy(desc(schema.clientAchievements.unlockedAt));
+      res.json(achievements);
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/client/leaderboard", requireAuth, requireRole("client"), async (req, res, next) => {
+    try {
+      const period = (req.query.period as string) || "all_time";
+      const client = await storage.getClientByUserId(req.user!.id);
+      const leaderboard = await db
+        .select({
+          rank: schema.clientLeaderboard.rank,
+          businessName: schema.clients.businessName,
+          totalCampaigns: schema.clientLeaderboard.totalCampaigns,
+          totalScans: schema.clientLeaderboard.totalScans,
+          totalLeads: schema.clientLeaderboard.totalLeads,
+          avgRoi: schema.clientLeaderboard.avgRoi,
+          clientId: schema.clientLeaderboard.clientId,
+        })
+        .from(schema.clientLeaderboard)
+        .leftJoin(schema.clients, eq(schema.clientLeaderboard.clientId, schema.clients.id))
+        .where(eq(schema.clientLeaderboard.period, period))
+        .orderBy(asc(schema.clientLeaderboard.rank))
+        .limit(20);
+      const enriched = leaderboard.map((entry) => ({
+        ...entry,
+        isCurrentUser: entry.clientId === client?.id,
+      }));
+      res.json(enriched);
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/client/gamification-stats", requireAuth, requireRole("client"), async (req, res, next) => {
+    try {
+      const client = await storage.getClientByUserId(req.user!.id);
+      if (!client) return res.status(404).send("Client not found");
+      const campaigns = await db.select().from(schema.campaigns).where(eq(schema.campaigns.clientId, client.id));
+      const totalCampaigns = campaigns.length;
+      const totalHomesReached = campaigns.reduce((sum, c) => sum + c.estimatedHomes, 0);
+      const campaignIds = campaigns.map((c) => c.id);
+      const scans = campaignIds.length > 0
+        ? await db.select().from(schema.qrScans).where(inArray(schema.qrScans.campaignId, campaignIds))
+        : [];
+      const leads = campaignIds.length > 0
+        ? await db.select().from(schema.leads).where(inArray(schema.leads.campaignId, campaignIds))
+        : [];
+      const totalScans = scans.length;
+      const totalLeads = leads.length;
+      const avgRoi = totalCampaigns > 0 ? totalLeads / totalCampaigns : 0;
+      const leaderboardEntry = await db
+        .select()
+        .from(schema.clientLeaderboard)
+        .where(and(eq(schema.clientLeaderboard.clientId, client.id), eq(schema.clientLeaderboard.period, "all_time")))
+        .limit(1);
+      const rank = leaderboardEntry[0]?.rank || 999;
+      res.json({ totalCampaigns, totalHomesReached, totalScans, totalLeads, avgRoi, rank });
+    } catch (err) { next(err); }
+  });
+
+  // ============================================
+  // SCAVENGER HUNT (RESIDENT) ROUTES
+  // ============================================
+
+  app.post("/api/public/hunt/join", async (req, res, next) => {
+    try {
+      const { name, email } = req.body;
+      if (!name || !email) return res.status(400).send("Name and email required");
+      const existing = await db.select().from(schema.huntParticipants).where(eq(schema.huntParticipants.email, email.toLowerCase())).limit(1);
+      if (existing.length > 0) return res.json(existing[0]);
+      const participant = await db.insert(schema.huntParticipants).values({
+        id: crypto.randomUUID(),
+        name,
+        email: email.toLowerCase(),
+        totalPoints: 0,
+        totalScans: 0,
+        uniqueBusinesses: 0,
+        tier: "bronze",
+        prizesClaimed: 0,
+      }).returning();
+      res.json(participant[0]);
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/public/hunt/leaderboard", async (req, res, next) => {
+    try {
+      const participants = await db.select().from(schema.huntParticipants).orderBy(desc(schema.huntParticipants.totalPoints)).limit(50);
+      const enriched = participants.map((p, index) => ({ ...p, rank: index + 1 }));
+      res.json(enriched);
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/public/hunt/prizes", async (req, res, next) => {
+    try {
+      const prizes = await db.select().from(schema.huntPrizes).where(eq(schema.huntPrizes.isActive, true)).orderBy(asc(schema.huntPrizes.pointsRequired));
+      res.json(prizes);
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/public/hunt/progress", async (req, res, next) => {
+    try {
+      const email = req.query.email as string;
+      if (!email) return res.status(400).send("Email required");
+      const participant = await db.select().from(schema.huntParticipants).where(eq(schema.huntParticipants.email, email.toLowerCase())).limit(1);
+      if (participant.length === 0) return res.status(404).send("Not found");
+      const leaderboard = await db.select().from(schema.huntParticipants).orderBy(desc(schema.huntParticipants.totalPoints));
+      const rank = leaderboard.findIndex((p) => p.id === participant[0].id) + 1;
+      const nextTierPoints = participant[0].tier === "bronze" ? 250 : participant[0].tier === "silver" ? 500 : participant[0].tier === "gold" ? 1000 : 1000;
+      res.json({ ...participant[0], rank, nextTierPoints });
+    } catch (err) { next(err); }
+  });
+
+  app.post("/api/public/hunt/scan", async (req, res, next) => {
+    try {
+      const { email, campaignId } = req.body;
+      if (!email || !campaignId) return res.status(400).send("Email and campaignId required");
+      const participant = await db.select().from(schema.huntParticipants).where(eq(schema.huntParticipants.email, email.toLowerCase())).limit(1);
+      if (participant.length === 0) return res.status(404).send("Participant not found");
+      const participantId = participant[0].id;
+      const existingScan = await db.select().from(schema.huntScans).where(and(eq(schema.huntScans.participantId, participantId), eq(schema.huntScans.campaignId, campaignId))).limit(1);
+      if (existingScan.length > 0) return res.json({ message: "Already scanned", points: 0 });
+      let pointsEarned = 10;
+      let bonusPoints = 0;
+      if (participant[0].totalScans === 0) bonusPoints += 20;
+      if ((participant[0].totalScans + 1) % 10 === 0) bonusPoints += 50;
+      await db.insert(schema.huntScans).values({ id: crypto.randomUUID(), participantId, campaignId, pointsEarned, bonusPoints });
+      const newTotalPoints = participant[0].totalPoints + pointsEarned + bonusPoints;
+      const newTotalScans = participant[0].totalScans + 1;
+      const allScans = await db.select({ campaignId: schema.huntScans.campaignId }).from(schema.huntScans).where(eq(schema.huntScans.participantId, participantId));
+      const uniqueBusinesses = new Set(allScans.map((s) => s.campaignId)).size;
+      let tier = "bronze";
+      if (newTotalPoints >= 1000) tier = "platinum";
+      else if (newTotalPoints >= 500) tier = "gold";
+      else if (newTotalPoints >= 250) tier = "silver";
+      await db.update(schema.huntParticipants).set({ totalPoints: newTotalPoints, totalScans: newTotalScans, uniqueBusinesses, tier, lastScanAt: new Date() }).where(eq(schema.huntParticipants.id, participantId));
+      res.json({ message: "Scan recorded!", pointsEarned, bonusPoints, totalPoints: newTotalPoints, tier });
+    } catch (err) { next(err); }
+  });
+
+  // ============================================
+  // ADMIN GAMIFICATION ROUTES
+  // ============================================
+
+  app.get("/api/admin/gamification/stats", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const contractors = await db.select().from(schema.contractors);
+      const contractorAchievements = await db.select().from(schema.achievements);
+      const streaks = await db.select().from(schema.streaks);
+      const contractorStats = {
+        totalActive: contractors.filter((c) => c.status === "approved").length,
+        withAchievements: new Set(contractorAchievements.map((a) => a.contractorId)).size,
+        avgAchievementsPerContractor: contractorAchievements.length / Math.max(contractors.length, 1),
+        longestStreak: Math.max(...streaks.map((s) => s.longestStreak), 0),
+      };
+      const clients = await db.select().from(schema.clients);
+      const campaigns = await db.select().from(schema.campaigns);
+      const clientAchievements = await db.select().from(schema.clientAchievements);
+      const clientStats = {
+        totalActive: clients.length,
+        withAchievements: new Set(clientAchievements.map((a) => a.clientId)).size,
+        avgCampaignsPerClient: campaigns.length / Math.max(clients.length, 1),
+      };
+      const huntParticipants = await db.select().from(schema.huntParticipants);
+      const huntScans = await db.select().from(schema.huntScans);
+      const huntRedemptions = await db.select().from(schema.huntRedemptions);
+      const residentStats = {
+        totalParticipants: huntParticipants.length,
+        totalScans: huntScans.length,
+        avgPointsPerParticipant: huntParticipants.reduce((sum, p) => sum + p.totalPoints, 0) / Math.max(huntParticipants.length, 1),
+        prizesRedeemed: huntRedemptions.length,
+      };
+      res.json({ contractors: contractorStats, clients: clientStats, residents: residentStats });
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/admin/gamification/contractor-leaderboard", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const leaderboard = await db
+        .select({
+          rank: schema.leaderboard.rank,
+          name: sql<string>`${schema.contractors.firstName} || ' ' || ${schema.contractors.lastName}`,
+          score: schema.leaderboard.totalFlyersDelivered,
+          achievements: sql<number>`COUNT(${schema.achievements.id})`,
+          contractorId: schema.leaderboard.contractorId,
+        })
+        .from(schema.leaderboard)
+        .leftJoin(schema.contractors, eq(schema.leaderboard.contractorId, schema.contractors.id))
+        .leftJoin(schema.achievements, eq(schema.contractors.id, schema.achievements.contractorId))
+        .where(eq(schema.leaderboard.period, "all_time"))
+        .groupBy(schema.leaderboard.rank, schema.contractors.firstName, schema.contractors.lastName, schema.leaderboard.totalFlyersDelivered, schema.leaderboard.contractorId)
+        .orderBy(asc(schema.leaderboard.rank))
+        .limit(20);
+      res.json(leaderboard);
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/admin/gamification/client-leaderboard", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const leaderboard = await db
+        .select({
+          rank: schema.clientLeaderboard.rank,
+          name: schema.clients.businessName,
+          score: schema.clientLeaderboard.score,
+          tier: sql<string>`CASE WHEN ${schema.clientLeaderboard.rank} <= 3 THEN 'platinum' WHEN ${schema.clientLeaderboard.rank} <= 10 THEN 'gold' WHEN ${schema.clientLeaderboard.rank} <= 25 THEN 'silver' ELSE 'bronze' END`,
+        })
+        .from(schema.clientLeaderboard)
+        .leftJoin(schema.clients, eq(schema.clientLeaderboard.clientId, schema.clients.id))
+        .where(eq(schema.clientLeaderboard.period, "all_time"))
+        .orderBy(asc(schema.clientLeaderboard.rank))
+        .limit(20);
+      res.json(leaderboard);
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/admin/gamification/resident-leaderboard", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const leaderboard = await db.select().from(schema.huntParticipants).orderBy(desc(schema.huntParticipants.totalPoints)).limit(20);
+      const enriched = leaderboard.map((p, index) => ({ rank: index + 1, name: p.name, score: p.totalPoints, tier: p.tier }));
+      res.json(enriched);
+    } catch (err) { next(err); }
   });
 
   return httpServer;

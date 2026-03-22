@@ -36,6 +36,11 @@ import CampaignAnalytics from "@/pages/client/campaign-analytics";
 import CampaignTemplates from "@/pages/client/campaign-templates";
 import AdminCampaignsAdvanced from "@/pages/admin/campaigns-advanced";
 
+// Gamification Pages
+import ScavengerHuntPage from "@/pages/public/scavenger-hunt";
+import ClientGamificationPage from "@/pages/client/compete";
+import AdminGamificationPage from "@/pages/admin/gamification";
+
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt";
 import { OfflineIndicator } from "@/components/offline-indicator";
 
@@ -57,6 +62,8 @@ function Router() {
       <Route path="/dashboard/create" component={CreateCampaignPage} />
       <Route path="/dashboard/campaigns/:id/analytics" component={CampaignAnalytics} />
       <Route path="/dashboard/templates" component={CampaignTemplates} />
+      <Route path="/dashboard/compete" component={ClientGamificationPage} />
+      <Route path="/hunt" component={ScavengerHuntPage} />
       
       {/* Contractor Routes */}
       <Route path="/app" component={ContractorHome} />
@@ -76,6 +83,7 @@ function Router() {
       <Route path="/admin/withdrawals" component={AdminWithdrawals} />
       <Route path="/admin/analytics" component={AdminAnalytics} />
       <Route path="/admin/campaigns/search" component={AdminCampaignsAdvanced} />
+      <Route path="/admin/gamification" component={AdminGamificationPage} />
 
       <Route component={NotFound} />
     </Switch>
