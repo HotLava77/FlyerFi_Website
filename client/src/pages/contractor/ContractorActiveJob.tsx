@@ -1,47 +1,86 @@
 import { useState, useEffect, useRef } from "react";
-import { useRoute, useLocation } from "wouter";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { MapContainer, TileLayer, Polyline, Marker, Popup } from "react-leaflet";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Navigation, Pause, Play, CheckCircle, MapPin, Clock, Activity } from "lucide-react";
-import ContractorLayout from "./ContractorLayout";
-import type { LatLngExpression } from "leaflet";
+import { useRoute } from "wouter";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { MapContainer, TileLayer, Polygon, Marker, Polyline, useMap } from "react-leaflet";
+import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import "leaflet.heat";
+import { Card, CardContent } from "@/components/ui/card";
+import ContractorLayout from "./ContractorLayout";
+import { Pause, Play, CheckCircle, MapPin, Navigation } from "lucide-react";
 
-interface JobDetails {
-  id: string;
-  campaignName: string;
-  pickupLocation: string;
-  deliveryAreaGeo: any;
-  estimatedHomes: number;
-  earningsCents: number;
-  status: string;
-}
+// Fix Leaflet default marker icon
+delete (L.Icon.Default.prototype as any)._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
+  iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
+  shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
+});
 
-interface GpsPoint {
+interface GPSPoint {
   lat: number;
   lng: number;
-  timestamp: string;
+  timestamp: number;
+}
+
+// Heatmap Layer Component
+function HeatmapLayer({ points, intensity = 1.0 }: { points: GPSPoint[]; intensity?: number }) {
+  const map = useMap();
+  const heatLayerRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (!map || points.length === 0) return;
+
+    if (heatLayerRef.current) {
+      map.removeLayer(heatLayerRef.current);
+    }
+
+    const heatPoints = points.map((point) => [point.lat, point.lng, intensity]);
+
+    heatLayerRef.current = (L as any).heatLayer(heatPoints, {
+      radius: 25,
+      blur: 20,
+      maxZoom: 17,
+      max: 1.0,
+      gradient: {
+        0.0: "rgba(0, 0, 255, 0)",
+        0.2: "rgba(0, 0, 255, 0.5)",
+        0.4: "rgba(0, 255, 255, 0.6)",
+        0.6: "rgba(0, 255, 0, 0.7)",
+        0.8: "rgba(255, 255, 0, 0.8)",
+        1.0: "rgba(255, 0, 0, 0.9)",
+      },
+    });
+
+    heatLayerRef.current.addTo(map);
+
+    return () => {
+      if (heatLayerRef.current && map.hasLayer(heatLayerRef.current)) {
+        map.removeLayer(heatLayerRef.current);
+      }
+    };
+  }, [map, points, intensity]);
+
+  return null;
 }
 
 export default function ContractorActiveJob() {
   const [, params] = useRoute("/app/jobs/:id/active");
-  const [, setLocation] = useLocation();
   const jobId = params?.id;
+  const queryClient = useQueryClient();
 
+  const [gpsPath, setGpsPath] = useState<GPSPoint[]>([]);
+  const [currentPosition, setCurrentPosition] = useState<GPSPoint | null>(null);
   const [isTracking, setIsTracking] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
-  const [gpsPath, setGpsPath] = useState<GpsPoint[]>([]);
-  const [currentPosition, setCurrentPosition] = useState<{ lat: number; lng: number } | null>(null);
-  const [distanceTraveled, setDistanceTraveled] = useState(0);
   const [flyersDelivered, setFlyersDelivered] = useState(0);
-  const [elapsedTime, setElapsedTime] = useState(0);
+  const [totalDistance, setTotalDistance] = useState(0);
+  const [showHeatmap, setShowHeatmap] = useState(true);
 
   const watchIdRef = useRef<number | null>(null);
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
-  const isPausedRef = useRef(false);
+  const lastPingRef = useRef<number>(0);
 
-  const { data: job, isLoading } = useQuery<JobDetails>({
+  const { data: job, isLoading } = useQuery({
     queryKey: ["contractor-job", jobId],
     queryFn: async () => {
       const res = await fetch(`/api/contractor/jobs/${jobId}`, { credentials: "include" });
@@ -52,14 +91,14 @@ export default function ContractorActiveJob() {
   });
 
   const gpsPingMutation = useMutation({
-    mutationFn: async (position: { lat: number; lng: number }) => {
+    mutationFn: async (points: GPSPoint[]) => {
       const res = await fetch(`/api/contractor/jobs/${jobId}/gps-ping`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lat: position.lat, lng: position.lng, timestamp: new Date().toISOString() }),
+        body: JSON.stringify({ gpsPoints: points }),
       });
-      if (!res.ok) throw new Error("GPS ping failed");
+      if (!res.ok) throw new Error("Failed to send GPS ping");
       return res.json();
     },
   });
@@ -70,24 +109,26 @@ export default function ContractorActiveJob() {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gpsPath, totalDistanceMeters: distanceTraveled, flyersDelivered }),
+        body: JSON.stringify({ gpsPath, totalDistanceMeters: totalDistance, flyersDelivered }),
       });
       if (!res.ok) throw new Error("Failed to complete job");
       return res.json();
     },
     onSuccess: () => {
-      stopTracking();
-      setLocation("/app/jobs");
+      queryClient.invalidateQueries({ queryKey: ["contractor-job", jobId] });
+      window.location.href = `/app/jobs/${jobId}`;
     },
   });
 
-  const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
-    const R = 6371000;
-    const φ1 = (lat1 * Math.PI) / 180;
-    const φ2 = (lat2 * Math.PI) / 180;
-    const Δφ = ((lat2 - lat1) * Math.PI) / 180;
-    const Δλ = ((lon2 - lon1) * Math.PI) / 180;
-    const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+  const calculateDistance = (point1: GPSPoint, point2: GPSPoint): number => {
+    const R = 6371e3;
+    const φ1 = (point1.lat * Math.PI) / 180;
+    const φ2 = (point2.lat * Math.PI) / 180;
+    const Δφ = ((point2.lat - point1.lat) * Math.PI) / 180;
+    const Δλ = ((point2.lng - point1.lng) * Math.PI) / 180;
+    const a =
+      Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+      Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return R * c;
   };
@@ -97,78 +138,69 @@ export default function ContractorActiveJob() {
       alert("Geolocation is not supported by your browser");
       return;
     }
+
     setIsTracking(true);
     setIsPaused(false);
-    isPausedRef.current = false;
 
-    intervalRef.current = setInterval(() => {
-      setElapsedTime((prev) => prev + 1);
-    }, 1000);
-
-    let pingCounter = 0;
     watchIdRef.current = navigator.geolocation.watchPosition(
       (position) => {
-        const newPoint: GpsPoint = {
+        if (isPaused) return;
+
+        const newPoint: GPSPoint = {
           lat: position.coords.latitude,
           lng: position.coords.longitude,
-          timestamp: new Date().toISOString(),
+          timestamp: Date.now(),
         };
-        setCurrentPosition({ lat: newPoint.lat, lng: newPoint.lng });
 
-        if (!isPausedRef.current) {
-          setGpsPath((prev) => {
-            if (prev.length > 0) {
-              const lastPoint = prev[prev.length - 1];
-              const distance = calculateDistance(lastPoint.lat, lastPoint.lng, newPoint.lat, newPoint.lng);
-              setDistanceTraveled((d) => d + distance);
-            }
-            return [...prev, newPoint];
-          });
+        setCurrentPosition(newPoint);
+        setGpsPath((prev) => {
+          const updated = [...prev, newPoint];
 
-          pingCounter++;
-          if (pingCounter % 10 === 0) {
-            gpsPingMutation.mutate({ lat: newPoint.lat, lng: newPoint.lng });
+          if (prev.length > 0) {
+            const lastPoint = prev[prev.length - 1];
+            const distance = calculateDistance(lastPoint, newPoint);
+            setTotalDistance((prevDist) => prevDist + distance);
           }
-        }
+
+          if (updated.length - lastPingRef.current >= 10) {
+            const newPoints = updated.slice(lastPingRef.current);
+            gpsPingMutation.mutate(newPoints);
+            lastPingRef.current = updated.length;
+          }
+
+          return updated;
+        });
       },
-      (error) => { console.error("GPS error:", error); },
+      (error) => {
+        console.error("GPS error:", error);
+        alert("Failed to get GPS location. Please enable location services.");
+      },
       { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
     );
   };
 
-  const pauseTracking = () => {
-    setIsPaused(true);
-    isPausedRef.current = true;
-    if (intervalRef.current) clearInterval(intervalRef.current);
-  };
-
-  const resumeTracking = () => {
-    setIsPaused(false);
-    isPausedRef.current = false;
-    intervalRef.current = setInterval(() => {
-      setElapsedTime((prev) => prev + 1);
-    }, 1000);
-  };
-
   const stopTracking = () => {
-    setIsTracking(false);
-    setIsPaused(false);
-    isPausedRef.current = false;
     if (watchIdRef.current !== null) {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
     }
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
+    setIsTracking(false);
   };
 
-  const formatTime = (seconds: number): string => {
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    const secs = seconds % 60;
-    return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  const togglePause = () => {
+    setIsPaused(!isPaused);
+  };
+
+  const handleCompleteJob = () => {
+    const minimumFlyers = Math.ceil(job.estimatedHomes * 0.8);
+    if (flyersDelivered < minimumFlyers) {
+      alert(`You must deliver at least ${minimumFlyers} flyers (80% of estimated ${job.estimatedHomes} homes)`);
+      return;
+    }
+    if (window.confirm("Are you sure you want to complete this job?")) {
+      stopTracking();
+      completeJobMutation.mutate();
+    }
   };
 
   useEffect(() => {
@@ -189,16 +221,14 @@ export default function ContractorActiveJob() {
     return (
       <ContractorLayout>
         <div className="text-center py-12">
-          <p style={{ color: "#fefefd" }}>Job not found</p>
+          <p style={{ color: "rgba(254, 254, 253, 0.7)" }}>Job not found</p>
         </div>
       </ContractorLayout>
     );
   }
 
-  const pathCoordinates: LatLngExpression[] = gpsPath.map((point) => [point.lat, point.lng]);
-  const mapCenter: LatLngExpression = currentPosition
-    ? [currentPosition.lat, currentPosition.lng]
-    : [27.9506, -82.4572];
+  const minimumFlyers = Math.ceil(job.estimatedHomes * 0.8);
+  const canComplete = flyersDelivered >= minimumFlyers;
 
   return (
     <ContractorLayout>
@@ -212,183 +242,234 @@ export default function ContractorActiveJob() {
           </p>
         </div>
 
+        {/* Stats Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Card className="glass-card border-0">
             <CardContent className="pt-6">
-              <div className="flex items-center gap-3">
-                <Clock className="h-5 w-5" style={{ color: "#01b0f8" }} />
-                <div>
-                  <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Elapsed Time</p>
-                  <p className="text-xl font-bold" style={{ color: "#fefefd" }}>{formatTime(elapsedTime)}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="glass-card border-0">
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-3">
-                <Navigation className="h-5 w-5" style={{ color: "#4972e6" }} />
+              <div className="flex items-center gap-2">
+                <Navigation className="h-5 w-5" style={{ color: "#01b0f8" }} />
                 <div>
                   <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Distance</p>
-                  <p className="text-xl font-bold" style={{ color: "#fefefd" }}>{(distanceTraveled / 1000).toFixed(2)} km</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="glass-card border-0">
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-3">
-                <MapPin className="h-5 w-5" style={{ color: "#25a7da" }} />
-                <div>
-                  <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Flyers</p>
-                  <p className="text-xl font-bold" style={{ color: "#fefefd" }}>{flyersDelivered} / {job.estimatedHomes}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="glass-card border-0">
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-3">
-                <Activity className="h-5 w-5" style={{ color: "#eeabf9" }} />
-                <div>
-                  <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Status</p>
-                  <p className="text-xl font-bold" style={{ color: isTracking && !isPaused ? "#10B981" : "#F59E0B" }}>
-                    {isTracking ? (isPaused ? "Paused" : "Active") : "Not Started"}
+                  <p className="text-2xl font-bold" style={{ color: "#fefefd" }} data-testid="stat-distance">
+                    {(totalDistance / 1000).toFixed(2)} km
                   </p>
                 </div>
               </div>
             </CardContent>
           </Card>
+
+          <Card className="glass-card border-0">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-2">
+                <MapPin className="h-5 w-5" style={{ color: "#4972e6" }} />
+                <div>
+                  <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Flyers</p>
+                  <p className="text-2xl font-bold" style={{ color: "#fefefd" }} data-testid="stat-flyers">
+                    {flyersDelivered} / {job.estimatedHomes}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="glass-card border-0">
+            <CardContent className="pt-6">
+              <div>
+                <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Progress</p>
+                <p className="text-2xl font-bold" style={{ color: "#fefefd" }} data-testid="stat-progress">
+                  {((flyersDelivered / job.estimatedHomes) * 100).toFixed(0)}%
+                </p>
+                <div className="mt-2 h-2 bg-white/10 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-blue-500 to-purple-500 transition-all"
+                    style={{ width: `${Math.min((flyersDelivered / job.estimatedHomes) * 100, 100)}%` }}
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="glass-card border-0">
+            <CardContent className="pt-6">
+              <div>
+                <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Status</p>
+                <p
+                  className="text-lg font-bold"
+                  style={{ color: isTracking ? "#10B981" : "#F59E0B" }}
+                  data-testid="stat-status"
+                >
+                  {isTracking ? (isPaused ? "Paused" : "Tracking") : "Not Started"}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
+        {/* Map */}
         <Card className="glass-card border-0">
-          <CardHeader>
-            <CardTitle style={{ color: "#fefefd" }}>Live GPS Tracking</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[400px] rounded-lg overflow-hidden">
-              <MapContainer center={mapCenter} zoom={14} style={{ height: "100%", width: "100%" }}>
+          <CardContent className="pt-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <h3 className="text-lg font-bold" style={{ color: "#fefefd" }}>GPS Tracking Map</h3>
+                <button
+                  onClick={() => setShowHeatmap(!showHeatmap)}
+                  data-testid="button-toggle-heatmap"
+                  className="px-3 py-1 rounded-lg text-sm transition-all"
+                  style={{
+                    background: showHeatmap ? "rgba(59, 130, 246, 0.2)" : "rgba(255, 255, 255, 0.1)",
+                    color: showHeatmap ? "#3B82F6" : "rgba(254, 254, 253, 0.7)",
+                  }}
+                >
+                  {showHeatmap ? "🔥 Heatmap ON" : "🔥 Heatmap OFF"}
+                </button>
+              </div>
+
+              <div className="flex gap-2">
+                {!isTracking ? (
+                  <div className="button-container">
+                    <div className="corner corner-tl"></div>
+                    <div className="corner corner-tr"></div>
+                    <div className="corner corner-bl"></div>
+                    <div className="corner corner-br"></div>
+                    <div className="button-inner-border">
+                      <button
+                        onClick={startTracking}
+                        data-testid="button-start-tracking"
+                        className="advertise-button flex items-center gap-2"
+                        style={{ padding: "8px 16px" }}
+                      >
+                        <Play className="h-4 w-4" />
+                        Start Tracking
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    onClick={togglePause}
+                    data-testid="button-pause-tracking"
+                    className="px-4 py-2 rounded-lg flex items-center gap-2 transition-all"
+                    style={{
+                      background: isPaused ? "rgba(16, 185, 129, 0.2)" : "rgba(245, 158, 11, 0.2)",
+                      color: isPaused ? "#10B981" : "#F59E0B",
+                    }}
+                  >
+                    {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+                    {isPaused ? "Resume" : "Pause"}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div
+              className="h-[500px] rounded-lg overflow-hidden border"
+              style={{ borderColor: "rgba(255, 255, 255, 0.1)" }}
+            >
+              <MapContainer
+                center={currentPosition ? [currentPosition.lat, currentPosition.lng] : [27.9506, -82.4572]}
+                zoom={15}
+                style={{ height: "100%", width: "100%" }}
+              >
                 <TileLayer
                   url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                   attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                 />
-                {pathCoordinates.length > 1 && (
-                  <Polyline positions={pathCoordinates} color="#3B82F6" weight={4} />
+
+                {job.deliveryArea && (
+                  <Polygon
+                    positions={job.deliveryArea.map((p: any) => [p.lat, p.lng])}
+                    pathOptions={{ color: "#8B5CF6", fillColor: "#8B5CF6", fillOpacity: 0.2, weight: 2 }}
+                  />
                 )}
+
+                {gpsPath.length > 1 && (
+                  <Polyline
+                    positions={gpsPath.map((p) => [p.lat, p.lng])}
+                    pathOptions={{ color: "#3B82F6", weight: 4, opacity: 0.7 }}
+                  />
+                )}
+
+                {showHeatmap && gpsPath.length > 0 && (
+                  <HeatmapLayer points={gpsPath} intensity={0.8} />
+                )}
+
                 {currentPosition && (
-                  <Marker position={[currentPosition.lat, currentPosition.lng]}>
-                    <Popup>
-                      <div style={{ color: "#0a0e1a" }}>
-                        <p className="font-bold">Current Location</p>
-                        <p className="text-sm">{currentPosition.lat.toFixed(6)}, {currentPosition.lng.toFixed(6)}</p>
-                      </div>
-                    </Popup>
-                  </Marker>
+                  <Marker position={[currentPosition.lat, currentPosition.lng]} />
                 )}
               </MapContainer>
             </div>
           </CardContent>
         </Card>
 
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <button
-              data-testid="button-flyers-minus"
-              onClick={() => setFlyersDelivered((prev) => Math.max(0, prev - 1))}
-              className="px-4 py-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 transition-colors"
-              style={{ color: "#EF4444" }}
-              disabled={flyersDelivered === 0}
-            >
-              -
-            </button>
-            <span className="text-2xl font-bold" style={{ color: "#fefefd" }}>{flyersDelivered}</span>
-            <button
-              data-testid="button-flyers-plus"
-              onClick={() => setFlyersDelivered((prev) => Math.min(job.estimatedHomes, prev + 1))}
-              className="px-4 py-2 rounded-lg bg-green-500/20 hover:bg-green-500/30 transition-colors"
-              style={{ color: "#10B981" }}
-              disabled={flyersDelivered >= job.estimatedHomes}
-            >
-              +
-            </button>
-            <span className="text-sm" style={{ color: "rgba(254, 254, 253, 0.5)" }}>flyers delivered</span>
-          </div>
-
-          <div className="flex items-center gap-4">
-            {!isTracking ? (
-              <div className="button-container">
-                <div className="corner corner-tl"></div>
-                <div className="corner corner-tr"></div>
-                <div className="corner corner-bl"></div>
-                <div className="corner corner-br"></div>
-                <div className="button-inner-border">
-                  <button
-                    data-testid="button-start-delivery"
-                    onClick={startTracking}
-                    className="advertise-button flex items-center gap-2"
-                    style={{ padding: "14px 32px" }}
-                  >
-                    <Play className="h-5 w-5" />
-                    Start Delivery
-                  </button>
-                </div>
+        {/* Flyer Counter */}
+        <Card className="glass-card border-0">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-bold mb-2" style={{ color: "#fefefd" }}>Flyer Counter</h3>
+                <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>
+                  Minimum required: {minimumFlyers} flyers (80%)
+                </p>
               </div>
-            ) : (
-              <>
-                {isPaused ? (
-                  <button
-                    data-testid="button-resume"
-                    onClick={resumeTracking}
-                    className="flex items-center gap-2 px-6 py-3 rounded-lg bg-green-500/20 hover:bg-green-500/30 transition-colors"
-                    style={{ color: "#10B981" }}
-                  >
-                    <Play className="h-5 w-5" />
-                    Resume
-                  </button>
-                ) : (
-                  <button
-                    data-testid="button-pause"
-                    onClick={pauseTracking}
-                    className="flex items-center gap-2 px-6 py-3 rounded-lg bg-yellow-500/20 hover:bg-yellow-500/30 transition-colors"
-                    style={{ color: "#F59E0B" }}
-                  >
-                    <Pause className="h-5 w-5" />
-                    Pause
-                  </button>
-                )}
 
-                <div className="button-container">
-                  <div className="corner corner-tl"></div>
-                  <div className="corner corner-tr"></div>
-                  <div className="corner corner-bl"></div>
-                  <div className="corner corner-br"></div>
-                  <div className="button-inner-border">
-                    <button
-                      data-testid="button-complete-delivery"
-                      onClick={() => completeJobMutation.mutate()}
-                      disabled={completeJobMutation.isPending || flyersDelivered < job.estimatedHomes * 0.8}
-                      className="advertise-button flex items-center gap-2"
-                      style={{ padding: "14px 32px" }}
-                    >
-                      <CheckCircle className="h-5 w-5" />
-                      {completeJobMutation.isPending ? "Submitting..." : "Complete Delivery"}
-                    </button>
-                  </div>
+              <div className="flex items-center gap-4">
+                <button
+                  onClick={() => setFlyersDelivered(Math.max(0, flyersDelivered - 1))}
+                  data-testid="button-decrement-flyers"
+                  className="px-6 py-3 rounded-lg font-bold text-xl transition-all"
+                  style={{ background: "rgba(239, 68, 68, 0.2)", color: "#EF4444" }}
+                >
+                  −
+                </button>
+
+                <div className="text-center">
+                  <p className="text-4xl font-extrabold" style={{ color: "#fefefd" }} data-testid="text-flyer-count">
+                    {flyersDelivered}
+                  </p>
                 </div>
-              </>
-            )}
-          </div>
-        </div>
 
-        {flyersDelivered < job.estimatedHomes * 0.8 && isTracking && (
-          <div className="p-4 rounded-lg" style={{ background: "rgba(245, 158, 11, 0.1)", border: "1px solid rgba(245, 158, 11, 0.2)" }}>
-            <p className="text-sm" style={{ color: "#F59E0B" }}>
-              ⚠️ You must deliver at least 80% of flyers ({Math.ceil(job.estimatedHomes * 0.8)}) to complete this job.
-            </p>
+                <button
+                  onClick={() => setFlyersDelivered(flyersDelivered + 1)}
+                  data-testid="button-increment-flyers"
+                  className="px-6 py-3 rounded-lg font-bold text-xl transition-all"
+                  style={{ background: "rgba(16, 185, 129, 0.2)", color: "#10B981" }}
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Complete Job Button */}
+        {isTracking && (
+          <div className="button-container">
+            <div className="corner corner-tl"></div>
+            <div className="corner corner-tr"></div>
+            <div className="corner corner-bl"></div>
+            <div className="corner corner-br"></div>
+            <div className="button-inner-border">
+              <button
+                onClick={handleCompleteJob}
+                disabled={!canComplete || completeJobMutation.isPending}
+                data-testid="button-complete-job"
+                className="advertise-button w-full flex items-center justify-center gap-2"
+                style={{
+                  padding: "16px",
+                  opacity: canComplete ? 1 : 0.5,
+                  cursor: canComplete ? "pointer" : "not-allowed",
+                }}
+              >
+                <CheckCircle className="h-5 w-5" />
+                {completeJobMutation.isPending ? "Completing..." : "Complete Job"}
+              </button>
+            </div>
           </div>
+        )}
+
+        {!canComplete && isTracking && (
+          <p className="text-center text-sm" style={{ color: "#F59E0B" }}>
+            Deliver at least {minimumFlyers - flyersDelivered} more flyers to complete this job
+          </p>
         )}
       </div>
     </ContractorLayout>
