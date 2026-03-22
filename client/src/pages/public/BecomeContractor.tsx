@@ -83,7 +83,7 @@ export default function BecomeContractor() {
           <CheckCircle2 className="w-16 h-16 text-primary mx-auto mb-6" />
           <h1 className="text-3xl font-display font-bold mb-4" data-testid="text-success-title">Application Received!</h1>
           <p className="text-muted-foreground mb-8">
-            Thank you for applying to be a Flyify contractor. Our team will review your application and get back to you within 48 hours.
+            Thank you for applying to be a FlyerFi contractor. Our team will review your application and get back to you within 48 hours.
           </p>
           <Button onClick={() => window.location.href = "/"} className="w-full btn-primary-glow" data-testid="button-return-home">
             Return Home
@@ -102,7 +102,7 @@ export default function BecomeContractor() {
             Deliver Flyers. Earn Cash. <br />Set Your Schedule.
           </h1>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto mb-10">
-            Join the Flyify team in Tampa Bay. Turn your walks, rides, or drives into a profitable side hustle.
+            Join the FlyerFi team in Tampa Bay. Turn your walks, rides, or drives into a profitable side hustle.
           </p>
           <Button 
             size="lg" 

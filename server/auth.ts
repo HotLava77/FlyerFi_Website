@@ -29,7 +29,7 @@ export function setupAuth(app: Express) {
         tableName: "session",
         createTableIfMissing: true,
       }),
-      secret: process.env.SESSION_SECRET || "flyify-dev-secret-change-in-production",
+      secret: process.env.SESSION_SECRET || "flyerfi-dev-secret-change-in-production",
       resave: false,
       saveUninitialized: false,
       cookie: {

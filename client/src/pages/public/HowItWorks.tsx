@@ -81,7 +81,7 @@ export default function HowItWorks() {
         {/* Header */}
         <div className="text-center mb-20">
           <h1 className="text-4xl md:text-6xl font-display font-bold mb-6 text-gradient-cyan-blue" data-testid="text-page-title">
-            How Flyify Works
+            How FlyerFi Works
           </h1>
           <p className="text-xl text-muted-foreground max-w-3xl mx-auto">
             From strategy to delivery, we provide a seamless, tech-enabled flyer distribution experience that delivers results you can see.

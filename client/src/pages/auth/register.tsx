@@ -45,7 +45,7 @@ export default function RegisterPage() {
       
       toast({
         title: "Account created!",
-        description: "Welcome to Flyify.",
+        description: "Welcome to FlyerFi.",
       });
       setLocation("/dashboard");
     } catch (error: any) {
@@ -90,7 +90,7 @@ export default function RegisterPage() {
             transition={{ delay: 0.2, duration: 0.8 }}
             className="text-4xl md:text-6xl font-bold tracking-tighter mb-4 text-white"
           >
-            Flyify
+            Flyer<span className="text-blue-400">Fi</span>
           </motion.h1>
           
           <motion.p

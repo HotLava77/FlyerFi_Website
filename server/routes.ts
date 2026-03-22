@@ -1048,7 +1048,7 @@ export async function registerRoutes(
       }
 
       res.type('text/xml');
-      res.send(`<Response><Message>Thank you for your interest! We'll be in touch soon. - Flyify</Message></Response>`);
+      res.send(`<Response><Message>Thank you for your interest! We'll be in touch soon. - FlyerFi</Message></Response>`);
     } catch (err) {
       next(err);
     }
@@ -1075,7 +1075,7 @@ export async function registerRoutes(
         const { transfer, stripeFee, netAmount } = await processWithdrawal(
           contractor.stripeAccountId,
           withdrawal.amountCents,
-          `Flyify payout`
+          `FlyerFi payout`
         );
 
         await storage.updateWallet(wallet.id, {

@@ -283,7 +283,7 @@ export default function LandingPage() {
       <section className="py-24 relative overflow-hidden">
         <div className="container mx-auto px-4">
           <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
-            <h2 className="text-3xl md:text-5xl font-display font-bold">Why Flyify?</h2>
+            <h2 className="text-3xl md:text-5xl font-display font-bold">Why FlyerFi?</h2>
             <p className="text-lg text-muted-foreground">See how we compare to traditional methods</p>
           </div>
 
@@ -292,7 +292,7 @@ export default function LandingPage() {
               <thead>
                 <tr className="border-b border-white/10">
                   <th className="py-4 px-4 text-muted-foreground font-medium">Feature</th>
-                  <th className="py-4 px-4 text-center font-bold" style={{ color: '#708bfc' }}>Flyify</th>
+                  <th className="py-4 px-4 text-center font-bold" style={{ color: '#708bfc' }}>FlyerFi</th>
                   <th className="py-4 px-4 text-center text-muted-foreground font-medium">USPS EDDM</th>
                   <th className="py-4 px-4 text-center text-muted-foreground font-medium">Valpak</th>
                   <th className="py-4 px-4 text-center text-muted-foreground font-medium hidden md:table-cell">Generic</th>
@@ -388,7 +388,7 @@ export default function LandingPage() {
               <Link href="/become-a-contractor" className="hover:text-white transition-colors">Become a Contractor</Link>
               <Link href="/login" className="hover:text-white transition-colors">Login</Link>
             </div>
-            <p className="text-muted-foreground text-sm">© 2025 Flyify LLC · Tampa, FL</p>
+            <p className="text-muted-foreground text-sm">© 2025 FlyerFi · Tampa, FL</p>
           </div>
         </div>
       </footer>

@@ -73,9 +73,9 @@ export function PWAInstallPrompt() {
                 <Smartphone className="h-6 w-6" style={{ color: "#3B82F6" }} />
               </div>
               <div className="flex-1">
-                <h3 className="font-bold mb-2" style={{ color: "#fefefd" }}>Install Flyify App</h3>
+                <h3 className="font-bold mb-2" style={{ color: "#fefefd" }}>Install FlyerFi App</h3>
                 <p className="text-sm mb-4" style={{ color: "rgba(254, 254, 253, 0.7)" }}>
-                  Add Flyify to your home screen for quick access and offline features.
+                  Add FlyerFi to your home screen for quick access and offline features.
                 </p>
                 <div className="space-y-1 text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>
                   <p>1. Tap the Share button (square with arrow)</p>
@@ -106,7 +106,7 @@ export function PWAInstallPrompt() {
                 <Download className="h-6 w-6" style={{ color: "#3B82F6" }} />
               </div>
               <div className="flex-1">
-                <h3 className="font-bold mb-2" style={{ color: "#fefefd" }}>Install Flyify</h3>
+                <h3 className="font-bold mb-2" style={{ color: "#fefefd" }}>Install FlyerFi</h3>
                 <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.7)" }}>
                   Install our app for offline access, faster performance, and push notifications.
                 </p>

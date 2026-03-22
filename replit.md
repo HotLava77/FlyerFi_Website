@@ -1,4 +1,4 @@
-# Flyify / FlyerFi
+# FlyerFi
 
 GPS-verified, scan-tracked flyer marketing platform built with React + TypeScript + Express.
 
@@ -70,9 +70,9 @@ GPS-verified, scan-tracked flyer marketing platform built with React + TypeScrip
 - **Admin**: Platform management (assign campaigns, review proof, manage withdrawals)
 
 ## Demo Accounts (seeded)
-- Admin: admin@flyify.com / Admin123!
+- Admin: admin@flyerfi.com / Admin123!
 - Client: demo@tampabaysushi.com / Demo123!
-- Contractor: marcos@flyify.com / Demo123!
+- Contractor: marcos@flyerfi.com / Demo123!
 
 ## Money Convention
 All monetary values stored as cents (integers) in DB, divided by 100 for display.

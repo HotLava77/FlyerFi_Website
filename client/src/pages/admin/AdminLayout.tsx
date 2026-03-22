@@ -43,7 +43,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                 <ShieldCheck className="w-5 h-5 text-primary" />
               </div>
               <span className="font-display font-bold text-xl tracking-wider text-white">
-                FLYIFY <span className="text-primary text-xs ml-1">ADMIN</span>
+                FLYER<span className="text-primary">FI</span> <span className="text-primary text-xs ml-1">ADMIN</span>
               </span>
             </div>
             <Badge variant="outline" className="w-fit text-[10px] py-0 border-primary/30 text-primary uppercase tracking-widest">

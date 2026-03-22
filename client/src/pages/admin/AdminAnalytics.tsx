@@ -71,7 +71,7 @@ export default function AdminAnalytics() {
       <div className="space-y-6">
         <div>
           <h1 className="text-3xl font-extrabold" style={{ color: "#fefefd" }}>Platform Analytics</h1>
-          <p className="text-base mt-1" style={{ color: "rgba(254,254,253,0.5)" }}>Real-time overview of Flyify performance</p>
+          <p className="text-base mt-1" style={{ color: "rgba(254,254,253,0.5)" }}>Real-time overview of FlyerFi performance</p>
         </div>
 
         {isLoading ? (

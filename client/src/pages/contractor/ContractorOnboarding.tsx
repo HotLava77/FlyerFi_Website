@@ -18,7 +18,7 @@ export default function ContractorOnboarding() {
 
   const steps = [
     { 
-      title: "Welcome to Flyify", 
+      title: "Welcome to FlyerFi", 
       description: "Let's get your contractor profile set up to start earning.",
       icon: <Briefcase className="w-12 h-12 text-primary" />
     },

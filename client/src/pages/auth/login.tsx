@@ -70,7 +70,7 @@ export default function LoginPage() {
             transition={{ delay: 0.2, duration: 0.8 }}
             className="text-4xl md:text-6xl font-bold tracking-tighter mb-4 text-white"
           >
-            Flyify
+            Flyer<span className="text-blue-400">Fi</span>
           </motion.h1>
           
           <motion.p
@@ -176,7 +176,7 @@ export default function LoginPage() {
               </div>
               <div className="relative flex justify-center text-xs uppercase">
                 <span className="bg-background px-2 text-muted-foreground">
-                  New to Flyify?
+                  New to FlyerFi?
                 </span>
               </div>
             </div>

@@ -13,7 +13,7 @@ async function seed() {
   const demoPasswordHash = await bcrypt.hash("Demo123!", 10);
 
   const [adminUser] = await db.insert(users).values({
-    email: "admin@flyify.com",
+    email: "admin@flyerfi.com",
     passwordHash: adminPasswordHash,
     role: "admin",
     firstName: "Admin",
@@ -36,7 +36,7 @@ async function seed() {
   console.log("Created client:", client.businessName);
 
   const [contractorUser] = await db.insert(users).values({
-    email: "marcos@flyify.com",
+    email: "marcos@flyerfi.com",
     passwordHash: demoPasswordHash,
     role: "contractor",
     firstName: "Marcos",
@@ -257,7 +257,7 @@ async function seed() {
   await db.insert(notifications).values([
     {
       userId: contractorUser.id,
-      title: "Welcome to Flyify!",
+      title: "Welcome to FlyerFi!",
       body: "Your contractor application has been approved. You're ready to start accepting jobs.",
       type: "welcome",
       link: "/app",

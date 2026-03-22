@@ -191,7 +191,7 @@ export default function LandingPageView() {
                     </FormControl>
                     <div className="space-y-1 leading-none">
                       <FormLabel className="text-sm font-normal text-muted-foreground leading-tight cursor-pointer">
-                        I agree to receive SMS text messages from Flyify. Message and data rates may apply. Reply STOP to opt out.
+                        I agree to receive SMS text messages from FlyerFi. Message and data rates may apply. Reply STOP to opt out.
                       </FormLabel>
                       <FormMessage />
                     </div>
