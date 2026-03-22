@@ -33,6 +33,8 @@ import AdminAnalytics from "@/pages/admin/AdminAnalytics";
 // Phase 4 Pages
 import ContractorLeaderboard from "@/pages/contractor/leaderboard";
 import CampaignAnalytics from "@/pages/client/campaign-analytics";
+import CampaignTemplates from "@/pages/client/campaign-templates";
+import AdminCampaignsAdvanced from "@/pages/admin/campaigns-advanced";
 
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt";
 import { OfflineIndicator } from "@/components/offline-indicator";
@@ -54,6 +56,7 @@ function Router() {
       <Route path="/dashboard" component={DashboardPage} />
       <Route path="/dashboard/create" component={CreateCampaignPage} />
       <Route path="/dashboard/campaigns/:id/analytics" component={CampaignAnalytics} />
+      <Route path="/dashboard/templates" component={CampaignTemplates} />
       
       {/* Contractor Routes */}
       <Route path="/app" component={ContractorHome} />
@@ -72,6 +75,7 @@ function Router() {
       <Route path="/admin/proof-review" component={AdminProofReview} />
       <Route path="/admin/withdrawals" component={AdminWithdrawals} />
       <Route path="/admin/analytics" component={AdminAnalytics} />
+      <Route path="/admin/campaigns/search" component={AdminCampaignsAdvanced} />
 
       <Route component={NotFound} />
     </Switch>

@@ -4,13 +4,14 @@ import {
   users, clients, contractors, campaigns, assignments,
   gpsSessions, proofReports, qrScans, leads, wallets,
   transactions, withdrawals, notifications,
-  achievements, leaderboard, streaks, contractorRatings,
+  achievements, leaderboard, streaks, contractorRatings, campaignTemplates,
   type User, type InsertUser, type Client, type InsertClient,
   type Contractor, type InsertContractor, type Campaign, type InsertCampaign,
   type Assignment, type InsertAssignment, type GpsSession, type ProofReport,
   type QrScan, type Lead, type InsertLead, type Wallet, type Transaction,
   type Withdrawal, type Notification, type InsertNotification,
   type Achievement, type LeaderboardEntry, type Streak, type ContractorRating,
+  type CampaignTemplate, type InsertCampaignTemplate,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -100,6 +101,10 @@ export interface IStorage {
     pendingWithdrawals: number;
     totalRevenue: number;
   }>;
+
+  getCampaignTemplates(): Promise<CampaignTemplate[]>;
+  getCampaignTemplate(id: string): Promise<CampaignTemplate | undefined>;
+  createCampaignTemplate(data: InsertCampaignTemplate): Promise<CampaignTemplate>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -407,6 +412,22 @@ export class DatabaseStorage implements IStorage {
       totalCampaigns, pendingAssignment, inProgress,
       proofAwaitingReview, pendingContractors, pendingWithdrawals, totalRevenue
     };
+  }
+
+  async getCampaignTemplates(): Promise<CampaignTemplate[]> {
+    return await db.select().from(campaignTemplates)
+      .where(eq(campaignTemplates.isPublic, true))
+      .orderBy(asc(campaignTemplates.createdAt));
+  }
+
+  async getCampaignTemplate(id: string): Promise<CampaignTemplate | undefined> {
+    const [template] = await db.select().from(campaignTemplates).where(eq(campaignTemplates.id, id));
+    return template;
+  }
+
+  async createCampaignTemplate(data: InsertCampaignTemplate): Promise<CampaignTemplate> {
+    const [template] = await db.insert(campaignTemplates).values(data).returning();
+    return template;
   }
 }
 

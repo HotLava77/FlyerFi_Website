@@ -1010,6 +1010,25 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/public/campaign-templates", async (req, res, next) => {
+    try {
+      const templates = await storage.getCampaignTemplates();
+      res.json(templates);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/public/campaign-templates/:id", async (req, res, next) => {
+    try {
+      const template = await storage.getCampaignTemplate(req.params.id);
+      if (!template) return res.status(404).json({ message: "Template not found" });
+      res.json(template);
+    } catch (err) {
+      next(err);
+    }
+  });
+
   app.post("/api/public/sms-webhook", async (req, res, next) => {
     try {
       const { from, body, mediaUrl } = handleIncomingSMS(req.body);

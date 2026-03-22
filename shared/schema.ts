@@ -290,3 +290,19 @@ export const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
 });
+
+export const campaignTemplates = pgTable("campaign_templates", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  name: text("name").notNull(),
+  description: text("description"),
+  businessType: text("business_type").notNull(),
+  defaultEstimatedHomes: integer("default_estimated_homes").default(100),
+  defaultHasQR: boolean("default_has_qr").default(false),
+  defaultHasSMS: boolean("default_has_sms").default(false),
+  defaultSmsMessage: text("default_sms_message"),
+  isPublic: boolean("is_public").default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export type CampaignTemplate = typeof campaignTemplates.$inferSelect;
+export type InsertCampaignTemplate = typeof campaignTemplates.$inferInsert;

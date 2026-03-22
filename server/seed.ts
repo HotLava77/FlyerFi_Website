@@ -3,6 +3,7 @@ import { db, pool } from "./db";
 import {
   users, clients, contractors, campaigns, assignments,
   gpsSessions, proofReports, qrScans, leads, wallets, transactions, withdrawals, notifications,
+  campaignTemplates,
 } from "@shared/schema";
 
 async function seed() {
@@ -276,6 +277,39 @@ async function seed() {
       link: "/dashboard",
     },
   ]);
+
+  await db.insert(campaignTemplates).values([
+    {
+      name: "Restaurant Grand Opening",
+      description: "Perfect for new restaurant launches with QR code menu preview",
+      businessType: "restaurant",
+      defaultEstimatedHomes: 500,
+      defaultHasQR: true,
+      defaultHasSMS: true,
+      defaultSmsMessage: "Grand Opening! 20% off your first visit. Scan QR code for menu.",
+      isPublic: true,
+    },
+    {
+      name: "Real Estate Open House",
+      description: "Drive traffic to open houses with QR virtual tours",
+      businessType: "real_estate",
+      defaultEstimatedHomes: 1000,
+      defaultHasQR: true,
+      defaultHasSMS: false,
+      isPublic: true,
+    },
+    {
+      name: "Gym Membership Drive",
+      description: "Promote gym memberships with trial pass QR codes",
+      businessType: "fitness",
+      defaultEstimatedHomes: 750,
+      defaultHasQR: true,
+      defaultHasSMS: true,
+      defaultSmsMessage: "Get fit! Free 7-day trial. Scan QR to claim your pass.",
+      isPublic: true,
+    },
+  ]).onConflictDoNothing();
+  console.log("✅ Campaign templates seeded");
 
   console.log("Seed complete!");
   await pool.end();

@@ -6,7 +6,8 @@ import {
   PlusCircle, 
   BarChart3, 
   Settings, 
-  LogOut 
+  LogOut,
+  Layers
 } from "lucide-react";
 
 export function DashboardSidebar() {
@@ -16,6 +17,7 @@ export function DashboardSidebar() {
     { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
     { name: "My Campaigns", href: "/dashboard/campaigns", icon: Map },
     { name: "Create Campaign", href: "/dashboard/create", icon: PlusCircle },
+    { name: "Templates", href: "/dashboard/templates", icon: Layers },
     { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
     { name: "Settings", href: "/dashboard/settings", icon: Settings },
   ];
