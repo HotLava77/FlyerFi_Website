@@ -100,7 +100,7 @@ export default function LandingPage() {
 
             <motion.div
               variants={itemVariants}
-              className="flex flex-col items-center gap-4 pt-4"
+              className="flex flex-col items-center gap-4 pt-8"
             >
               <Link href="/dashboard">
                 <div className="button-container" data-testid="button-start-campaign-hero">
@@ -109,8 +109,8 @@ export default function LandingPage() {
                   <div className="corner corner-bl"></div>
                   <div className="corner corner-br"></div>
                   <div className="button-inner-border">
-                    <button className="advertise-button">
-                      <span className="button-text">Advertise My Business</span>
+                    <button className="advertise-button" style={{ padding: "15px 52px" }}>
+                      <span className="button-text" style={{ fontSize: "20px" }}>Advertise My Business</span>
                     </button>
                   </div>
                 </div>
