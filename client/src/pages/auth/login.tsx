@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { useLocation, Link } from "wouter";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { HeroButton } from "@/components/hero-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -160,14 +161,15 @@ export default function LoginPage() {
                   data-testid="input-password"
                 />
               </div>
-              <Button 
-                type="submit" 
-                className="w-full btn-primary-glow h-11" 
+              <HeroButton
+                type="submit"
+                fullWidth
                 disabled={login.isPending}
                 data-testid="button-submit"
+                padding="13px 32px"
               >
                 {login.isPending ? "Signing In..." : "Sign In"}
-              </Button>
+              </HeroButton>
             </form>
 
             <div className="mt-8 relative">

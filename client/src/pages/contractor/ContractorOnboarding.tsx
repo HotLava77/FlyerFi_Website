@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { HeroButton } from "@/components/hero-button";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Upload, ChevronRight, CheckCircle2, ShieldCheck, FileText, Briefcase } from "lucide-react";
@@ -117,23 +118,27 @@ export default function ContractorOnboarding() {
 
             <div className="flex flex-col gap-3 pt-4">
               {step < 5 ? (
-                <Button 
-                  className="w-full btn-primary-glow h-14 font-bold rounded-2xl"
+                <HeroButton
+                  fullWidth
                   onClick={nextStep}
                   data-testid={`button-next-step-${step}`}
+                  padding="16px 32px"
+                  fontSize="16px"
                 >
                   Continue
-                  <ChevronRight className="w-5 h-5 ml-2" />
-                </Button>
+                  <ChevronRight className="w-5 h-5 ml-1" />
+                </HeroButton>
               ) : (
-                <Button 
-                  className="w-full btn-primary-glow h-14 font-bold rounded-2xl shadow-[0_0_30px_rgba(59,130,246,0.3)]"
+                <HeroButton
+                  fullWidth
                   onClick={() => submitOnboarding.mutate()}
                   disabled={submitOnboarding.isPending}
                   data-testid="button-complete-onboarding"
+                  padding="16px 32px"
+                  fontSize="16px"
                 >
                   Finish & Submit
-                </Button>
+                </HeroButton>
               )}
               
               {step > 1 && step < 5 && (

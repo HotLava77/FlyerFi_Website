@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { HeroButton } from "@/components/hero-button";
 import {
   Form,
   FormControl,
@@ -199,14 +200,16 @@ export default function LandingPageView() {
                 )}
               />
 
-              <Button 
-                type="submit" 
-                className="w-full btn-primary-glow h-14 text-lg font-bold"
+              <HeroButton
+                type="submit"
+                fullWidth
                 disabled={submitLead.isPending}
                 data-testid="button-cta-submit"
+                padding="16px 32px"
+                fontSize="17px"
               >
                 {submitLead.isPending ? "Submitting..." : (landingPage.ctaText || "Get Started")}
-              </Button>
+              </HeroButton>
             </form>
           </Form>
         </Card>

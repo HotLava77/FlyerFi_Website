@@ -7,6 +7,7 @@ import "leaflet/dist/leaflet.css";
 import "leaflet.heat";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { HeroButton } from "@/components/hero-button";
 import { Play, Pause, CheckCircle, Navigation, Flame } from "lucide-react";
 import ContractorLayout from "./ContractorLayout";
 
@@ -409,25 +410,29 @@ export default function ContractorActiveJob() {
               {/* Action Buttons */}
               <div className="flex gap-3">
                 {!isTracking ? (
-                  <Button
+                  <HeroButton
                     onClick={startTracking}
                     data-testid="button-start-tracking"
-                    className="flex-1 bg-blue-500 hover:bg-blue-600 text-white h-12"
+                    fullWidth
+                    padding="13px 24px"
+                    fontSize="15px"
                   >
-                    <Play className="h-5 w-5 mr-2" />
+                    <Play className="h-5 w-5" />
                     Start Tracking
-                  </Button>
+                  </HeroButton>
                 ) : (
                   <>
-                    <Button
+                    <HeroButton
                       onClick={togglePause}
                       data-testid="button-pause-tracking"
-                      className="flex-1 bg-yellow-500 hover:bg-yellow-600 text-white h-12"
+                      fullWidth
+                      padding="13px 24px"
+                      fontSize="15px"
                     >
-                      <Pause className="h-5 w-5 mr-2" />
+                      <Pause className="h-5 w-5" />
                       {isPaused ? "Resume" : "Pause"}
-                    </Button>
-                    <Button
+                    </HeroButton>
+                    <HeroButton
                       onClick={() => {
                         if (canComplete) {
                           stopTracking();
@@ -436,11 +441,13 @@ export default function ContractorActiveJob() {
                       }}
                       disabled={!canComplete || completeJobMutation.isPending}
                       data-testid="button-complete-job"
-                      className="flex-1 bg-green-500 hover:bg-green-600 text-white h-12 disabled:opacity-50 disabled:cursor-not-allowed"
+                      fullWidth
+                      padding="13px 24px"
+                      fontSize="15px"
                     >
-                      <CheckCircle className="h-5 w-5 mr-2" />
+                      <CheckCircle className="h-5 w-5" />
                       {completeJobMutation.isPending ? "Completing..." : "Complete Job"}
-                    </Button>
+                    </HeroButton>
                   </>
                 )}
               </div>

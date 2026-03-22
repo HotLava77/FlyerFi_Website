@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ContractorLayout from "./ContractorLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { HeroButton } from "@/components/hero-button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -148,14 +149,16 @@ export default function ContractorProfile() {
         </Card>
 
         <div className="flex flex-col gap-4">
-          <Button 
-            className="w-full btn-primary-glow h-14 font-bold"
+          <HeroButton
+            fullWidth
             onClick={() => updateProfileMutation.mutate(profileData)}
             disabled={updateProfileMutation.isPending}
             data-testid="button-save-profile"
+            padding="16px 32px"
+            fontSize="16px"
           >
             Save Changes
-          </Button>
+          </HeroButton>
 
           <Button 
             variant="ghost" 

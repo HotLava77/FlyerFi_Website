@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
+import { HeroButton } from "@/components/hero-button";
 import {
   Form,
   FormControl,
@@ -85,9 +86,9 @@ export default function BecomeContractor() {
           <p className="text-muted-foreground mb-8">
             Thank you for applying to be a FlyerFi contractor. Our team will review your application and get back to you within 48 hours.
           </p>
-          <Button onClick={() => window.location.href = "/"} className="w-full btn-primary-glow" data-testid="button-return-home">
+          <HeroButton onClick={() => window.location.href = "/"} fullWidth data-testid="button-return-home" padding="13px 32px">
             Return Home
-          </Button>
+          </HeroButton>
         </Card>
       </div>
     );
@@ -104,14 +105,14 @@ export default function BecomeContractor() {
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto mb-10">
             Join the FlyerFi team in Tampa Bay. Turn your walks, rides, or drives into a profitable side hustle.
           </p>
-          <Button 
-            size="lg" 
-            className="btn-primary-glow text-lg px-10 h-14" 
+          <HeroButton
             onClick={() => document.getElementById('apply-form')?.scrollIntoView({ behavior: 'smooth' })}
             data-testid="button-hero-apply"
+            padding="15px 52px"
+            fontSize="17px"
           >
             Apply Now
-          </Button>
+          </HeroButton>
         </div>
       </section>
 
@@ -428,14 +429,16 @@ export default function BecomeContractor() {
                   />
                 </div>
 
-                <Button 
-                  type="submit" 
-                  className="w-full btn-primary-glow h-12 text-lg" 
+                <HeroButton
+                  type="submit"
+                  fullWidth
                   disabled={registerContractor.isPending}
                   data-testid="button-submit-application"
+                  padding="14px 32px"
+                  fontSize="16px"
                 >
                   {registerContractor.isPending ? "Submitting..." : "Submit Application"}
-                </Button>
+                </HeroButton>
               </form>
             </Form>
           </Card>

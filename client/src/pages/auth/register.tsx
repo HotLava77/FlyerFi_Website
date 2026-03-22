@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { useLocation, Link } from "wouter";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { HeroButton } from "@/components/hero-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -225,14 +226,16 @@ export default function RegisterPage() {
                 />
               </div>
 
-              <Button 
-                type="submit" 
-                className="w-full btn-primary-glow h-11 mt-4" 
+              <HeroButton
+                type="submit"
+                fullWidth
                 disabled={registerClient.isPending}
                 data-testid="button-create-account"
+                padding="13px 32px"
+                containerClassName="mt-4"
               >
                 {registerClient.isPending ? "Creating Account..." : "Create Account"}
-              </Button>
+              </HeroButton>
             </form>
 
             <div className="mt-6 text-center text-sm text-muted-foreground">

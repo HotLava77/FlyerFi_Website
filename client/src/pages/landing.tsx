@@ -1,5 +1,6 @@
 import { motion, Variants, useInView } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { HeroButton } from "@/components/hero-button";
 import { Link } from "wouter";
 import { ArrowRight, MapPin, ShieldCheck, BarChart3, ChevronDown, Check, X, Users } from "lucide-react";
 import { Navbar } from "@/components/navbar";
@@ -362,9 +363,9 @@ export default function LandingPage() {
             <h3 className="text-2xl md:text-3xl font-display font-bold mb-4">For Local Businesses</h3>
             <p className="text-muted-foreground mb-6 max-w-md">Get GPS-verified flyer delivery with real-time tracking and QR analytics.</p>
             <Link href="/register">
-              <Button className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-6 text-lg" data-testid="button-start-campaign">
+              <HeroButton data-testid="button-start-campaign" padding="15px 40px" fontSize="17px">
                 Start Your First Campaign <ArrowRight className="ml-2 w-5 h-5" />
-              </Button>
+              </HeroButton>
             </Link>
           </div>
           <div className="p-12 md:p-16 flex flex-col justify-center items-center text-center" style={{ background: 'linear-gradient(135deg, #0f1328 0%, #0a0e1f 100%)' }}>
@@ -372,9 +373,9 @@ export default function LandingPage() {
             <p className="text-muted-foreground mb-2 max-w-md">Set your schedule. Get paid per campaign.</p>
             <p className="text-sm text-muted-foreground mb-6">Earn $40–$120 per delivery</p>
             <Link href="/become-a-contractor">
-              <Button variant="outline" className="border-white/20 hover:bg-white/10 px-8 py-6 text-lg" data-testid="button-earn-delivering">
+              <HeroButton data-testid="button-earn-delivering" padding="15px 40px" fontSize="17px">
                 Earn Money Delivering <ArrowRight className="ml-2 w-5 h-5" />
-              </Button>
+              </HeroButton>
             </Link>
           </div>
         </div>

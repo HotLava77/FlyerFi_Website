@@ -3,6 +3,7 @@ import { useParams, useLocation } from "wouter";
 import ContractorLayout from "./ContractorLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { HeroButton } from "@/components/hero-button";
 import { Badge } from "@/components/ui/badge";
 import { MapPin, DollarSign, Home, Calendar, Package, ArrowLeft } from "lucide-react";
 import { MapContainer, TileLayer, Polygon } from "react-leaflet";
@@ -124,27 +125,29 @@ export default function ContractorJobDetail() {
 
             <div className="space-y-4 pt-4">
               {job.status === "available" && (
-                <div className="flex gap-4">
-                  <Button 
-                    className="flex-1 btn-primary-glow h-14 text-lg font-bold"
-                    onClick={() => acceptMutation.mutate()}
-                    disabled={acceptMutation.isPending}
-                    data-testid="button-accept-job"
-                  >
-                    Accept Campaign
-                  </Button>
-                </div>
+                <HeroButton
+                  fullWidth
+                  onClick={() => acceptMutation.mutate()}
+                  disabled={acceptMutation.isPending}
+                  data-testid="button-accept-job"
+                  padding="16px 32px"
+                  fontSize="17px"
+                >
+                  Accept Campaign
+                </HeroButton>
               )}
 
               {job.status === "accepted" && (
-                <Button 
-                  className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-14 text-lg font-bold shadow-[0_0_20px_rgba(16,185,129,0.3)]"
+                <HeroButton
+                  fullWidth
                   onClick={() => startMutation.mutate()}
                   disabled={startMutation.isPending}
                   data-testid="button-start-job"
+                  padding="16px 32px"
+                  fontSize="17px"
                 >
                   Start Campaign
-                </Button>
+                </HeroButton>
               )}
             </div>
           </CardContent>
