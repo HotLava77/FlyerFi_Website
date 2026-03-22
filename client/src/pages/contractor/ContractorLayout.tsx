@@ -24,7 +24,7 @@ export default function ContractorLayout({ children }: ContractorLayoutProps) {
         <header className="sticky top-0 z-50 flex items-center justify-between px-6 py-4 bg-background/80 backdrop-blur-md border-b border-white/5">
           <Link href="/app" className="flex items-center gap-2">
             <span className="font-display font-bold text-xl tracking-wider text-white">
-              FLY<span className="text-primary">IFY</span>
+              FLYER<span className="text-primary">FI</span>
             </span>
           </Link>
           <NotificationBell />
