@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import AdminLayout from "./AdminLayout";
+import { HeroButton } from "@/components/hero-button";
 import { 
   Table, 
   TableBody, 
@@ -194,13 +195,14 @@ export default function AdminCampaigns() {
                     </TableCell>
                     <TableCell className="text-right">
                       {campaign.status === "pending_assignment" && (
-                        <Button
-                          size="sm"
+                        <HeroButton
                           onClick={() => setAssigningCampaign(campaign)}
                           data-testid={`button-assign-${campaign.id}`}
+                          padding="7px 18px"
+                          fontSize="13px"
                         >
                           Assign
-                        </Button>
+                        </HeroButton>
                       )}
                     </TableCell>
                   </TableRow>
@@ -268,9 +270,9 @@ export default function AdminCampaigns() {
             <Button variant="outline" onClick={() => setAssigningCampaign(null)} data-testid="button-cancel-assign">
               Cancel
             </Button>
-            <Button onClick={handleAssign} disabled={assignMutation.isPending} data-testid="button-confirm-assign">
+            <HeroButton onClick={handleAssign} disabled={assignMutation.isPending} data-testid="button-confirm-assign" padding="11px 24px" fontSize="14px">
               {assignMutation.isPending ? "Assigning..." : "Assign Campaign"}
-            </Button>
+            </HeroButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

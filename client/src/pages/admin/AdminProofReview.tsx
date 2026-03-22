@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import AdminLayout from "./AdminLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { HeroButton } from "@/components/hero-button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -124,15 +125,17 @@ export default function AdminProofReview() {
                 >
                   Reject Proof
                 </Button>
-                <Button 
-                  className="flex-1" 
-                  variant="default"
+                <HeroButton
                   onClick={() => reviewMutation.mutate({ id: selectedProof.campaignId, status: "approve" })}
                   disabled={reviewMutation.isPending}
                   data-testid="button-approve-proof"
+                  padding="11px 24px"
+                  fontSize="14px"
+                  containerClassName="flex-1"
+                  className="w-full"
                 >
                   Approve Proof
-                </Button>
+                </HeroButton>
               </div>
             </div>
 
@@ -204,14 +207,15 @@ export default function AdminProofReview() {
                   </div>
                 </CardContent>
                 <CardFooter>
-                  <Button 
-                    variant="outline" 
-                    className="w-full" 
+                  <HeroButton
+                    fullWidth
                     onClick={() => setSelectedProof(proof)}
                     data-testid={`button-review-${proof.id}`}
+                    padding="10px 24px"
+                    fontSize="14px"
                   >
                     View Details
-                  </Button>
+                  </HeroButton>
                 </CardFooter>
               </Card>
             ))

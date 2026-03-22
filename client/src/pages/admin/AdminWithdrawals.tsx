@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import AdminLayout from "./AdminLayout";
+import { HeroButton } from "@/components/hero-button";
 import { 
   Table, 
   TableBody, 
@@ -151,14 +152,14 @@ export default function AdminWithdrawals() {
                           >
                             Reject
                           </Button>
-                          <Button
-                            variant="default"
-                            size="sm"
+                          <HeroButton
                             onClick={() => { setSelectedWithdrawal(withdrawal); setAction("approve"); }}
                             data-testid={`button-approve-${withdrawal.id}`}
+                            padding="7px 18px"
+                            fontSize="13px"
                           >
                             Approve
-                          </Button>
+                          </HeroButton>
                         </div>
                       )}
                     </TableCell>
@@ -184,14 +185,15 @@ export default function AdminWithdrawals() {
             <Button variant="outline" onClick={() => setSelectedWithdrawal(null)} data-testid="button-cancel">
               Cancel
             </Button>
-            <Button 
-              variant={action === "approve" ? "default" : "destructive"}
+            <HeroButton
               onClick={() => selectedWithdrawal && action && processMutation.mutate({ id: selectedWithdrawal.id, status: action })}
               disabled={processMutation.isPending}
               data-testid="button-confirm-action"
+              padding="11px 24px"
+              fontSize="14px"
             >
               {processMutation.isPending ? "Processing..." : `Confirm ${action === "approve" ? "Approval" : "Rejection"}`}
-            </Button>
+            </HeroButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

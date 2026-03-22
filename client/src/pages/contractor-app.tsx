@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { HeroButton } from "@/components/hero-button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -126,9 +127,9 @@ export default function ContractorAppPage() {
                           <span className="flex items-center gap-1"><Navigation className="w-3 h-3" /> 500 Flyers</span>
                           <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> ~2.5 hrs</span>
                         </div>
-                        <Button className="w-full bg-white/5 hover:bg-white/10 text-white border border-white/10 group-hover:bg-primary group-hover:border-primary transition-all">
+                        <HeroButton fullWidth padding="10px 24px" fontSize="14px">
                           View Details
-                        </Button>
+                        </HeroButton>
                       </div>
                     </CardContent>
                   </Card>
@@ -172,10 +173,10 @@ export default function ContractorAppPage() {
                       </div>
                       <div className="grid grid-cols-2 gap-3">
                          <Button variant="outline" className="border-red-500/50 text-red-500 hover:bg-red-500/10">Pause</Button>
-                         <Button className="bg-green-500 hover:bg-green-600 text-white">
-                            <Camera className="w-4 h-4 mr-2" />
+                         <HeroButton padding="10px 16px" fontSize="14px">
+                            <Camera className="w-4 h-4" />
                             Proof Photo
-                         </Button>
+                         </HeroButton>
                       </div>
                     </CardContent>
                   </Card>

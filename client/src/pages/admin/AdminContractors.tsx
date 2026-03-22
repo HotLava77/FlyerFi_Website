@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import AdminLayout from "./AdminLayout";
+import { HeroButton } from "@/components/hero-button";
 import { 
   Table, 
   TableBody, 
@@ -206,14 +207,15 @@ export default function AdminContractors() {
                 >
                   Reject
                 </Button>
-                <Button 
-                  variant="default" 
+                <HeroButton
                   onClick={() => approveMutation.mutate(selectedContractor.id)}
                   disabled={rejectMutation.isPending || approveMutation.isPending}
                   data-testid="button-approve-contractor"
+                  padding="11px 24px"
+                  fontSize="14px"
                 >
                   Approve
-                </Button>
+                </HeroButton>
               </>
             )}
             {selectedContractor?.status !== "pending_review" && (

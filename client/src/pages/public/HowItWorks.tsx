@@ -1,6 +1,7 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Card } from "@/components/ui/card";
 import { CheckCircle2, MapPin, BarChart3, Users, Zap, Shield } from "lucide-react";
+import { HeroButton } from "@/components/hero-button";
 
 export default function HowItWorks() {
   const phases = [
@@ -131,20 +132,22 @@ export default function HowItWorks() {
             Start your first campaign today and experience the power of verified, data-driven flyer distribution.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center relative z-10">
-            <button 
-              className="btn-primary-glow px-10 h-14 rounded-md font-bold text-lg"
+            <HeroButton
               onClick={() => window.location.href = '/dashboard'}
               data-testid="button-cta-launch"
+              padding="15px 48px"
+              fontSize="17px"
             >
               Launch Campaign
-            </button>
-            <button 
-              className="px-10 h-14 rounded-md font-bold text-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-colors"
+            </HeroButton>
+            <HeroButton
               onClick={() => window.location.href = '/become-a-contractor'}
               data-testid="button-cta-deliver"
+              padding="15px 48px"
+              fontSize="17px"
             >
               Become a Deliverer
-            </button>
+            </HeroButton>
           </div>
         </div>
       </div>
