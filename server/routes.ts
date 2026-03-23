@@ -1364,70 +1364,209 @@ export async function registerRoutes(
   // CLIENT GAMIFICATION ROUTES
   // ============================================
 
+  type ClientPeriod = "all_time" | "monthly" | "weekly";
+
+  type ClientCampaignMetric = {
+    campaignId: string;
+    clientId: string;
+    businessName: string;
+    createdAt: Date;
+    homesReached: number;
+    scans: number;
+    leads: number;
+    avgRoi: number;
+    contractorRating: number | null;
+    successful: boolean;
+  };
+
+  type ClientAggregate = {
+    clientId: string;
+    businessName: string;
+    totalCampaigns: number;
+    totalHomesReached: number;
+    totalScans: number;
+    totalLeads: number;
+    avgRoi: number;
+    avgContractorRating: number | null;
+    maxHomesSingleCampaign: number;
+    maxScansSingleCampaign: number;
+    successfulCampaignStreak: number;
+    compositeScore: number;
+  };
+
+  function cgRound1(value: number) { return Math.round(value * 10) / 10; }
+
+  function cgGetPeriodStart(period: ClientPeriod): Date | null {
+    if (period === "all_time") return null;
+    const now = new Date();
+    const start = new Date(now);
+    if (period === "monthly") start.setDate(now.getDate() - 30);
+    else start.setDate(now.getDate() - 7);
+    start.setHours(0, 0, 0, 0);
+    return start;
+  }
+
+  function cgCalcStreak(rows: ClientCampaignMetric[]) {
+    const sorted = [...rows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    let streak = 0;
+    for (const row of sorted) { if (row.successful) streak++; else break; }
+    return streak;
+  }
+
+  function cgAggregate(rows: ClientCampaignMetric[]): ClientAggregate[] {
+    const grouped = new Map<string, ClientCampaignMetric[]>();
+    for (const row of rows) {
+      if (!grouped.has(row.clientId)) grouped.set(row.clientId, []);
+      grouped.get(row.clientId)!.push(row);
+    }
+    const aggregates: ClientAggregate[] = [];
+    for (const [clientId, clientRows] of grouped.entries()) {
+      const totalCampaigns = clientRows.length;
+      const totalHomesReached = clientRows.reduce((s, r) => s + r.homesReached, 0);
+      const totalScans = clientRows.reduce((s, r) => s + r.scans, 0);
+      const totalLeads = clientRows.reduce((s, r) => s + r.leads, 0);
+      const avgRoi = clientRows.length > 0
+        ? cgRound1(clientRows.reduce((s, r) => s + r.avgRoi, 0) / clientRows.length)
+        : 0;
+      const ratings = clientRows.map((r) => r.contractorRating).filter((v): v is number => v !== null);
+      const avgContractorRating = ratings.length > 0 ? cgRound1(ratings.reduce((a, b) => a + b, 0) / ratings.length) : null;
+      const maxHomesSingleCampaign = Math.max(...clientRows.map((r) => r.homesReached), 0);
+      const maxScansSingleCampaign = Math.max(...clientRows.map((r) => r.scans), 0);
+      const successfulCampaignStreak = cgCalcStreak(clientRows);
+      const compositeScore = totalCampaigns * 10 + totalScans * 1 + totalLeads * 15 + avgRoi * 20;
+      aggregates.push({
+        clientId, businessName: clientRows[0]?.businessName ?? "Unknown Business",
+        totalCampaigns, totalHomesReached, totalScans, totalLeads, avgRoi,
+        avgContractorRating, maxHomesSingleCampaign, maxScansSingleCampaign,
+        successfulCampaignStreak, compositeScore,
+      });
+    }
+    return aggregates.sort((a, b) => b.compositeScore - a.compositeScore);
+  }
+
+  async function cgLoadMetrics(period: ClientPeriod): Promise<ClientCampaignMetric[]> {
+    const startDate = cgGetPeriodStart(period);
+    const campaignRows = await db
+      .select({
+        campaignId: schema.campaigns.id,
+        clientId: schema.campaigns.clientId,
+        businessName: schema.clients.businessName,
+        createdAt: schema.campaigns.createdAt,
+        homesReached: schema.campaigns.estimatedHomes,
+        totalPriceCents: schema.campaigns.totalPriceCents,
+      })
+      .from(schema.campaigns)
+      .innerJoin(schema.clients, eq(schema.campaigns.clientId, schema.clients.id))
+      .where(
+        startDate
+          ? and(eq(schema.campaigns.status, "completed"), sql`${schema.campaigns.createdAt} >= ${startDate}`)
+          : eq(schema.campaigns.status, "completed")
+      );
+    if (campaignRows.length === 0) return [];
+    const campaignIds = campaignRows.map((r) => r.campaignId);
+
+    const scanRows = await db
+      .select({ campaignId: schema.qrScans.campaignId, scanCount: sql<number>`count(*)::int` })
+      .from(schema.qrScans)
+      .where(inArray(schema.qrScans.campaignId, campaignIds))
+      .groupBy(schema.qrScans.campaignId);
+    const scanMap = new Map(scanRows.map((r) => [r.campaignId, Number(r.scanCount ?? 0)]));
+
+    const leadRows = await db
+      .select({ campaignId: schema.leads.campaignId, leadCount: sql<number>`count(*)::int` })
+      .from(schema.leads)
+      .where(inArray(schema.leads.campaignId, campaignIds))
+      .groupBy(schema.leads.campaignId);
+    const leadMap = new Map(leadRows.map((r) => [r.campaignId, Number(r.leadCount ?? 0)]));
+
+    const ratingRows = await db
+      .select({
+        campaignId: schema.contractorRatings.campaignId,
+        avgRating: sql<number>`round(avg(${schema.contractorRatings.rating})::numeric, 1)`,
+      })
+      .from(schema.contractorRatings)
+      .where(inArray(schema.contractorRatings.campaignId, campaignIds))
+      .groupBy(schema.contractorRatings.campaignId);
+    const ratingMap = new Map(ratingRows.map((r) => [r.campaignId, r.avgRating == null ? null : Number(r.avgRating)]));
+
+    return campaignRows.map((row) => {
+      const scans = scanMap.get(row.campaignId) ?? 0;
+      const leads = leadMap.get(row.campaignId) ?? 0;
+      const costDollars = Number(row.totalPriceCents ?? 0) / 100;
+      const avgRoi = costDollars > 0 ? cgRound1((leads * 25 + scans * 2) / costDollars) : 0;
+      return {
+        campaignId: row.campaignId,
+        clientId: row.clientId,
+        businessName: row.businessName,
+        createdAt: new Date(row.createdAt),
+        homesReached: Number(row.homesReached ?? 0),
+        scans, leads, avgRoi,
+        contractorRating: ratingMap.get(row.campaignId) ?? null,
+        successful: scans >= 10 || leads >= 1,
+      };
+    });
+  }
+
+  app.get("/api/client/gamification-stats", requireAuth, requireRole("client"), async (req, res, next) => {
+    try {
+      const client = await storage.getClientByUserId(req.user!.id);
+      if (!client) return res.status(401).json({ success: false, message: "Unauthorized" });
+      const rows = await cgLoadMetrics("all_time");
+      const aggregates = cgAggregate(rows);
+      const mine = aggregates.find((x) => x.clientId === client.id);
+      const rank = mine
+        ? aggregates.findIndex((x) => x.clientId === client.id) + 1
+        : aggregates.length + 1;
+      return res.json({
+        totalCampaigns: mine?.totalCampaigns ?? 0,
+        totalHomesReached: mine?.totalHomesReached ?? 0,
+        totalScans: mine?.totalScans ?? 0,
+        totalLeads: mine?.totalLeads ?? 0,
+        avgRoi: mine?.avgRoi ?? 0,
+        rank,
+      });
+    } catch (err) { next(err); }
+  });
+
   app.get("/api/client/achievements", requireAuth, requireRole("client"), async (req, res, next) => {
     try {
       const client = await storage.getClientByUserId(req.user!.id);
-      if (!client) return res.status(404).send("Client not found");
-      const achievements = await db
-        .select()
-        .from(schema.clientAchievements)
-        .where(eq(schema.clientAchievements.clientId, client.id))
-        .orderBy(desc(schema.clientAchievements.unlockedAt));
-      res.json(achievements);
+      if (!client) return res.status(401).json({ success: false, message: "Unauthorized" });
+      const rows = await cgLoadMetrics("all_time");
+      const aggregates = cgAggregate(rows);
+      const mine = aggregates.find((x) => x.clientId === client.id);
+      if (!mine) return res.json([]);
+      const leaderboardRank = aggregates.findIndex((x) => x.clientId === client.id) + 1 || 9999;
+      const unlockedAt = new Date().toISOString();
+      const earned: Array<{ id: string; type: string; name: string; description: string; icon: string; tier: string; unlockedAt: string }> = [];
+      if (mine.totalCampaigns >= 1) earned.push({ id: `first-campaign-${client.id}`, type: "milestone", name: "First Campaign", description: "Create your first campaign", icon: "🎯", tier: "bronze", unlockedAt });
+      if (mine.maxHomesSingleCampaign >= 100) earned.push({ id: `century-${client.id}`, type: "performance", name: "Century", description: "Reach 100 homes in a single campaign", icon: "💯", tier: "silver", unlockedAt });
+      if (mine.maxScansSingleCampaign >= 50) earned.push({ id: `viral-${client.id}`, type: "performance", name: "Viral", description: "Get 50+ QR scans on one campaign", icon: "📊", tier: "silver", unlockedAt });
+      if (mine.avgContractorRating !== null && mine.avgContractorRating >= 5.0) earned.push({ id: `five-star-${client.id}`, type: "quality", name: "5-Star Client", description: "Maintain 5.0 average contractor rating", icon: "🌟", tier: "gold", unlockedAt });
+      if (mine.successfulCampaignStreak >= 3) earned.push({ id: `hot-streak-${client.id}`, type: "streak", name: "Hot Streak", description: "3 successful campaigns in a row", icon: "🔥", tier: "gold", unlockedAt });
+      if (leaderboardRank <= 10) earned.push({ id: `top-10-${client.id}`, type: "rank", name: "Top 10", description: "Reach top 10 on the leaderboard", icon: "👑", tier: "platinum", unlockedAt });
+      return res.json(earned);
     } catch (err) { next(err); }
   });
 
   app.get("/api/client/leaderboard", requireAuth, requireRole("client"), async (req, res, next) => {
     try {
-      const period = (req.query.period as string) || "all_time";
       const client = await storage.getClientByUserId(req.user!.id);
-      const leaderboard = await db
-        .select({
-          rank: schema.clientLeaderboard.rank,
-          businessName: schema.clients.businessName,
-          totalCampaigns: schema.clientLeaderboard.totalCampaigns,
-          totalScans: schema.clientLeaderboard.totalScans,
-          totalLeads: schema.clientLeaderboard.totalLeads,
-          avgRoi: schema.clientLeaderboard.avgRoi,
-          clientId: schema.clientLeaderboard.clientId,
-        })
-        .from(schema.clientLeaderboard)
-        .leftJoin(schema.clients, eq(schema.clientLeaderboard.clientId, schema.clients.id))
-        .where(eq(schema.clientLeaderboard.period, period))
-        .orderBy(asc(schema.clientLeaderboard.rank))
-        .limit(20);
-      const enriched = leaderboard.map((entry) => ({
-        ...entry,
-        isCurrentUser: entry.clientId === client?.id,
-      }));
-      res.json(enriched);
-    } catch (err) { next(err); }
-  });
-
-  app.get("/api/client/gamification-stats", requireAuth, requireRole("client"), async (req, res, next) => {
-    try {
-      const client = await storage.getClientByUserId(req.user!.id);
-      if (!client) return res.status(404).send("Client not found");
-      const campaigns = await db.select().from(schema.campaigns).where(eq(schema.campaigns.clientId, client.id));
-      const totalCampaigns = campaigns.length;
-      const totalHomesReached = campaigns.reduce((sum, c) => sum + c.estimatedHomes, 0);
-      const campaignIds = campaigns.map((c) => c.id);
-      const scans = campaignIds.length > 0
-        ? await db.select().from(schema.qrScans).where(inArray(schema.qrScans.campaignId, campaignIds))
-        : [];
-      const leads = campaignIds.length > 0
-        ? await db.select().from(schema.leads).where(inArray(schema.leads.campaignId, campaignIds))
-        : [];
-      const totalScans = scans.length;
-      const totalLeads = leads.length;
-      const avgRoi = totalCampaigns > 0 ? totalLeads / totalCampaigns : 0;
-      const leaderboardEntry = await db
-        .select()
-        .from(schema.clientLeaderboard)
-        .where(and(eq(schema.clientLeaderboard.clientId, client.id), eq(schema.clientLeaderboard.period, "all_time")))
-        .limit(1);
-      const rank = leaderboardEntry[0]?.rank || 999;
-      res.json({ totalCampaigns, totalHomesReached, totalScans, totalLeads, avgRoi, rank });
+      const rawPeriod = String(req.query.period || "all_time");
+      const period: ClientPeriod = rawPeriod === "weekly" || rawPeriod === "monthly" ? rawPeriod : "all_time";
+      const rows = await cgLoadMetrics(period);
+      const aggregates = cgAggregate(rows);
+      return res.json(
+        aggregates.map((entry, index) => ({
+          rank: index + 1,
+          businessName: entry.businessName,
+          totalCampaigns: entry.totalCampaigns,
+          totalScans: entry.totalScans,
+          totalLeads: entry.totalLeads,
+          avgRoi: entry.avgRoi,
+          isCurrentUser: client ? entry.clientId === client.id : false,
+        }))
+      );
     } catch (err) { next(err); }
   });
 
