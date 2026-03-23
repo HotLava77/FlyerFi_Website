@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Trophy, Gift, MapPin, Scan, Crown, Medal, Award, Zap } from "lucide-react";
-import HeroButton from "@/components/hero-button";
+import { HeroButton } from "@/components/hero-button";
 
 interface HuntParticipant {
   name: string;
