@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
+import { calculateLevel, getNextStreak, getTier, rollBonusEvent, toDateOnly } from "./lib/huntRewards";
 import { storage } from "./storage";
 import { stripe, createStripeConnectAccount, createAccountLink, processWithdrawal } from "./stripe";
 import { sendSMS, sendMMS, sendDripCampaign, handleIncomingSMS } from "./sms";
@@ -1436,29 +1437,37 @@ export async function registerRoutes(
 
   app.post("/api/public/hunt/join", async (req, res, next) => {
     try {
-      const { name, email } = req.body;
-      if (!name || !email) return res.status(400).send("Name and email required");
-      const existing = await db.select().from(schema.huntParticipants).where(eq(schema.huntParticipants.email, email.toLowerCase())).limit(1);
-      if (existing.length > 0) return res.json(existing[0]);
-      const participant = await db.insert(schema.huntParticipants).values({
-        id: crypto.randomUUID(),
-        name,
-        email: email.toLowerCase(),
-        totalPoints: 0,
-        totalScans: 0,
-        uniqueBusinesses: 0,
-        tier: "bronze",
-        prizesClaimed: 0,
-      }).returning();
-      res.json(participant[0]);
+      const { name, email, phone } = req.body ?? {};
+      if (!name || !email) return res.status(400).json({ success: false, message: "Name and email required" });
+      const normalizedEmail = String(email).toLowerCase().trim();
+      const existing = await db.select().from(schema.huntParticipants).where(eq(schema.huntParticipants.email, normalizedEmail)).limit(1);
+      if (existing.length > 0) return res.json({ success: true, participant: existing[0], message: "Already joined" });
+      const id = crypto.randomUUID();
+      await db.insert(schema.huntParticipants).values({
+        id, name: String(name).trim(), email: normalizedEmail,
+        phone: phone ? String(phone).trim() : null,
+        totalPoints: 0, totalScans: 0, uniqueBusinesses: 0, tier: "bronze", prizesClaimed: 0,
+        xpTotal: 0, level: 1, currentStreak: 0, longestStreak: 0, lastScanDate: null, lastScanAt: null,
+        createdAt: new Date(),
+      });
+      await db.insert(schema.huntStampBoards).values({
+        id: crypto.randomUUID(), participantId: id, boardNumber: 1,
+        slotsFilled: 0, slotsTotal: 6, completedCount: 0, updatedAt: new Date(),
+      });
+      const participant = await db.select().from(schema.huntParticipants).where(eq(schema.huntParticipants.id, id)).limit(1);
+      return res.json({ success: true, participant: participant[0], message: "Joined successfully" });
     } catch (err) { next(err); }
   });
 
-  app.get("/api/public/hunt/leaderboard", async (req, res, next) => {
+  app.get("/api/public/hunt/leaderboard", async (_req, res, next) => {
     try {
-      const participants = await db.select().from(schema.huntParticipants).orderBy(desc(schema.huntParticipants.totalPoints)).limit(50);
-      const enriched = participants.map((p, index) => ({ ...p, rank: index + 1 }));
-      res.json(enriched);
+      const rows = await db.select().from(schema.huntParticipants)
+        .orderBy(desc(schema.huntParticipants.totalPoints), desc(schema.huntParticipants.xpTotal));
+      const data = rows.slice(0, 50).map((row, index) => ({
+        name: row.name, totalPoints: row.totalPoints, totalScans: row.totalScans,
+        uniqueBusinesses: row.uniqueBusinesses, tier: row.tier, rank: index + 1,
+      }));
+      return res.json(data);
     } catch (err) { next(err); }
   });
 
@@ -1471,42 +1480,165 @@ export async function registerRoutes(
 
   app.get("/api/public/hunt/progress", async (req, res, next) => {
     try {
-      const email = req.query.email as string;
-      if (!email) return res.status(400).send("Email required");
-      const participant = await db.select().from(schema.huntParticipants).where(eq(schema.huntParticipants.email, email.toLowerCase())).limit(1);
-      if (participant.length === 0) return res.status(404).send("Not found");
-      const leaderboard = await db.select().from(schema.huntParticipants).orderBy(desc(schema.huntParticipants.totalPoints));
-      const rank = leaderboard.findIndex((p) => p.id === participant[0].id) + 1;
-      const nextTierPoints = participant[0].tier === "bronze" ? 250 : participant[0].tier === "silver" ? 500 : participant[0].tier === "gold" ? 1000 : 1000;
-      res.json({ ...participant[0], rank, nextTierPoints });
+      const email = String(req.query.email || "").toLowerCase().trim();
+      if (!email) return res.status(400).json({ success: false, message: "Email required" });
+      const participantRows = await db.select().from(schema.huntParticipants).where(eq(schema.huntParticipants.email, email)).limit(1);
+      if (participantRows.length === 0) return res.status(404).json({ success: false, message: "Participant not found" });
+      const participant = participantRows[0];
+      const today = toDateOnly();
+      const leaderboard = await db.select().from(schema.huntParticipants)
+        .orderBy(desc(schema.huntParticipants.totalPoints), desc(schema.huntParticipants.xpTotal));
+      const rank = leaderboard.findIndex((p) => p.id === participant.id) + 1 || leaderboard.length + 1;
+      const boardRows = await db.select().from(schema.huntStampBoards).where(eq(schema.huntStampBoards.participantId, participant.id)).limit(1);
+      const board = boardRows[0] || { slotsFilled: 0, slotsTotal: 6, completedCount: 0, boardNumber: 1 };
+      const missions = await db.select().from(schema.huntMissions).where(eq(schema.huntMissions.isActive, true));
+      const progressRows = await db.select().from(schema.huntMissionProgress).where(eq(schema.huntMissionProgress.participantId, participant.id));
+      const todayProgressMap = new Map(
+        progressRows.filter((row) => String(row.progressDate).slice(0, 10) === today).map((row) => [row.missionId, row])
+      );
+      const dailyMissions = missions.map((mission) => {
+        const progress = todayProgressMap.get(mission.id);
+        return {
+          code: mission.code, title: mission.title, description: mission.description,
+          progress: progress?.progressValue ?? 0, goal: mission.goalValue,
+          completed: progress?.completed ?? false, rewardPoints: mission.rewardPoints, rewardXp: mission.rewardXp,
+        };
+      });
+      let nextTierPoints = 1000;
+      if (participant.totalPoints < 250) nextTierPoints = 250;
+      else if (participant.totalPoints < 500) nextTierPoints = 500;
+      else if (participant.totalPoints < 1000) nextTierPoints = 1000;
+      return res.json({
+        success: true, name: participant.name, email: participant.email,
+        totalPoints: participant.totalPoints, totalScans: participant.totalScans,
+        uniqueBusinesses: participant.uniqueBusinesses, tier: participant.tier,
+        nextTierPoints, rank,
+        xpTotal: participant.xpTotal, level: participant.level,
+        currentStreak: participant.currentStreak, longestStreak: participant.longestStreak,
+        stampBoard: { filled: board.slotsFilled, total: board.slotsTotal, completedCount: board.completedCount, boardNumber: board.boardNumber },
+        dailyMissions,
+      });
     } catch (err) { next(err); }
   });
 
-  app.post("/api/public/hunt/scan", async (req, res, next) => {
+  app.post("/api/public/hunt/scan", async (req, res) => {
     try {
-      const { email, campaignId } = req.body;
-      if (!email || !campaignId) return res.status(400).send("Email and campaignId required");
-      const participant = await db.select().from(schema.huntParticipants).where(eq(schema.huntParticipants.email, email.toLowerCase())).limit(1);
-      if (participant.length === 0) return res.status(404).send("Participant not found");
-      const participantId = participant[0].id;
-      const existingScan = await db.select().from(schema.huntScans).where(and(eq(schema.huntScans.participantId, participantId), eq(schema.huntScans.campaignId, campaignId))).limit(1);
-      if (existingScan.length > 0) return res.json({ message: "Already scanned", points: 0 });
-      let pointsEarned = 10;
-      let bonusPoints = 0;
-      if (participant[0].totalScans === 0) bonusPoints += 20;
-      if ((participant[0].totalScans + 1) % 10 === 0) bonusPoints += 50;
-      await db.insert(schema.huntScans).values({ id: crypto.randomUUID(), participantId, campaignId, pointsEarned, bonusPoints });
-      const newTotalPoints = participant[0].totalPoints + pointsEarned + bonusPoints;
-      const newTotalScans = participant[0].totalScans + 1;
-      const allScans = await db.select({ campaignId: schema.huntScans.campaignId }).from(schema.huntScans).where(eq(schema.huntScans.participantId, participantId));
-      const uniqueBusinesses = new Set(allScans.map((s) => s.campaignId)).size;
-      let tier = "bronze";
-      if (newTotalPoints >= 1000) tier = "platinum";
-      else if (newTotalPoints >= 500) tier = "gold";
-      else if (newTotalPoints >= 250) tier = "silver";
-      await db.update(schema.huntParticipants).set({ totalPoints: newTotalPoints, totalScans: newTotalScans, uniqueBusinesses, tier, lastScanAt: new Date() }).where(eq(schema.huntParticipants.id, participantId));
-      res.json({ message: "Scan recorded!", pointsEarned, bonusPoints, totalPoints: newTotalPoints, tier });
-    } catch (err) { next(err); }
+      const { email, campaignId } = req.body ?? {};
+      if (!email || !campaignId) return res.status(400).json({ success: false, message: "Email and campaignId required" });
+      const normalizedEmail = String(email).toLowerCase().trim();
+      const today = toDateOnly();
+
+      const response = await db.transaction(async (tx) => {
+        const participants = await tx.select().from(schema.huntParticipants).where(eq(schema.huntParticipants.email, normalizedEmail)).limit(1);
+        if (participants.length === 0) return { status: 404, body: { success: false, message: "Participant not found" } };
+        const participant = participants[0];
+
+        const existingScan = await tx.select().from(schema.huntScans)
+          .where(and(eq(schema.huntScans.participantId, participant.id), eq(schema.huntScans.campaignId, String(campaignId)))).limit(1);
+        if (existingScan.length > 0) {
+          return { status: 200, body: { success: true, message: "Already scanned", reward: {
+            pointsGained: 0, xpGained: 0, stampGained: 0, missionsCompleted: [], bonusEvent: null,
+            streak: { current: participant.currentStreak ?? 0, longest: participant.longestStreak ?? 0, maintained: false },
+            stampBoard: { filled: 0, total: 6, completedBoard: false, completedCount: 0 },
+            totals: { totalPoints: participant.totalPoints, totalScans: participant.totalScans, uniqueBusinesses: participant.uniqueBusinesses, xpTotal: participant.xpTotal ?? 0, level: participant.level ?? 1, tier: participant.tier },
+            nextAction: { type: "ALREADY_SCANNED", message: "You already scanned this campaign" },
+          }}};
+        }
+
+        const hadScanToday = participant.lastScanDate && String(participant.lastScanDate).slice(0, 10) === today;
+        let pointsEarned = 10, bonusPoints = 0, xpEarned = 15, stampEarned = 1;
+        if (participant.totalScans === 0) bonusPoints += 20;
+        if ((participant.totalScans + 1) % 10 === 0) bonusPoints += 50;
+        const nextStreak = getNextStreak(participant.lastScanDate ?? null, today, participant.currentStreak ?? 0);
+        if (nextStreak >= 3) bonusPoints += 2;
+        if (!hadScanToday && nextStreak >= 7) bonusPoints += 5;
+        const bonusEvent = rollBonusEvent();
+        if (bonusEvent) bonusPoints += bonusEvent.points;
+
+        let stampBoards = await tx.select().from(schema.huntStampBoards).where(eq(schema.huntStampBoards.participantId, participant.id)).limit(1);
+        if (stampBoards.length === 0) {
+          await tx.insert(schema.huntStampBoards).values({ id: crypto.randomUUID(), participantId: participant.id, boardNumber: 1, slotsFilled: 0, slotsTotal: 6, completedCount: 0, updatedAt: new Date() });
+          stampBoards = await tx.select().from(schema.huntStampBoards).where(eq(schema.huntStampBoards.participantId, participant.id)).limit(1);
+        }
+        const board = stampBoards[0];
+        let newSlotsFilled = board.slotsFilled + stampEarned;
+        let boardCompleted = false, newBoardNumber = board.boardNumber, newCompletedCount = board.completedCount;
+        if (newSlotsFilled >= board.slotsTotal) {
+          boardCompleted = true; newSlotsFilled = 0; newBoardNumber += 1; newCompletedCount += 1;
+          bonusPoints += 40; xpEarned += 25;
+        }
+        await tx.update(schema.huntStampBoards).set({ slotsFilled: newSlotsFilled, boardNumber: newBoardNumber, completedCount: newCompletedCount, updatedAt: new Date() }).where(eq(schema.huntStampBoards.participantId, participant.id));
+
+        await tx.insert(schema.huntScans).values({
+          id: crypto.randomUUID(), participantId: participant.id, campaignId: String(campaignId),
+          pointsEarned, bonusPoints, xpEarned, stampEarned,
+          wasFirstScanToday: !hadScanToday, streakAfterScan: nextStreak, bonusEventType: bonusEvent?.type ?? null,
+          scanDate: today, scannedAt: new Date(),
+        });
+
+        const allScans = await tx.select({ campaignId: schema.huntScans.campaignId }).from(schema.huntScans).where(eq(schema.huntScans.participantId, participant.id));
+        const uniqueBusinesses = new Set(allScans.map((s) => s.campaignId)).size;
+        let newTotalPoints = participant.totalPoints + pointsEarned + bonusPoints;
+        const newTotalScans = participant.totalScans + 1;
+        let newXpTotal = (participant.xpTotal ?? 0) + xpEarned;
+        let newLevel = calculateLevel(newXpTotal);
+        let newTier = getTier(newTotalPoints);
+        const newLongestStreak = Math.max(participant.longestStreak ?? 0, nextStreak);
+        await tx.update(schema.huntParticipants).set({
+          totalPoints: newTotalPoints, totalScans: newTotalScans, uniqueBusinesses, tier: newTier,
+          xpTotal: newXpTotal, level: newLevel, currentStreak: nextStreak, longestStreak: newLongestStreak,
+          lastScanAt: new Date(), lastScanDate: today,
+        }).where(eq(schema.huntParticipants.id, participant.id));
+
+        const activeMissions = await tx.select().from(schema.huntMissions).where(eq(schema.huntMissions.isActive, true));
+        const completedMissions: Array<{ code: string; title: string; rewardPoints: number; rewardXp: number }> = [];
+
+        for (const mission of activeMissions) {
+          let progressValue = 0;
+          if (mission.goalType === "scans") {
+            const todayScans = await tx.select().from(schema.huntScans).where(and(eq(schema.huntScans.participantId, participant.id), eq(schema.huntScans.scanDate, today)));
+            progressValue = todayScans.length;
+          } else if (mission.goalType === "unique_businesses") {
+            const todayScans = await tx.select({ campaignId: schema.huntScans.campaignId }).from(schema.huntScans).where(and(eq(schema.huntScans.participantId, participant.id), eq(schema.huntScans.scanDate, today)));
+            progressValue = new Set(todayScans.map((s) => s.campaignId)).size;
+          }
+          const existingProgress = await tx.select().from(schema.huntMissionProgress)
+            .where(and(eq(schema.huntMissionProgress.participantId, participant.id), eq(schema.huntMissionProgress.missionId, mission.id), eq(schema.huntMissionProgress.progressDate, today))).limit(1);
+          const completed = progressValue >= mission.goalValue;
+          if (existingProgress.length === 0) {
+            await tx.insert(schema.huntMissionProgress).values({ id: crypto.randomUUID(), participantId: participant.id, missionId: mission.id, progressDate: today, progressValue, completed, completedAt: completed ? new Date() : null });
+            if (completed) completedMissions.push({ code: mission.code, title: mission.title, rewardPoints: mission.rewardPoints, rewardXp: mission.rewardXp });
+          } else {
+            const alreadyCompleted = existingProgress[0].completed;
+            await tx.update(schema.huntMissionProgress).set({ progressValue, completed, completedAt: completed ? new Date() : existingProgress[0].completedAt }).where(eq(schema.huntMissionProgress.id, existingProgress[0].id));
+            if (completed && !alreadyCompleted) completedMissions.push({ code: mission.code, title: mission.title, rewardPoints: mission.rewardPoints, rewardXp: mission.rewardXp });
+          }
+        }
+
+        let missionRewardPoints = 0, missionRewardXp = 0;
+        for (const m of completedMissions) { missionRewardPoints += m.rewardPoints; missionRewardXp += m.rewardXp; }
+        if (missionRewardPoints > 0 || missionRewardXp > 0) {
+          newTotalPoints += missionRewardPoints; newXpTotal += missionRewardXp;
+          newLevel = calculateLevel(newXpTotal); newTier = getTier(newTotalPoints);
+          await tx.update(schema.huntParticipants).set({ totalPoints: newTotalPoints, xpTotal: newXpTotal, level: newLevel, tier: newTier }).where(eq(schema.huntParticipants.id, participant.id));
+        }
+
+        return { status: 200, body: { success: true, message: "Scan recorded!", reward: {
+          pointsGained: pointsEarned + bonusPoints + missionRewardPoints,
+          xpGained: xpEarned + missionRewardXp, stampGained: stampEarned, bonusEvent,
+          streak: { current: nextStreak, longest: newLongestStreak, maintained: true },
+          stampBoard: { filled: newSlotsFilled, total: board.slotsTotal, completedBoard: boardCompleted, completedCount: newCompletedCount },
+          missionsCompleted: completedMissions,
+          totals: { totalPoints: newTotalPoints, totalScans: newTotalScans, uniqueBusinesses, xpTotal: newXpTotal, level: newLevel, tier: newTier },
+          nextAction: { type: newSlotsFilled === board.slotsTotal - 1 ? "STAMP_CLOSE" : "KEEP_HUNTING", message: newSlotsFilled === board.slotsTotal - 1 ? "1 more scan to complete your board!" : "Keep hunting to earn more rewards" },
+        }}};
+      });
+
+      return res.status(response.status).json(response.body);
+    } catch (err: any) {
+      console.error("hunt scan error:", err);
+      return res.status(500).json({ success: false, message: "Unable to record scan right now", error: process.env.NODE_ENV === "development" ? String(err?.message ?? err) : undefined });
+    }
   });
 
   // ============================================

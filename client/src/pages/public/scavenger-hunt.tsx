@@ -4,6 +4,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Trophy, Gift, MapPin, Scan, Crown, Medal, Award, Zap } from "lucide-react";
 import { HeroButton } from "@/components/hero-button";
+import { StatusStrip } from "@/components/hunt/StatusStrip";
+import { StampBoard } from "@/components/hunt/StampBoard";
+import { DailyMissionsCard } from "@/components/hunt/DailyMissionsCard";
+import { ScanRewardModal } from "@/components/hunt/ScanRewardModal";
 
 interface HuntParticipant {
   name: string;
@@ -34,6 +38,26 @@ interface UserProgress {
   tier: string;
   nextTierPoints: number;
   rank: number;
+  xpTotal: number;
+  level: number;
+  currentStreak: number;
+  longestStreak: number;
+  stampBoard: {
+    filled: number;
+    total: number;
+    completedCount: number;
+    boardNumber: number;
+  };
+  dailyMissions: Array<{
+    code: string;
+    title: string;
+    description: string;
+    progress: number;
+    goal: number;
+    completed: boolean;
+    rewardPoints: number;
+    rewardXp: number;
+  }>;
 }
 
 export default function ScavengerHuntPage() {
@@ -41,6 +65,8 @@ export default function ScavengerHuntPage() {
   const [isJoined, setIsJoined] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [rewardModalOpen, setRewardModalOpen] = useState(false);
+  const [scanReward, setScanReward] = useState<any>(null);
 
   const storedEmail = typeof window !== "undefined" ? localStorage.getItem("hunt_email") : null;
 
@@ -87,6 +113,25 @@ export default function ScavengerHuntPage() {
         localStorage.setItem("hunt_email", email);
       }
       setIsJoined(true);
+      queryClient.invalidateQueries({ queryKey: ["hunt-progress"] });
+      queryClient.invalidateQueries({ queryKey: ["hunt-leaderboard"] });
+    },
+  });
+
+  const scanMutation = useMutation({
+    mutationFn: async (payload: { email: string; campaignId: string }) => {
+      const res = await fetch("/api/public/hunt/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.message || "Scan failed");
+      return data;
+    },
+    onSuccess: (data) => {
+      setScanReward(data.reward);
+      setRewardModalOpen(true);
       queryClient.invalidateQueries({ queryKey: ["hunt-progress"] });
       queryClient.invalidateQueries({ queryKey: ["hunt-leaderboard"] });
     },
@@ -251,6 +296,28 @@ export default function ScavengerHuntPage() {
               )}
             </CardContent>
           </Card>
+        )}
+
+        {/* XP / Streak / Level / Points strip */}
+        {userProgress && (
+          <StatusStrip
+            level={userProgress.level}
+            xpTotal={userProgress.xpTotal}
+            currentStreak={userProgress.currentStreak}
+            totalPoints={userProgress.totalPoints}
+          />
+        )}
+
+        {/* Stamp Board + Daily Missions */}
+        {userProgress && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <StampBoard
+              filled={userProgress.stampBoard.filled}
+              total={userProgress.stampBoard.total}
+              completedCount={userProgress.stampBoard.completedCount}
+            />
+            <DailyMissionsCard missions={userProgress.dailyMissions} />
+          </div>
         )}
 
         {/* How It Works */}
@@ -452,6 +519,12 @@ export default function ScavengerHuntPage() {
           </Card>
         )}
       </div>
+
+      <ScanRewardModal
+        open={rewardModalOpen}
+        onClose={() => setRewardModalOpen(false)}
+        reward={scanReward}
+      />
     </div>
   );
 }

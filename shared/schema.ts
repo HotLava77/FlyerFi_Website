@@ -1,4 +1,4 @@
-import { pgTable, text, integer, boolean, real, timestamp, json, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, boolean, real, timestamp, json, pgEnum, date, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -351,6 +351,11 @@ export const huntParticipants = pgTable("hunt_participants", {
   uniqueBusinesses: integer("unique_businesses").default(0).notNull(),
   tier: text("tier").default("bronze").notNull(),
   prizesClaimed: integer("prizes_claimed").default(0).notNull(),
+  xpTotal: integer("xp_total").default(0).notNull(),
+  level: integer("level").default(1).notNull(),
+  currentStreak: integer("current_streak").default(0).notNull(),
+  longestStreak: integer("longest_streak").default(0).notNull(),
+  lastScanDate: date("last_scan_date"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   lastScanAt: timestamp("last_scan_at"),
 });
@@ -362,8 +367,58 @@ export const huntScans = pgTable("hunt_scans", {
   qrScanId: text("qr_scan_id").references(() => qrScans.id),
   pointsEarned: integer("points_earned").default(10).notNull(),
   bonusPoints: integer("bonus_points").default(0).notNull(),
+  xpEarned: integer("xp_earned").default(15).notNull(),
+  stampEarned: integer("stamp_earned").default(1).notNull(),
+  wasFirstScanToday: boolean("was_first_scan_today").default(false).notNull(),
+  streakAfterScan: integer("streak_after_scan").default(0).notNull(),
+  bonusEventType: text("bonus_event_type"),
+  scanDate: date("scan_date").notNull(),
   scannedAt: timestamp("scanned_at").defaultNow().notNull(),
 });
+
+export const huntStampBoards = pgTable("hunt_stamp_boards", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  participantId: text("participant_id").notNull().references(() => huntParticipants.id).unique(),
+  boardNumber: integer("board_number").default(1).notNull(),
+  slotsFilled: integer("slots_filled").default(0).notNull(),
+  slotsTotal: integer("slots_total").default(6).notNull(),
+  completedCount: integer("completed_count").default(0).notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const huntMissions = pgTable("hunt_missions", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  code: text("code").notNull().unique(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  missionType: text("mission_type").notNull(),
+  goalType: text("goal_type").notNull(),
+  goalValue: integer("goal_value").notNull(),
+  rewardPoints: integer("reward_points").default(0).notNull(),
+  rewardXp: integer("reward_xp").default(0).notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const huntMissionProgress = pgTable(
+  "hunt_mission_progress",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    participantId: text("participant_id").notNull().references(() => huntParticipants.id),
+    missionId: text("mission_id").notNull().references(() => huntMissions.id),
+    progressDate: date("progress_date").notNull(),
+    progressValue: integer("progress_value").default(0).notNull(),
+    completed: boolean("completed").default(false).notNull(),
+    completedAt: timestamp("completed_at"),
+  },
+  (table) => ({
+    uniqueDailyProgress: uniqueIndex("hunt_mission_progress_unique_idx").on(
+      table.participantId,
+      table.missionId,
+      table.progressDate
+    ),
+  })
+);
 
 export const huntPrizes = pgTable("hunt_prizes", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
