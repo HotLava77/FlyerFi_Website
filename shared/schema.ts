@@ -1,4 +1,4 @@
-import { pgTable, text, integer, boolean, real, timestamp, json, pgEnum, date, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, boolean, real, timestamp, json, jsonb, pgEnum, date, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -563,6 +563,18 @@ export const ffSetProgress = pgTable("ff_set_progress", {
   weekStart: date("week_start"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+export const ffEventConfigs = pgTable("ff_event_configs", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  type: text("type").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  isActive: boolean("is_active").notNull().default(false),
+  config: jsonb("config").notNull().default({}),
+  createdBy: text("created_by"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+export type FfEventConfig = typeof ffEventConfigs.$inferSelect;
 
 export type FfBusiness = typeof ffBusinesses.$inferSelect;
 export type FfQrNonce = typeof ffQrNonces.$inferSelect;

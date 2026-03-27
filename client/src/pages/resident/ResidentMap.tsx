@@ -129,6 +129,10 @@ const css = `
 
 /* ── TOP HUD ── */
 .ff-hud { position:fixed;top:0;left:0;right:0;z-index:80;background:rgba(7,10,20,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,0.08) }
+.ff-event-bar { display:flex;align-items:center;gap:6px;overflow-x:auto;padding:4px 14px 6px;scrollbar-width:none }
+.ff-event-bar::-webkit-scrollbar { display:none }
+.ff-event-pill { display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:800;white-space:nowrap;letter-spacing:0.5px;flex-shrink:0 }
+.ff-3d-btn { margin-left:auto;flex-shrink:0;background:rgba(59,130,246,0.15);color:#60a5fa;font-size:10px;font-weight:800;padding:3px 10px;border-radius:20px;border:1px solid rgba(59,130,246,0.3);cursor:pointer;text-decoration:none;letter-spacing:0.5px }
 .ff-hud-row { display:flex;align-items:center;justify-content:space-between;padding:10px 14px 10px }
 .ff-hud-drop { display:flex;align-items:center;gap:7px;background:#7c3d0f;padding:6px 12px;border-radius:6px;border:1px solid rgba(251,191,36,0.25) }
 .ff-hud-drop-val { color:#ffd166;font-weight:900;font-size:16px;line-height:1 }
@@ -227,6 +231,7 @@ export default function ResidentMap() {
   const [ownedIds, setOwnedIds] = useState<Set<string>>(loadOwnedIds);
   const [activeCat, setActiveCat] = useState(-1); // -1 = all
   const [showSetBanner, setShowSetBanner] = useState(false);
+  const [activeEvents, setActiveEvents] = useState<Array<{ id: string; type: string; name: string; config: Record<string, number> }>>([]);
   const [env] = useState(() => new URLSearchParams(window.location.search).get("env") || "prod");
   const isDemo = env === "qa" || new URLSearchParams(window.location.search).get("demo") === "1";
 
@@ -253,6 +258,13 @@ export default function ResidentMap() {
     style.textContent = css;
     document.head.appendChild(style);
     return () => document.head.removeChild(style);
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/public/ff/events")
+      .then(r => r.ok ? r.json() : [])
+      .then(setActiveEvents)
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -490,6 +502,25 @@ export default function ResidentMap() {
           </div>
           {env === "qa" && <div className="ff-qa-badge" style={{ marginLeft: 6 }}>QA</div>}
         </div>
+        {(activeEvents.length > 0) && (
+          <div className="ff-event-bar">
+            {activeEvents.map(ev => {
+              const icon = ev.type === "bonus_multiplier" ? "⚡" : ev.type === "lucky_scan" ? "🎲" : ev.type === "streak_bonus" ? "🔥" : "🎁";
+              const color = ev.type === "bonus_multiplier" ? "#f59e0b" : ev.type === "lucky_scan" ? "#8b5cf6" : ev.type === "streak_bonus" ? "#ef4444" : "#10b981";
+              return (
+                <div key={ev.id} className="ff-event-pill" style={{ background: `${color}18`, color, border: `1px solid ${color}35` }}>
+                  {icon} {ev.name}
+                </div>
+              );
+            })}
+            <a href="/resident/3d" className="ff-3d-btn">🌍 3D</a>
+          </div>
+        )}
+        {activeEvents.length === 0 && (
+          <div className="ff-event-bar" style={{ justifyContent: "flex-end" }}>
+            <a href="/resident/3d" className="ff-3d-btn">🌍 3D Mode</a>
+          </div>
+        )}
       </div>
 
       {/* ── SET COMPLETE BANNER ── */}

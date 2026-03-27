@@ -1981,9 +1981,37 @@ export async function registerRoutes(
 
       // 6. Determine reward
       const canReward = biz.rewardType === "every" || scanCount === 0;
-      const earnedCoins = canReward ? biz.coins : Math.round(biz.coins * 0.2);
+      let earnedCoins = canReward ? biz.coins : Math.round(biz.coins * 0.2);
       const rewardCode = canReward ? "FLY-" + crypto.randomBytes(8).toString("hex").toUpperCase().slice(0, 8) : null;
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+      // 6b. Apply active surprise events
+      const activeEvents = await db.select().from(schema.ffEventConfigs).where(eq(schema.ffEventConfigs.isActive, true));
+      let eventBonusCoins = 0;
+      let appliedEvents: string[] = [];
+      for (const evt of activeEvents) {
+        const cfg = (evt.config ?? {}) as Record<string, number>;
+        if (evt.type === "bonus_multiplier" && canReward) {
+          const mult = cfg.multiplier ?? 2;
+          earnedCoins = Math.round(earnedCoins * mult);
+          appliedEvents.push(`${mult}x multiplier`);
+        } else if (evt.type === "lucky_scan") {
+          const prob = cfg.probability ?? 0.15;
+          if (Math.random() < prob) {
+            const jackpot = cfg.jackpot_coins ?? 150;
+            eventBonusCoins += jackpot;
+            appliedEvents.push(`lucky jackpot +${jackpot}`);
+          }
+        } else if (evt.type === "streak_bonus") {
+          const required = cfg.days_required ?? 3;
+          const bonus = cfg.bonus_coins ?? 75;
+          if ((resident.streak ?? 0) >= required) {
+            eventBonusCoins += bonus;
+            appliedEvents.push(`streak bonus +${bonus}`);
+          }
+        }
+      }
+      earnedCoins += eventBonusCoins;
 
       // 7. Record scan
       const [scan] = await db.insert(schema.ffScans).values({
@@ -2015,6 +2043,7 @@ export async function registerRoutes(
         success: true,
         earned_coins: earnedCoins,
         total_coins: resident.coins + earnedCoins,
+        applied_events: appliedEvents,
         reward: canReward ? {
           code: rewardCode,
           text: biz.rewardText,
@@ -2136,6 +2165,37 @@ export async function registerRoutes(
       }
 
       return res.json({ success: true, deleted: scanIds.length, message: `Reset ${scanIds.length} scan record(s) — demo is ready to run again.` });
+    } catch (err) { next(err); }
+  });
+
+  // ── FF Event Config routes ──────────────────────────────────────────────
+
+  // GET /api/admin/ff/events
+  app.get("/api/admin/ff/events", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const events = await db.select().from(schema.ffEventConfigs).orderBy(schema.ffEventConfigs.createdAt);
+      res.json(events);
+    } catch (err) { next(err); }
+  });
+
+  // PATCH /api/admin/ff/events/:id — update event config (toggle active, change config)
+  app.patch("/api/admin/ff/events/:id", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const [evt] = await db.update(schema.ffEventConfigs)
+        .set({ ...req.body, createdBy: (req as any).user?.id })
+        .where(eq(schema.ffEventConfigs.id, id))
+        .returning();
+      if (!evt) return res.status(404).json({ message: "Event not found" });
+      res.json(evt);
+    } catch (err) { next(err); }
+  });
+
+  // GET /api/public/ff/events — active events for the resident map
+  app.get("/api/public/ff/events", async (req, res, next) => {
+    try {
+      const events = await db.select().from(schema.ffEventConfigs).where(eq(schema.ffEventConfigs.isActive, true));
+      res.json(events);
     } catch (err) { next(err); }
   });
 

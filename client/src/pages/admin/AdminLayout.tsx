@@ -13,7 +13,8 @@ import {
   Trophy,
   ScanLine,
   Store,
-  Gift
+  Gift,
+  Zap
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/lib/auth";
@@ -40,6 +41,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     { name: "Locations & QR", href: "/admin/scan/businesses", icon: Store },
     { name: "Residents", href: "/admin/scan/residents", icon: Users },
     { name: "Rewards", href: "/admin/scan/rewards", icon: Gift },
+    { name: "Surprise Events", href: "/admin/scan/events", icon: Zap },
   ];
 
   return (

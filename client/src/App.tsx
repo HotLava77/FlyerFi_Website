@@ -43,10 +43,12 @@ import AdminGamificationPage from "@/pages/admin/gamification";
 
 // Resident Scan Platform
 import ResidentMap from "@/pages/resident/ResidentMap";
+import ResidentMap3D from "@/pages/resident/ResidentMap3D";
 import AdminFFDashboard from "@/pages/admin/AdminFFDashboard";
 import AdminFFBusinesses from "@/pages/admin/AdminFFBusinesses";
 import AdminFFResidents from "@/pages/admin/AdminFFResidents";
 import AdminFFRewards from "@/pages/admin/AdminFFRewards";
+import AdminFFEvents from "@/pages/admin/AdminFFEvents";
 
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt";
 import { OfflineIndicator } from "@/components/offline-indicator";
@@ -95,9 +97,11 @@ function Router() {
       <Route path="/admin/scan/businesses" component={AdminFFBusinesses} />
       <Route path="/admin/scan/residents" component={AdminFFResidents} />
       <Route path="/admin/scan/rewards" component={AdminFFRewards} />
+      <Route path="/admin/scan/events" component={AdminFFEvents} />
 
       {/* Resident Scan Map PWA */}
       <Route path="/resident" component={ResidentMap} />
+      <Route path="/resident/3d" component={ResidentMap3D} />
 
       <Route component={NotFound} />
     </Switch>
