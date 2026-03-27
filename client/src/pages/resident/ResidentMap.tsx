@@ -158,10 +158,10 @@ const css = `
 .ff-set-label { font-size:9px;color:#ffbe3b;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;border-bottom:1px solid rgba(255,190,59,0.4);padding-bottom:2px;width:fit-content }
 .ff-set-bars { display:flex;gap:4px;margin-top:2px }
 .ff-set-bar { height:7px;width:32px;border-radius:3px }
-.ff-go-btn { shrink:0;background:linear-gradient(to bottom,#44d36f,#1f8f46);color:#fff;font-weight:900;font-size:20px;padding:18px 22px;border-radius:18px;border:none;border-bottom:4px solid #155f2f;box-shadow:0 14px 24px -10px rgba(31,143,70,0.75);cursor:pointer;display:flex;align-items:center;gap:8px;white-space:nowrap;transition:transform 0.15s;font-family:inherit }
-.ff-go-btn:active { transform:scale(0.96) }
+.ff-go-btn { flex-shrink:0;background:linear-gradient(to bottom,#3ecf6e,#1a8f45);color:#fff;font-weight:900;font-size:22px;padding:16px 26px;border-radius:20px;border:none;border-bottom:4px solid #126630;box-shadow:0 12px 28px -8px rgba(26,143,69,0.8);cursor:pointer;display:flex;align-items:center;gap:9px;white-space:nowrap;transition:transform 0.13s;font-family:inherit;letter-spacing:0.2px }
+.ff-go-btn:active { transform:scale(0.95) }
 .ff-go-btn:disabled { opacity:0.5;cursor:not-allowed }
-.ff-go-btn.demo { background:linear-gradient(to bottom,#a78bfa,#6d28d9);border-bottom-color:#4c1d95;box-shadow:0 14px 24px -10px rgba(109,40,217,0.7) }
+.ff-go-btn.demo { background:linear-gradient(to bottom,#a78bfa,#6d28d9);border-bottom-color:#4c1d95;box-shadow:0 12px 28px -8px rgba(109,40,217,0.75) }
 
 /* ── Scanner / Result ── */
 .ff-scanner-modal { position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.9);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px }
@@ -191,6 +191,9 @@ const css = `
 .ff-ld-fill { height:100%;border-radius:2px;background:var(--brand);transition:width 0.5s ease }
 .leaflet-control-zoom { display:none !important }
 .leaflet-control-attribution { background:rgba(0,0,0,0.3) !important;color:rgba(255,255,255,0.12) !important;font-size:8px !important }
+/* Counter-filter so markers keep full vivid color despite map dimming */
+.leaflet-marker-pane { filter:brightness(1.39) saturate(1.22) contrast(1.09) }
+.leaflet-shadow-pane { display:none }
 `;
 
 export default function ResidentMap() {
