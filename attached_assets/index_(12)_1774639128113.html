@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlyerFi Hunt Mode</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+    body { font-family: Inter, sans-serif; margin: 0; overflow: hidden; background: #05070a; }
+    .soft-shadow { filter: drop-shadow(0 10px 20px rgba(0,0,0,.45)); }
+    .marker { filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
+    .glass { backdrop-filter: blur(14px); }
+    .glow { box-shadow: 0 0 28px rgba(251,191,36,.35); }
+    .pulse-dot::after { content:''; position:absolute; inset:-6px; border:1px solid rgba(255,255,255,.25); border-radius:9999px; animation:pulse 1.8s infinite; }
+    @keyframes pulse { 0%{transform:scale(.7);opacity:.9} 100%{transform:scale(1.8);opacity:0} }
+  </style>
+</head>
+<body class="flex items-center justify-center min-h-screen">
+  <div class="relative w-full max-w-md h-[844px] overflow-hidden bg-black shadow-2xl">
+    <img src="https://replicate.delivery/xezq/BKw1sszesDSfg0HBcP0uZFWDB1XBy2t5Xj5SMXMCNwKmfOqsA/out.png" class="absolute inset-0 w-full h-full object-cover scale-110" alt="Real city aerial" />
+    <div class="absolute inset-0 bg-gradient-to-b from-[#08111f]/20 via-transparent to-[#05070a]/45"></div>
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,.06),transparent_45%)]"></div>
+
+    <div class="absolute top-0 inset-x-0 z-50 bg-[#11172d]/95 text-white border-b border-white/10">
+      <div class="flex items-center justify-between px-3 py-3 text-xs">
+        <div class="flex items-center gap-2 bg-[#7c431f] px-3 py-1.5 rounded-sm border border-[#fbbf24]/20">
+          <span class="text-[#ffd166] font-black text-base leading-none">$5,000 DROP</span>
+          <span class="text-[#fde68a] font-bold opacity-70 text-[10px]">07:32</span>
+        </div>
+        <div class="flex items-center gap-1"><span class="text-gray-400">Balance:</span><span class="font-extrabold text-lg">$120</span></div>
+        <div class="flex items-center gap-1 pl-3 border-l border-white/10"><span class="text-gray-400">Set:</span><span class="font-extrabold text-base">2/3</span></div>
+      </div>
+    </div>
+
+    <div class="absolute top-24 left-1/2 -translate-x-1/2 z-40 w-[84%] max-w-[320px] soft-shadow">
+      <div class="bg-[#edf2f7] text-[#16233f] font-black text-2xl uppercase text-center py-3 rounded-t-[22px] border border-[#d7dce5]">
+        Set Complete!
+      </div>
+      <div class="bg-[#16233f] text-center text-white px-5 py-4 rounded-b-[22px] border-x border-b border-white/10">
+        <div class="text-sm font-semibold text-gray-200">Community Set: <span class="font-black text-white">3/3</span></div>
+        <div class="mt-1 text-[#ffbe3b] font-black text-xl tracking-wide">+$50 BONUS</div>
+      </div>
+    </div>
+
+    <div class="absolute inset-0 pt-24 pb-40">
+      <div class="absolute left-[9%] top-[38%] marker soft-shadow opacity-80 scale-90">
+        <div class="bg-[#6a3b22] text-white px-2 py-0.5 rounded-t-lg flex items-center gap-1"><i class="fas fa-check text-[10px]"></i><span class="font-black text-sm">20</span></div>
+        <div class="bg-[#d6b08a] text-[#5b311a] px-2 py-1.5 rounded-b-lg text-[11px] font-black">Corner Café</div>
+        <div class="w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[7px] border-t-[#d6b08a] mx-auto"></div>
+      </div>
+      <div class="absolute left-[31%] top-[44%] marker soft-shadow z-20">
+        <div class="bg-[#2253c9] text-white px-2 py-0.5 rounded-t-lg flex items-center gap-1"><i class="fas fa-check text-[10px]"></i><span class="font-black text-base">30</span></div>
+        <div class="bg-[#4f86ff] text-white px-2 py-1.5 rounded-b-lg text-[11px] font-black flex items-center gap-1"><i class="fas fa-check-circle text-[10px]"></i><span>Owned</span></div>
+        <div class="w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[7px] border-t-[#4f86ff] mx-auto"></div>
+      </div>
+      <div class="absolute right-[39%] top-[39%] marker soft-shadow opacity-90 scale-90">
+        <div class="bg-[#6f25b3] text-white px-2 py-0.5 rounded-t-lg flex items-center gap-1"><i class="fas fa-check text-[10px]"></i><span class="font-black text-sm">25</span></div>
+        <div class="bg-[#b36bff] text-white px-2 py-1.5 rounded-b-lg text-[11px] font-black uppercase">Owned</div>
+        <div class="w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[7px] border-t-[#b36bff] mx-auto"></div>
+      </div>
+      <div class="absolute right-[7%] top-[42%] marker soft-shadow">
+        <div class="bg-[#6f25b3] text-white px-2 py-0.5 rounded-t-lg flex items-center gap-1"><i class="fas fa-check text-[10px]"></i><span class="font-black text-base">28</span></div>
+        <div class="bg-[#ddc0ff] text-[#6f25b3] px-2 py-1.5 rounded-b-lg text-[11px] font-black">Loft Yoga</div>
+        <div class="w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[7px] border-t-[#ddc0ff] mx-auto"></div>
+      </div>
+      <div class="absolute left-[16%] top-[50%] marker soft-shadow opacity-85 scale-90">
+        <div class="bg-[#6a3b22] text-white px-2 py-0.5 rounded-t-lg flex items-center gap-1"><i class="fas fa-check text-[10px]"></i><span class="font-black text-sm">25</span></div>
+        <div class="bg-[#d6b08a] text-[#5b311a] px-2 py-1.5 rounded-b-lg text-[11px] font-black">Park Deli</div>
+        <div class="w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[7px] border-t-[#d6b08a] mx-auto"></div>
+      </div>
+      <div class="absolute left-[13%] top-[64%] marker soft-shadow">
+        <div class="bg-[#d39a00] text-white px-2 py-0.5 rounded-t-lg flex items-center gap-1"><i class="fas fa-check text-[10px]"></i><span class="font-black text-base">22</span></div>
+        <div class="bg-[#ffd23f] text-[#713f12] px-2 py-1.5 rounded-b-lg text-[11px] font-black">Taco Spot</div>
+        <div class="w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[7px] border-t-[#ffd23f] mx-auto"></div>
+      </div>
+      <div class="absolute right-[31%] top-[52%] marker soft-shadow">
+        <div class="bg-[#d39a00] text-white px-2 py-0.5 rounded-t-lg flex items-center gap-1"><i class="fas fa-check text-[10px]"></i><span class="font-black text-base">25</span></div>
+        <div class="bg-[#ffd23f] text-[#713f12] px-2 py-1.5 rounded-b-lg text-[11px] font-black">Taco Spot</div>
+        <div class="w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[7px] border-t-[#ffd23f] mx-auto"></div>
+      </div>
+      <div class="absolute left-1/2 top-[58%] -translate-x-1/2 -translate-y-1/2 marker soft-shadow z-30">
+        <div class="glow rounded-xl bg-gradient-to-b from-[#ffe39a] to-[#f2a21b] p-1">
+          <div class="bg-gradient-to-b from-[#ffbf2f] to-[#d77b00] rounded-lg px-6 py-4 text-center text-[#4b2100] min-w-[168px]">
+            <div class="font-black text-4xl leading-none">$5000</div>
+            <div class="font-black text-xs uppercase tracking-[0.2em] mt-1">Mega Drop</div>
+          </div>
+        </div>
+        <div class="w-0 h-0 border-l-[16px] border-l-transparent border-r-[16px] border-r-transparent border-t-[16px] border-t-[#d77b00] mx-auto"></div>
+        <div class="absolute -top-2 -left-5 w-8 h-8 bg-white/35 blur-xl rounded-full animate-pulse"></div>
+        <div class="absolute bottom-6 -right-5 w-7 h-7 bg-white/25 blur-xl rounded-full animate-pulse"></div>
+      </div>
+      <div class="absolute right-[38%] top-[68%] marker soft-shadow scale-95">
+        <div class="bg-[#6f25b3] text-white px-2 py-0.5 rounded-t-lg flex items-center gap-1"><i class="fas fa-check text-[10px]"></i><span class="font-black text-sm">24</span></div>
+        <div class="bg-[#ddc0ff] text-[#6f25b3] px-2 py-1.5 rounded-b-lg text-[11px] font-black">Bistro</div>
+        <div class="w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[7px] border-t-[#ddc0ff] mx-auto"></div>
+      </div>
+      <div class="absolute right-[14%] top-[62%] marker soft-shadow">
+        <div class="bg-[#1d7b31] text-white px-2 py-0.5 rounded-t-lg flex items-center gap-1"><i class="fas fa-check text-[10px]"></i><span class="font-black text-base">25</span></div>
+        <div class="bg-[#38d66b] text-white px-2 py-1.5 rounded-b-lg text-[11px] font-black flex items-center gap-1"><i class="fas fa-check-circle text-[10px]"></i><span>Owned</span></div>
+        <div class="w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[7px] border-t-[#38d66b] mx-auto"></div>
+      </div>
+    </div>
+
+    <div class="absolute bottom-0 inset-x-0 z-50 bg-[#11172d]/96 text-white border-t border-white/10">
+      <div class="grid grid-cols-6 gap-1 px-3 pt-3 pb-3 border-b border-white/5 bg-[#0d1325]/90 glass">
+        <div class="flex flex-col items-center gap-1 text-[#f9bf3b]"><div class="w-10 h-10 rounded-full border border-[#f9bf3b]/30 bg-[#f9bf3b]/10 flex items-center justify-center"><i class="fas fa-utensils text-sm"></i></div><span class="text-[9px] font-bold uppercase">Food</span></div>
+        <div class="flex flex-col items-center gap-1 text-gray-400"><div class="w-10 h-10 rounded-full border border-white/10 bg-white/5 flex items-center justify-center"><i class="fas fa-car text-sm"></i></div><span class="text-[9px] font-bold uppercase">Auto</span></div>
+        <div class="flex flex-col items-center gap-1 text-gray-400"><div class="w-10 h-10 rounded-full border border-white/10 bg-white/5 flex items-center justify-center"><i class="fas fa-shopping-basket text-sm"></i></div><span class="text-[9px] font-bold uppercase">Grocery</span></div>
+        <div class="flex flex-col items-center gap-1 text-gray-400"><div class="w-10 h-10 rounded-full border border-white/10 bg-white/5 flex items-center justify-center"><i class="fas fa-concierge-bell text-sm"></i></div><span class="text-[9px] font-bold uppercase">Service</span></div>
+        <div class="flex flex-col items-center gap-1 text-gray-400"><div class="w-10 h-10 rounded-full border border-white/10 bg-white/5 flex items-center justify-center"><i class="fas fa-tshirt text-sm"></i></div><span class="text-[9px] font-bold uppercase">Style</span></div>
+        <div class="flex flex-col items-center gap-1 text-gray-400"><div class="w-10 h-10 rounded-full border border-white/10 bg-white/5 flex items-center justify-center"><i class="fas fa-users text-sm"></i></div><span class="text-[9px] font-bold uppercase">Social</span></div>
+      </div>
+      <div class="flex items-center justify-between gap-4 px-5 pt-4 pb-7">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="font-black text-3xl leading-none">$50</span>
+            <span class="text-gray-500 text-2xl leading-none">•</span>
+            <span class="font-bold text-gray-300 text-xl leading-none truncate">Restaurant</span>
+          </div>
+          <div class="flex items-center gap-2 text-sm text-gray-400 mb-4"><span>180 ft</span><span>•</span><span>Expires in 8 min</span></div>
+          <div class="flex flex-col gap-2"><div class="text-[10px] text-[#ffbe3b] uppercase font-black tracking-[0.18em] w-fit border-b border-[#ffbe3b]/50 pb-0.5">Completes Yellow Set</div><div class="flex gap-1.5"><div class="h-2 w-10 bg-[#ffbe3b] rounded-sm"></div><div class="h-2 w-10 bg-[#ffbe3b] rounded-sm"></div><div class="h-2 w-10 bg-white/10 rounded-sm"></div></div></div>
+        </div>
+        <button class="shrink-0 bg-gradient-to-b from-[#44d36f] to-[#1f8f46] text-white font-black text-2xl py-5 px-8 rounded-2xl shadow-[0_14px_24px_-10px_rgba(31,143,70,.75)] border-b-4 border-[#155f2f] flex items-center gap-3">
+          <i class="fas fa-arrow-right text-base"></i><span>Go There</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

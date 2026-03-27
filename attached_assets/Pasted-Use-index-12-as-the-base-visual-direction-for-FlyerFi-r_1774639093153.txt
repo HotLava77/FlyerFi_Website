@@ -1,0 +1,62 @@
+Use index (12) as the base visual direction for FlyerFi resident Hunt Mode.
+
+IMPORTANT:
+- Keep this direction.
+- Do NOT revert to generic pins, generic cards, or dashboard UI.
+- Do NOT make it cartoonish.
+- Do NOT replace the real map with a fake board.
+
+GOAL:
+Turn the current resident hunt into a premium real-world game overlay on top of a real city map.
+
+KEEP FROM INDEX (12):
+1. Premium value/property tiles for businesses
+2. Owned/claimed marker states
+3. Visible set completion system
+4. Strong top HUD with:
+   - featured drop
+   - balance
+   - set progress
+5. Strong bottom action panel with:
+   - reward/value
+   - category
+   - distance
+   - expiration
+   - “completes set” reason
+   - strong CTA like “Go There”
+
+WHAT TO IMPROVE:
+1. Make it feel like a LIVE OVERLAY
+- tiles should feel anchored to real business coordinates
+- the map should feel navigable and alive
+- less like UI placed on a static image
+
+2. Improve hierarchy
+- 1 primary target should dominate
+- 2–3 nearby secondary opportunities should remain visible
+- all other opportunities should be quieter / lower emphasis
+
+3. Make mega drop conditional
+- keep featured drops, but treat them as special event states
+- do not make them the main center focus all the time
+
+4. Reduce visual clutter
+- too many equally loud tiles makes the screen noisy
+- use opacity, scale, blur, or simplified states for lower-priority opportunities
+
+5. Keep real-world grounding
+- streets/buildings remain visible
+- businesses are real locations
+- this should feel like the city is the board
+
+BUILD REQUIREMENTS:
+- Use the existing resident hunt/map implementation as the base
+- Keep real map coordinates and business logic
+- Restyle markers into premium value/property tiles
+- Add better target hierarchy
+- Preserve set logic and owned state logic
+- Preserve scan/reward/business flow
+- Make the UI feel more integrated with the map and less poster-like
+
+OUTPUT:
+Return updated resident Hunt Mode code only.
