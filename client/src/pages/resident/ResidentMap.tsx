@@ -110,17 +110,19 @@ const css = `
 
 :root { --ink:#07080e; --brand:#3b82f6; --gold:#f59e0b; --green:#10b981; --rare:#f43f5e; --purple:#8b5cf6; }
 .ff-map-root { position:fixed;inset:0;background:#07080e;font-family:'Inter','DM Sans',sans-serif;color:rgba(255,255,255,0.92);overflow:hidden }
-#ff-leaflet-map { position:fixed;inset:0;z-index:1;filter:brightness(0.72) saturate(0.82) contrast(0.92) }
+#ff-leaflet-map { position:fixed;inset:0;z-index:1;filter:brightness(0.62) saturate(0.78) contrast(0.92);transform:scale(1.02);transform-origin:center }
 .ff-atmo {
   position:fixed;inset:0;z-index:2;pointer-events:none;
   background:
-    radial-gradient(circle at 50% 55%, rgba(255,255,255,0.05), transparent 28%),
-    radial-gradient(circle at 50% 60%, transparent 35%, rgba(5,8,18,0.38) 100%),
-    linear-gradient(to bottom, rgba(4,8,18,0.28), rgba(4,8,18,0.12) 18%, rgba(4,8,18,0.35))
+    linear-gradient(to bottom,rgba(4,8,18,0.42) 0%,rgba(4,8,18,0.18) 18%,rgba(4,8,18,0.24) 50%,rgba(4,8,18,0.40) 100%),
+    radial-gradient(ellipse at 50% 58%,rgba(255,255,255,0.03) 0%,rgba(255,255,255,0.00) 28%),
+    radial-gradient(ellipse at 50% 60%,rgba(8,12,24,0.00) 32%,rgba(8,12,24,0.26) 72%,rgba(8,12,24,0.48) 100%)
 }
+.ff-center-glow { position:fixed;inset:0;z-index:3;pointer-events:none;background:radial-gradient(circle at 50% 60%,rgba(112,139,252,0.06) 0%,rgba(112,139,252,0.03) 18%,rgba(112,139,252,0.00) 40%) }
+.ff-vignette { position:fixed;inset:0;z-index:4;pointer-events:none;box-shadow:inset 0 0 180px rgba(3,6,14,0.70),inset 0 0 80px rgba(3,6,14,0.45) }
 
 /* ── TOP HUD ── */
-.ff-hud { position:fixed;top:0;left:0;right:0;z-index:80;background:#0d1325f5;border-bottom:1px solid rgba(255,255,255,0.08) }
+.ff-hud { position:fixed;top:0;left:0;right:0;z-index:80;background:rgba(7,10,20,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,0.08) }
 .ff-hud-row { display:flex;align-items:center;justify-content:space-between;padding:10px 14px 10px }
 .ff-hud-drop { display:flex;align-items:center;gap:7px;background:#7c3d0f;padding:6px 12px;border-radius:6px;border:1px solid rgba(251,191,36,0.25) }
 .ff-hud-drop-val { color:#ffd166;font-weight:900;font-size:16px;line-height:1 }
@@ -140,7 +142,7 @@ const css = `
 .ff-set-bonus { color:#ffbe3b;font-weight:900;font-size:17px;letter-spacing:1px;margin-top:3px }
 
 /* ── BOTTOM PANEL ── */
-.ff-bottom { position:fixed;bottom:0;left:0;right:0;z-index:80;background:#0d1325f6;border-top:1px solid rgba(255,255,255,0.08) }
+.ff-bottom { position:fixed;bottom:0;left:0;right:0;z-index:80;background:rgba(7,10,20,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid rgba(255,255,255,0.08) }
 .ff-cats { display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:10px 12px 8px;border-bottom:1px solid rgba(255,255,255,0.05);background:rgba(5,8,20,0.92) }
 .ff-cat { display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;opacity:0.45;transition:opacity 0.2s }
 .ff-cat.active { opacity:1 }
@@ -192,7 +194,7 @@ const css = `
 .leaflet-control-zoom { display:none !important }
 .leaflet-control-attribution { background:rgba(0,0,0,0.3) !important;color:rgba(255,255,255,0.12) !important;font-size:8px !important }
 /* Counter-filter so markers keep full vivid color despite map dimming */
-.leaflet-marker-pane { filter:brightness(1.39) saturate(1.22) contrast(1.09) }
+.leaflet-marker-pane { filter:brightness(1.61) saturate(1.28) contrast(1.09) }
 .leaflet-shadow-pane { display:none }
 `;
 
@@ -448,6 +450,8 @@ export default function ResidentMap() {
       <style>{css}</style>
       <div id="ff-leaflet-map" ref={mapDivRef} />
       <div className="ff-atmo" />
+      <div className="ff-center-glow" />
+      <div className="ff-vignette" />
 
       {/* ── TOP HUD ── */}
       <div className="ff-hud">

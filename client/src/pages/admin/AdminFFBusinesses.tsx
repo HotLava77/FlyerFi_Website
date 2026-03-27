@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import AdminLayout from "@/pages/admin/AdminLayout";
-import { Plus, RefreshCw, MapPin, ToggleLeft, ToggleRight } from "lucide-react";
+import { Plus, RefreshCw, MapPin, ToggleLeft, ToggleRight, Pencil, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface Business {
@@ -53,6 +53,8 @@ export default function AdminFFBusinesses() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState(emptyForm);
 
   const { data: businesses } = useQuery<Business[]>({
     queryKey: ["admin-ff-businesses"],
@@ -112,6 +114,45 @@ export default function AdminFFBusinesses() {
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-ff-businesses"] }),
   });
+
+  const updateBiz = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: typeof emptyForm }) => {
+      const r = await fetch(`/api/admin/ff/businesses/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          ...data,
+          lat: parseFloat(data.lat),
+          lng: parseFloat(data.lng),
+          coins: parseInt(data.coins),
+          scansPerDay: parseInt(data.scansPerDay),
+          proxRadiusM: parseInt(data.proxRadiusM),
+        }),
+      });
+      if (!r.ok) throw new Error("Failed to update");
+      return r.json();
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-ff-businesses"] });
+      setEditingId(null);
+      toast({ title: "Business updated" });
+    },
+    onError: () => toast({ title: "Failed to update business", variant: "destructive" }),
+  });
+
+  function startEdit(biz: Business) {
+    setEditingId(biz.id);
+    setEditForm({
+      name: biz.name, icon: biz.icon, address: biz.address,
+      lat: String(biz.lat), lng: String(biz.lng),
+      rewardText: biz.rewardText, hours: biz.hours ?? "",
+      category: biz.category, coins: String(biz.coins),
+      scansPerDay: String(biz.scansPerDay), rewardType: biz.rewardType,
+      requireProximity: biz.requireProximity, proxRadiusM: String(biz.proxRadiusM),
+      env: biz.env,
+    });
+  }
 
   const generateNonce = useMutation({
     mutationFn: async (businessId: string) => {
@@ -286,6 +327,16 @@ export default function AdminFFBusinesses() {
                           size="sm"
                           variant="ghost"
                           className="text-xs"
+                          onClick={() => editingId === biz.id ? setEditingId(null) : startEdit(biz)}
+                          data-testid={`button-edit-${biz.id}`}
+                        >
+                          {editingId === biz.id ? <X className="w-3 h-3 mr-1" /> : <Pencil className="w-3 h-3 mr-1" />}
+                          {editingId === biz.id ? "Cancel" : "Edit"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-xs"
                           onClick={() => generateNonce.mutate(biz.id)}
                           disabled={generateNonce.isPending}
                           data-testid={`button-gen-nonce-${biz.id}`}
@@ -304,6 +355,76 @@ export default function AdminFFBusinesses() {
                         </Button>
                       </div>
                     </div>
+
+                    {editingId === biz.id && (
+                      <div className="mt-4 pt-4 border-t border-blue-500/20">
+                        <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "rgba(59,130,246,0.8)" }}>
+                          Edit Location
+                        </p>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {[
+                            { label: "Business Name", key: "name" },
+                            { label: "Icon (emoji)", key: "icon" },
+                            { label: "Address", key: "address" },
+                            { label: "Reward Text", key: "rewardText" },
+                            { label: "Category", key: "category" },
+                            { label: "Latitude", key: "lat" },
+                            { label: "Longitude", key: "lng" },
+                            { label: "Coins", key: "coins" },
+                            { label: "Scans Per Day", key: "scansPerDay" },
+                            { label: "Proximity Radius (m)", key: "proxRadiusM" },
+                            { label: "Hours", key: "hours" },
+                          ].map(({ label, key }) => (
+                            <div key={key}>
+                              <Label className="text-xs" style={{ color: "rgba(254,254,253,0.45)" }}>{label}</Label>
+                              <Input
+                                value={(editForm as Record<string, string>)[key] ?? ""}
+                                onChange={e => setEditForm(f => ({ ...f, [key]: e.target.value }))}
+                                className="mt-1 bg-white/5 border-white/10 text-white h-8 text-sm"
+                                data-testid={`input-edit-${key}-${biz.id}`}
+                              />
+                            </div>
+                          ))}
+                          <div>
+                            <Label className="text-xs" style={{ color: "rgba(254,254,253,0.45)" }}>Environment</Label>
+                            <select
+                              value={editForm.env}
+                              onChange={e => setEditForm(f => ({ ...f, env: e.target.value }))}
+                              className="mt-1 w-full px-3 py-1.5 rounded-md bg-white/5 border border-white/10 text-white text-sm"
+                              data-testid={`select-edit-env-${biz.id}`}
+                            >
+                              <option value="prod">Production</option>
+                              <option value="qa">QA Testing</option>
+                              <option value="both">Both</option>
+                            </select>
+                          </div>
+                          <div>
+                            <Label className="text-xs" style={{ color: "rgba(254,254,253,0.45)" }}>Reward Type</Label>
+                            <select
+                              value={editForm.rewardType}
+                              onChange={e => setEditForm(f => ({ ...f, rewardType: e.target.value }))}
+                              className="mt-1 w-full px-3 py-1.5 rounded-md bg-white/5 border border-white/10 text-white text-sm"
+                              data-testid={`select-edit-rewardType-${biz.id}`}
+                            >
+                              <option value="first">First scan of day only</option>
+                              <option value="every">Every scan</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div className="flex gap-3 mt-4">
+                          <Button
+                            size="sm"
+                            onClick={() => updateBiz.mutate({ id: biz.id, data: editForm })}
+                            disabled={updateBiz.isPending}
+                            className="bg-primary hover:bg-primary/90"
+                            data-testid={`button-save-edit-${biz.id}`}
+                          >
+                            {updateBiz.isPending ? "Saving…" : "Save Changes"}
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>Cancel</Button>
+                        </div>
+                      </div>
+                    )}
 
                     {isExpanded && (
                       <div className="mt-4 pt-4 border-t border-white/5">
