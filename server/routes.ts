@@ -2115,6 +2115,21 @@ export async function registerRoutes(
     } catch (err) { next(err); }
   });
 
+  // POST /api/admin/ff/reset-scans — wipe today's scans for demo/QA reset
+  app.post("/api/admin/ff/reset-scans", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const { deviceId: filterDevice, businessId: filterBiz } = req.body ?? {};
+      const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+
+      let conditions = [sql`${schema.ffScans.createdAt} >= ${todayStart.toISOString()}`];
+      if (filterDevice) conditions.push(eq(schema.ffScans.deviceId, filterDevice));
+      if (filterBiz) conditions.push(eq(schema.ffScans.businessId, filterBiz));
+
+      const deleted = await db.delete(schema.ffScans).where(and(...conditions)).returning({ id: schema.ffScans.id });
+      return res.json({ success: true, deleted: deleted.length, message: `Deleted ${deleted.length} scan record(s) for today.` });
+    } catch (err) { next(err); }
+  });
+
   // GET /api/admin/ff/stats — overview stats
   app.get("/api/admin/ff/stats", requireAuth, requireRole("admin"), async (req, res, next) => {
     try {

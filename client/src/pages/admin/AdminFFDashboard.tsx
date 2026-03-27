@@ -1,8 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import AdminLayout from "@/pages/admin/AdminLayout";
-import { ScanLine, Users, Gift, Store, ShieldX, TrendingUp } from "lucide-react";
+import { ScanLine, Users, Gift, Store, ShieldX, TrendingUp, RotateCcw, AlertTriangle } from "lucide-react";
 
 interface FFStats {
   totalScans: number;
@@ -29,6 +30,11 @@ interface ActivityItem {
 const glassCard = { background: "rgba(15,23,42,0.6)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 16 };
 
 export default function AdminFFDashboard() {
+  const queryClient = useQueryClient();
+  const [resetConfirm, setResetConfirm] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetMsg, setResetMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
   const { data: stats } = useQuery<FFStats>({
     queryKey: ["admin-ff-stats"],
     queryFn: async () => {
@@ -49,6 +55,30 @@ export default function AdminFFDashboard() {
     refetchInterval: 10000,
   });
 
+  async function handleResetScans() {
+    setResetting(true);
+    setResetMsg(null);
+    try {
+      const r = await fetch("/api/admin/ff/reset-scans", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({}),
+      });
+      const data = await r.json();
+      setResetMsg({ ok: data.success, text: data.message ?? (data.success ? "Reset complete." : "Reset failed.") });
+      if (data.success) {
+        queryClient.invalidateQueries({ queryKey: ["admin-ff-stats"] });
+        queryClient.invalidateQueries({ queryKey: ["admin-ff-activity"] });
+      }
+    } catch {
+      setResetMsg({ ok: false, text: "Network error — reset failed." });
+    } finally {
+      setResetting(false);
+      setResetConfirm(false);
+    }
+  }
+
   const statCards = [
     { label: "Total Scans", value: stats?.totalScans ?? "—", icon: ScanLine, color: "#3B82F6" },
     { label: "Residents", value: stats?.totalResidents ?? "—", icon: Users, color: "#10B981" },
@@ -61,13 +91,70 @@ export default function AdminFFDashboard() {
   return (
     <AdminLayout>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-4xl font-extrabold" style={{ color: "#fefefd" }}>
-            FlyerFi Scan Platform
-          </h1>
-          <p className="text-lg mt-2" style={{ color: "rgba(254,254,253,0.55)" }}>
-            Real-time scan activity, resident stats, and reward tracking
-          </p>
+        <div className="flex items-start justify-between gap-4 flex-wrap">
+          <div>
+            <h1 className="text-4xl font-extrabold" style={{ color: "#fefefd" }}>
+              FlyerFi Scan Platform
+            </h1>
+            <p className="text-lg mt-2" style={{ color: "rgba(254,254,253,0.55)" }}>
+              Real-time scan activity, resident stats, and reward tracking
+            </p>
+          </div>
+
+          {/* Demo Reset Control */}
+          <div className="flex flex-col items-end gap-2">
+            {!resetConfirm ? (
+              <button
+                onClick={() => { setResetConfirm(true); setResetMsg(null); }}
+                data-testid="button-reset-scans"
+                className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all"
+                style={{
+                  background: "rgba(244,63,94,0.10)",
+                  border: "1px solid rgba(244,63,94,0.25)",
+                  color: "#f43f5e",
+                }}
+              >
+                <RotateCcw className="w-4 h-4" />
+                Reset Daily Scans
+              </button>
+            ) : (
+              <div
+                className="flex flex-col gap-2 p-3 rounded-xl"
+                style={{ background: "rgba(244,63,94,0.08)", border: "1px solid rgba(244,63,94,0.3)" }}
+              >
+                <div className="flex items-center gap-2 text-sm font-semibold" style={{ color: "#f43f5e" }}>
+                  <AlertTriangle className="w-4 h-4" />
+                  Wipe all scans from today?
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleResetScans}
+                    disabled={resetting}
+                    data-testid="button-reset-confirm"
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold"
+                    style={{ background: "#f43f5e", color: "#fff", opacity: resetting ? 0.6 : 1 }}
+                  >
+                    {resetting ? "Resetting…" : "Yes, Reset Now"}
+                  </button>
+                  <button
+                    onClick={() => setResetConfirm(false)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+                    style={{ background: "rgba(255,255,255,0.07)", color: "rgba(254,254,253,0.6)" }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+            {resetMsg && (
+              <p
+                className="text-xs font-semibold"
+                style={{ color: resetMsg.ok ? "#10b981" : "#f43f5e" }}
+              >
+                {resetMsg.ok ? "✓" : "✗"} {resetMsg.text}
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
