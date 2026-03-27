@@ -49,8 +49,10 @@ function createPropertyTile(biz: Business, tier: Tier, owned: boolean) {
   const scale = tier === "primary" ? 1 : tier === "secondary" ? 0.88 : 0.74;
   const opacity = tier === "primary" ? 1 : tier === "secondary" ? 0.82 : 0.5;
   const glowShadow = tier === "primary" && !owned
-    ? `drop-shadow(0 0 8px ${pal.bot}88) drop-shadow(0 6px 12px rgba(0,0,0,0.6))`
-    : "drop-shadow(0 4px 8px rgba(0,0,0,0.55))";
+    ? `drop-shadow(0 0 10px ${pal.bot}99) drop-shadow(0 8px 18px rgba(0,0,0,0.45))`
+    : tier === "secondary"
+    ? "drop-shadow(0 8px 18px rgba(0,0,0,0.45))"
+    : "drop-shadow(0 4px 10px rgba(0,0,0,0.35))";
   const coinLabel = owned ? `✓ ${biz.coins}` : `${biz.coins}🪙`;
   const bottomContent = owned
     ? `<span style="display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:800;color:${pal.txt}">✓ Owned</span>`
@@ -108,8 +110,14 @@ const css = `
 
 :root { --ink:#07080e; --brand:#3b82f6; --gold:#f59e0b; --green:#10b981; --rare:#f43f5e; --purple:#8b5cf6; }
 .ff-map-root { position:fixed;inset:0;background:#07080e;font-family:'Inter','DM Sans',sans-serif;color:rgba(255,255,255,0.92);overflow:hidden }
-#ff-leaflet-map { position:fixed;inset:0;z-index:1;filter:brightness(0.58) saturate(1.1) hue-rotate(6deg) }
-.ff-atmo { position:fixed;inset:0;z-index:2;background:radial-gradient(ellipse at 50% 60%,transparent 35%,rgba(7,8,14,0.55) 100%);pointer-events:none }
+#ff-leaflet-map { position:fixed;inset:0;z-index:1;filter:brightness(0.72) saturate(0.82) contrast(0.92) }
+.ff-atmo {
+  position:fixed;inset:0;z-index:2;pointer-events:none;
+  background:
+    radial-gradient(circle at 50% 55%, rgba(255,255,255,0.05), transparent 28%),
+    radial-gradient(circle at 50% 60%, transparent 35%, rgba(5,8,18,0.38) 100%),
+    linear-gradient(to bottom, rgba(4,8,18,0.28), rgba(4,8,18,0.12) 18%, rgba(4,8,18,0.35))
+}
 
 /* ── TOP HUD ── */
 .ff-hud { position:fixed;top:0;left:0;right:0;z-index:80;background:#0d1325f5;border-bottom:1px solid rgba(255,255,255,0.08) }
