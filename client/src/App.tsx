@@ -41,6 +41,13 @@ import ScavengerHuntPage from "@/pages/public/scavenger-hunt";
 import ClientGamificationPage from "@/pages/client/compete";
 import AdminGamificationPage from "@/pages/admin/gamification";
 
+// Resident Scan Platform
+import ResidentMap from "@/pages/resident/ResidentMap";
+import AdminFFDashboard from "@/pages/admin/AdminFFDashboard";
+import AdminFFBusinesses from "@/pages/admin/AdminFFBusinesses";
+import AdminFFResidents from "@/pages/admin/AdminFFResidents";
+import AdminFFRewards from "@/pages/admin/AdminFFRewards";
+
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt";
 import { OfflineIndicator } from "@/components/offline-indicator";
 
@@ -84,6 +91,13 @@ function Router() {
       <Route path="/admin/analytics" component={AdminAnalytics} />
       <Route path="/admin/campaigns/search" component={AdminCampaignsAdvanced} />
       <Route path="/admin/gamification" component={AdminGamificationPage} />
+      <Route path="/admin/scan" component={AdminFFDashboard} />
+      <Route path="/admin/scan/businesses" component={AdminFFBusinesses} />
+      <Route path="/admin/scan/residents" component={AdminFFResidents} />
+      <Route path="/admin/scan/rewards" component={AdminFFRewards} />
+
+      {/* Resident Scan Map PWA */}
+      <Route path="/resident" component={ResidentMap} />
 
       <Route component={NotFound} />
     </Switch>

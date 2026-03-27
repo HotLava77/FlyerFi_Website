@@ -10,7 +10,10 @@ import {
   ShieldCheck,
   BarChart3,
   Search,
-  Trophy
+  Trophy,
+  ScanLine,
+  Store,
+  Gift
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/lib/auth";
@@ -33,6 +36,10 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     { name: "Analytics", href: "/admin/analytics", icon: BarChart3 },
     { name: "Search", href: "/admin/campaigns/search", icon: Search },
     { name: "Gamification", href: "/admin/gamification", icon: Trophy },
+    { name: "Scan Platform", href: "/admin/scan", icon: ScanLine, section: true },
+    { name: "Locations & QR", href: "/admin/scan/businesses", icon: Store },
+    { name: "Residents", href: "/admin/scan/residents", icon: Users },
+    { name: "Rewards", href: "/admin/scan/rewards", icon: Gift },
   ];
 
   return (
@@ -54,9 +61,31 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           </Link>
         </div>
 
-        <div className="flex-1 py-6 px-4 space-y-2">
+        <div className="flex-1 py-6 px-4 space-y-1 overflow-y-auto">
           {links.map((link) => {
             const isActive = location === link.href;
+            if ((link as { section?: boolean }).section) {
+              return (
+                <div key={link.href}>
+                  <div className="pt-3 pb-1 px-2">
+                    <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground/50">Scan Platform</p>
+                  </div>
+                  <Link
+                    href={link.href}
+                    data-testid={`link-nav-${link.name.toLowerCase().replace(/\s+/g, '-')}`}
+                    className={cn(
+                      "flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200",
+                      isActive
+                        ? "bg-primary/10 text-primary border border-primary/20 shadow-[0_0_10px_rgba(37,99,235,0.1)]"
+                        : "text-muted-foreground hover:bg-white/5 hover:text-white"
+                    )}
+                  >
+                    <link.icon className={cn("w-5 h-5", isActive ? "text-primary" : "text-muted-foreground")} />
+                    {link.name}
+                  </Link>
+                </div>
+              );
+            }
             return (
               <Link
                 key={link.href}

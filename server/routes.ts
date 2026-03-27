@@ -1863,7 +1863,303 @@ export async function registerRoutes(
     } catch (err) { next(err); }
   });
 
+  // ============================================
+  // FLYERFI RESIDENT SCAN PLATFORM ROUTES
+  // ============================================
+
+  // GET /api/businesses — return active businesses near location
+  app.get("/api/businesses", async (req, res, next) => {
+    try {
+      const env = (req.query.env as string) || "prod";
+      const lat = parseFloat(req.query.lat as string);
+      const lng = parseFloat(req.query.lng as string);
+      const radius = parseFloat(req.query.radius as string) || 5000;
+
+      let query = db.select().from(schema.ffBusinesses)
+        .where(and(eq(schema.ffBusinesses.isActive, true), eq(schema.ffBusinesses.env, env)));
+      const businesses = await query;
+
+      // Filter by radius if location provided
+      let filtered = businesses;
+      if (!isNaN(lat) && !isNaN(lng)) {
+        filtered = businesses.filter(b => {
+          const d = haversineMeters(lat, lng, b.lat, b.lng);
+          return d <= radius;
+        }).map(b => ({ ...b, distanceM: haversineMeters(lat, lng, b.lat, b.lng) }));
+      }
+
+      res.json(filtered);
+    } catch (err) { next(err); }
+  });
+
+  // GET /api/businesses/all — admin: all businesses regardless of env
+  app.get("/api/admin/ff/businesses", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const businesses = await db.select().from(schema.ffBusinesses).orderBy(desc(schema.ffBusinesses.createdAt));
+      res.json(businesses);
+    } catch (err) { next(err); }
+  });
+
+  // POST /api/admin/ff/businesses — create business
+  app.post("/api/admin/ff/businesses", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const parsed = schema.insertFfBusinessSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "Invalid input", errors: parsed.error.flatten() });
+      const [biz] = await db.insert(schema.ffBusinesses).values(parsed.data).returning();
+      res.json(biz);
+    } catch (err) { next(err); }
+  });
+
+  // PATCH /api/admin/ff/businesses/:id — update business
+  app.patch("/api/admin/ff/businesses/:id", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const [biz] = await db.update(schema.ffBusinesses).set(req.body).where(eq(schema.ffBusinesses.id, id)).returning();
+      if (!biz) return res.status(404).json({ message: "Business not found" });
+      res.json(biz);
+    } catch (err) { next(err); }
+  });
+
+  // POST /api/scan/validate — the core scan endpoint
+  app.post("/api/scan/validate", async (req, res, next) => {
+    try {
+      const { nonce, device_id, lat, lng, env = "prod" } = req.body;
+      if (!nonce || !device_id) {
+        return res.status(400).json({ success: false, reason: "missing_fields", message: "nonce and device_id required" });
+      }
+
+      // 1. Look up nonce
+      const [qr] = await db.select().from(schema.ffQrNonces)
+        .where(eq(schema.ffQrNonces.nonce, nonce));
+      if (!qr || new Date(qr.expiresAt) < new Date()) {
+        return res.json({ success: false, reason: "nonce_expired", message: "QR code has expired. Look for a fresh code." });
+      }
+
+      // 2. Get business
+      const [biz] = await db.select().from(schema.ffBusinesses)
+        .where(eq(schema.ffBusinesses.id, qr.businessId));
+      if (!biz || !biz.isActive) {
+        return res.json({ success: false, reason: "business_inactive", message: "This location is not currently active." });
+      }
+
+      // 3. Check proximity (skip in qa env or if requireProximity is false)
+      let distanceM: number | null = null;
+      if (lat != null && lng != null) {
+        distanceM = haversineMeters(lat, lng, biz.lat, biz.lng);
+      }
+      if (biz.requireProximity && biz.env !== "qa" && distanceM !== null && distanceM > biz.proxRadiusM) {
+        // Log the blocked scan
+        await db.insert(schema.ffScans).values({
+          businessId: biz.id, nonceId: qr.id, deviceId: device_id,
+          lat: lat ?? null, lng: lng ?? null, distanceM,
+          earnedCoins: 0, rewardIssued: false, fraudBlocked: true, fraudReason: "proximity",
+        });
+        return res.json({ success: false, reason: "proximity", distance_m: distanceM, message: `You need to be within ${biz.proxRadiusM}m. You're ${Math.round(distanceM)}m away.` });
+      }
+
+      // 4. Upsert resident
+      let resident = (await db.select().from(schema.ffResidents).where(eq(schema.ffResidents.deviceId, device_id)))[0];
+      if (!resident) {
+        [resident] = await db.insert(schema.ffResidents).values({ deviceId: device_id, coins: 0, streak: 0 }).returning();
+      }
+
+      // 5. Check daily scan limit
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const todayScans = await db.select({ count: sql<number>`count(*)` })
+        .from(schema.ffScans)
+        .where(and(
+          eq(schema.ffScans.deviceId, device_id),
+          eq(schema.ffScans.businessId, biz.id),
+          sql`${schema.ffScans.createdAt} >= ${todayStart.toISOString()}`,
+          eq(schema.ffScans.fraudBlocked, false),
+        ));
+      const scanCount = Number(todayScans[0]?.count ?? 0);
+      if (scanCount >= biz.scansPerDay) {
+        return res.json({ success: false, reason: "daily_limit", message: "Already redeemed today. Resets at midnight." });
+      }
+
+      // 6. Determine reward
+      const canReward = biz.rewardType === "every" || scanCount === 0;
+      const earnedCoins = canReward ? biz.coins : Math.round(biz.coins * 0.2);
+      const rewardCode = canReward ? "FLY-" + crypto.randomBytes(8).toString("hex").toUpperCase().slice(0, 8) : null;
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+      // 7. Record scan
+      const [scan] = await db.insert(schema.ffScans).values({
+        residentId: resident.id, businessId: biz.id, nonceId: qr.id, deviceId: device_id,
+        lat: lat ?? null, lng: lng ?? null, distanceM,
+        earnedCoins, rewardIssued: canReward, fraudBlocked: false,
+      }).returning();
+
+      // 8. Issue reward record if applicable
+      if (canReward && rewardCode) {
+        await db.insert(schema.ffRewards).values({
+          scanId: scan.id, residentId: resident.id, businessId: biz.id,
+          code: rewardCode, rewardText: biz.rewardText, expiresAt,
+        });
+      }
+
+      // 9. Update resident coins + streak
+      await db.update(schema.ffResidents).set({
+        coins: resident.coins + earnedCoins,
+        lastActive: new Date(),
+      }).where(eq(schema.ffResidents.id, resident.id));
+
+      // 10. Mark nonce used (but allow QA nonces to be reused)
+      if (biz.env !== "qa") {
+        await db.update(schema.ffQrNonces).set({ isUsed: true }).where(eq(schema.ffQrNonces.id, qr.id));
+      }
+
+      res.json({
+        success: true,
+        earned_coins: earnedCoins,
+        total_coins: resident.coins + earnedCoins,
+        reward: canReward ? {
+          code: rewardCode,
+          text: biz.rewardText,
+          business: biz.name,
+          expires_at: expiresAt.toISOString(),
+        } : null,
+        business: { name: biz.name, icon: biz.icon, address: biz.address },
+      });
+    } catch (err) { next(err); }
+  });
+
+  // POST /api/qr/generate — admin generates a new rotating nonce
+  app.post("/api/qr/generate", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const { businessId } = req.body;
+      if (!businessId) return res.status(400).json({ message: "businessId required" });
+      const [biz] = await db.select().from(schema.ffBusinesses).where(eq(schema.ffBusinesses.id, businessId));
+      if (!biz) return res.status(404).json({ message: "Business not found" });
+
+      const nonce = crypto.randomBytes(16).toString("hex").toUpperCase();
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const [qr] = await db.insert(schema.ffQrNonces).values({ businessId, nonce, expiresAt }).returning();
+      res.json({ nonce, expiresAt, qr });
+    } catch (err) { next(err); }
+  });
+
+  // GET /api/admin/ff/nonces — list nonces for a business
+  app.get("/api/admin/ff/nonces", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const { businessId } = req.query;
+      let q = db.select({
+        id: schema.ffQrNonces.id,
+        nonce: schema.ffQrNonces.nonce,
+        businessId: schema.ffQrNonces.businessId,
+        businessName: schema.ffBusinesses.name,
+        expiresAt: schema.ffQrNonces.expiresAt,
+        isUsed: schema.ffQrNonces.isUsed,
+        createdAt: schema.ffQrNonces.createdAt,
+      }).from(schema.ffQrNonces)
+        .leftJoin(schema.ffBusinesses, eq(schema.ffQrNonces.businessId, schema.ffBusinesses.id))
+        .orderBy(desc(schema.ffQrNonces.createdAt));
+      const nonces = businessId
+        ? await db.select({ id: schema.ffQrNonces.id, nonce: schema.ffQrNonces.nonce, businessId: schema.ffQrNonces.businessId, businessName: schema.ffBusinesses.name, expiresAt: schema.ffQrNonces.expiresAt, isUsed: schema.ffQrNonces.isUsed, createdAt: schema.ffQrNonces.createdAt }).from(schema.ffQrNonces).leftJoin(schema.ffBusinesses, eq(schema.ffQrNonces.businessId, schema.ffBusinesses.id)).where(eq(schema.ffQrNonces.businessId, businessId as string)).orderBy(desc(schema.ffQrNonces.createdAt))
+        : await q;
+      res.json(nonces);
+    } catch (err) { next(err); }
+  });
+
+  // GET /api/admin/ff/residents — list residents
+  app.get("/api/admin/ff/residents", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const residents = await db.select().from(schema.ffResidents).orderBy(desc(schema.ffResidents.coins)).limit(100);
+      res.json(residents);
+    } catch (err) { next(err); }
+  });
+
+  // GET /api/admin/ff/rewards — list rewards
+  app.get("/api/admin/ff/rewards", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const rewards = await db.select({
+        id: schema.ffRewards.id,
+        code: schema.ffRewards.code,
+        rewardText: schema.ffRewards.rewardText,
+        isRedeemed: schema.ffRewards.isRedeemed,
+        redeemedAt: schema.ffRewards.redeemedAt,
+        expiresAt: schema.ffRewards.expiresAt,
+        createdAt: schema.ffRewards.createdAt,
+        businessName: schema.ffBusinesses.name,
+        residentDevice: schema.ffResidents.deviceId,
+      }).from(schema.ffRewards)
+        .leftJoin(schema.ffBusinesses, eq(schema.ffRewards.businessId, schema.ffBusinesses.id))
+        .leftJoin(schema.ffResidents, eq(schema.ffRewards.residentId, schema.ffResidents.id))
+        .orderBy(desc(schema.ffRewards.createdAt))
+        .limit(100);
+      res.json(rewards);
+    } catch (err) { next(err); }
+  });
+
+  // GET /api/admin/ff/activity — recent scan activity
+  app.get("/api/admin/ff/activity", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const scans = await db.select({
+        id: schema.ffScans.id,
+        deviceId: schema.ffScans.deviceId,
+        earnedCoins: schema.ffScans.earnedCoins,
+        rewardIssued: schema.ffScans.rewardIssued,
+        fraudBlocked: schema.ffScans.fraudBlocked,
+        fraudReason: schema.ffScans.fraudReason,
+        distanceM: schema.ffScans.distanceM,
+        createdAt: schema.ffScans.createdAt,
+        businessName: schema.ffBusinesses.name,
+        businessIcon: schema.ffBusinesses.icon,
+      }).from(schema.ffScans)
+        .leftJoin(schema.ffBusinesses, eq(schema.ffScans.businessId, schema.ffBusinesses.id))
+        .orderBy(desc(schema.ffScans.createdAt))
+        .limit(50);
+      res.json(scans);
+    } catch (err) { next(err); }
+  });
+
+  // GET /api/admin/ff/stats — overview stats
+  app.get("/api/admin/ff/stats", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const [totalScans] = await db.select({ count: sql<number>`count(*)` }).from(schema.ffScans);
+      const [totalResidents] = await db.select({ count: sql<number>`count(*)` }).from(schema.ffResidents);
+      const [totalRewards] = await db.select({ count: sql<number>`count(*)` }).from(schema.ffRewards);
+      const [totalBiz] = await db.select({ count: sql<number>`count(*)` }).from(schema.ffBusinesses).where(eq(schema.ffBusinesses.isActive, true));
+      const [redeemed] = await db.select({ count: sql<number>`count(*)` }).from(schema.ffRewards).where(eq(schema.ffRewards.isRedeemed, true));
+      const [fraudBlocked] = await db.select({ count: sql<number>`count(*)` }).from(schema.ffScans).where(eq(schema.ffScans.fraudBlocked, true));
+      res.json({
+        totalScans: Number(totalScans.count),
+        totalResidents: Number(totalResidents.count),
+        totalRewards: Number(totalRewards.count),
+        activeBusinesses: Number(totalBiz.count),
+        rewardsRedeemed: Number(redeemed.count),
+        fraudBlocked: Number(fraudBlocked.count),
+      });
+    } catch (err) { next(err); }
+  });
+
+  // POST /api/rewards/redeem — business redeems a reward code
+  app.post("/api/rewards/redeem", async (req, res, next) => {
+    try {
+      const { code } = req.body;
+      if (!code) return res.status(400).json({ message: "code required" });
+      const [reward] = await db.select().from(schema.ffRewards).where(eq(schema.ffRewards.code, code));
+      if (!reward) return res.status(404).json({ message: "Reward code not found" });
+      if (reward.isRedeemed) return res.json({ success: false, message: "Already redeemed" });
+      if (reward.expiresAt && new Date(reward.expiresAt) < new Date()) return res.json({ success: false, message: "Reward has expired" });
+      await db.update(schema.ffRewards).set({ isRedeemed: true, redeemedAt: new Date() }).where(eq(schema.ffRewards.id, reward.id));
+      res.json({ success: true, reward: { code: reward.code, rewardText: reward.rewardText } });
+    } catch (err) { next(err); }
+  });
+
   return httpServer;
+}
+
+function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371e3;
+  const φ1 = lat1 * Math.PI / 180;
+  const φ2 = lat2 * Math.PI / 180;
+  const Δφ = (lat2 - lat1) * Math.PI / 180;
+  const Δλ = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(Δφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 async function getWalletById(walletId: string) {

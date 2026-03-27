@@ -480,3 +480,96 @@ export type HuntPrize = typeof huntPrizes.$inferSelect;
 export type HuntRedemption = typeof huntRedemptions.$inferSelect;
 export type Challenge = typeof challenges.$inferSelect;
 export type ChallengeParticipant = typeof challengeParticipants.$inferSelect;
+
+// ============================================
+// FLYERFI RESIDENT SCAN PLATFORM
+// ============================================
+
+export const ffBusinesses = pgTable("ff_businesses", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  name: text("name").notNull(),
+  icon: text("icon").notNull().default("🏪"),
+  address: text("address").notNull(),
+  lat: real("lat").notNull(),
+  lng: real("lng").notNull(),
+  rewardText: text("reward_text").notNull(),
+  hours: text("hours"),
+  category: text("category").notNull().default("any"),
+  coins: integer("coins").notNull().default(10),
+  scansPerDay: integer("scans_per_day").notNull().default(1),
+  rewardType: text("reward_type").notNull().default("first"),
+  requireProximity: boolean("require_proximity").notNull().default(true),
+  proxRadiusM: integer("prox_radius_m").notNull().default(80),
+  dailyBudgetUsd: real("daily_budget_usd").notNull().default(50),
+  isActive: boolean("is_active").notNull().default(true),
+  env: text("env").notNull().default("prod"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const ffQrNonces = pgTable("ff_qr_nonces", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  businessId: text("business_id").notNull().references(() => ffBusinesses.id),
+  nonce: text("nonce").notNull().unique(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  isUsed: boolean("is_used").notNull().default(false),
+});
+
+export const ffResidents = pgTable("ff_residents", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  deviceId: text("device_id").notNull().unique(),
+  email: text("email"),
+  coins: integer("coins").notNull().default(0),
+  streak: integer("streak").notNull().default(0),
+  lastActive: timestamp("last_active"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const ffScans = pgTable("ff_scans", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  residentId: text("resident_id").references(() => ffResidents.id),
+  businessId: text("business_id").references(() => ffBusinesses.id),
+  nonceId: text("nonce_id").references(() => ffQrNonces.id),
+  deviceId: text("device_id").notNull(),
+  lat: real("lat"),
+  lng: real("lng"),
+  distanceM: real("distance_m"),
+  earnedCoins: integer("earned_coins").notNull().default(0),
+  rewardIssued: boolean("reward_issued").notNull().default(false),
+  fraudBlocked: boolean("fraud_blocked").notNull().default(false),
+  fraudReason: text("fraud_reason"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const ffRewards = pgTable("ff_rewards", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  scanId: text("scan_id").references(() => ffScans.id),
+  residentId: text("resident_id").references(() => ffResidents.id),
+  businessId: text("business_id").references(() => ffBusinesses.id),
+  code: text("code").notNull().unique(),
+  rewardText: text("reward_text").notNull(),
+  isRedeemed: boolean("is_redeemed").notNull().default(false),
+  redeemedAt: timestamp("redeemed_at"),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const ffSetProgress = pgTable("ff_set_progress", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  residentId: text("resident_id").references(() => ffResidents.id),
+  setId: text("set_id").notNull(),
+  count: integer("count").notNull().default(0),
+  completed: boolean("completed").notNull().default(false),
+  weekStart: date("week_start"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export type FfBusiness = typeof ffBusinesses.$inferSelect;
+export type FfQrNonce = typeof ffQrNonces.$inferSelect;
+export type FfResident = typeof ffResidents.$inferSelect;
+export type FfScan = typeof ffScans.$inferSelect;
+export type FfReward = typeof ffRewards.$inferSelect;
+export type FfSetProgress = typeof ffSetProgress.$inferSelect;
+
+export const insertFfBusinessSchema = createInsertSchema(ffBusinesses).omit({ id: true, createdAt: true });
+export type InsertFfBusiness = z.infer<typeof insertFfBusinessSchema>;
