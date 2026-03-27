@@ -5,7 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Trophy, Users, Target } from "lucide-react";
 import AdminLayout from "@/pages/admin/AdminLayout";
 
-interface GamificationStats {
+interface GamStats {
   contractors: {
     totalActive: number;
     withAchievements: number;
@@ -30,13 +30,12 @@ interface LeaderboardEntry {
   name: string;
   score: number;
   tier?: string;
-  achievements?: number;
 }
 
 export default function AdminGamificationPage() {
   const [activeTab, setActiveTab] = useState("contractors");
 
-  const { data: stats } = useQuery<GamificationStats>({
+  const { data: stats } = useQuery<GamStats>({
     queryKey: ["admin-gamification-stats"],
     queryFn: async () => {
       const res = await fetch("/api/admin/gamification/stats", { credentials: "include" });
@@ -205,15 +204,7 @@ export default function AdminGamificationPage() {
   );
 }
 
-function LeaderboardTable({
-  data,
-  title,
-  scoreLabel
-}: {
-  data?: LeaderboardEntry[];
-  title: string;
-  scoreLabel: string;
-}) {
+function LeaderboardTable({ data, title, scoreLabel }: { data?: LeaderboardEntry[]; title: string; scoreLabel: string }) {
   if (!data || data.length === 0) {
     return (
       <div className="text-center py-12">
@@ -231,12 +222,12 @@ function LeaderboardTable({
             key={entry.rank}
             className="flex items-center justify-between p-4 rounded-lg"
             style={{
-              background: entry.rank <= 3
-                ? entry.rank === 1
-                  ? "rgba(251, 191, 36, 0.1)"
-                  : entry.rank === 2
-                  ? "rgba(192, 192, 192, 0.1)"
-                  : "rgba(205, 127, 50, 0.1)"
+              background: entry.rank === 1
+                ? "rgba(251, 191, 36, 0.1)"
+                : entry.rank === 2
+                ? "rgba(192, 192, 192, 0.1)"
+                : entry.rank === 3
+                ? "rgba(205, 127, 50, 0.1)"
                 : "rgba(255, 255, 255, 0.02)",
             }}
           >
@@ -244,20 +235,8 @@ function LeaderboardTable({
               <div
                 className="flex items-center justify-center w-10 h-10 rounded-full font-bold"
                 style={{
-                  background: entry.rank === 1
-                    ? "rgba(251, 191, 36, 0.2)"
-                    : entry.rank === 2
-                    ? "rgba(192, 192, 192, 0.2)"
-                    : entry.rank === 3
-                    ? "rgba(205, 127, 50, 0.2)"
-                    : "rgba(255, 255, 255, 0.05)",
-                  color: entry.rank === 1
-                    ? "#FCD34D"
-                    : entry.rank === 2
-                    ? "#E5E7EB"
-                    : entry.rank === 3
-                    ? "#CD7F32"
-                    : "#fefefd",
+                  background: entry.rank === 1 ? "rgba(251, 191, 36, 0.2)" : entry.rank === 2 ? "rgba(192, 192, 192, 0.2)" : entry.rank === 3 ? "rgba(205, 127, 50, 0.2)" : "rgba(255, 255, 255, 0.05)",
+                  color: entry.rank === 1 ? "#FCD34D" : entry.rank === 2 ? "#E5E7EB" : entry.rank === 3 ? "#CD7F32" : "#fefefd",
                 }}
               >
                 {entry.rank === 1 ? "🥇" : entry.rank === 2 ? "🥈" : entry.rank === 3 ? "🥉" : entry.rank}
