@@ -2125,8 +2125,17 @@ export async function registerRoutes(
       if (filterDevice) conditions.push(eq(schema.ffScans.deviceId, filterDevice));
       if (filterBiz) conditions.push(eq(schema.ffScans.businessId, filterBiz));
 
-      const deleted = await db.delete(schema.ffScans).where(and(...conditions)).returning({ id: schema.ffScans.id });
-      return res.json({ success: true, deleted: deleted.length, message: `Deleted ${deleted.length} scan record(s) for today.` });
+      // Find today's scan IDs first
+      const todayScans = await db.select({ id: schema.ffScans.id }).from(schema.ffScans).where(and(...conditions));
+      const scanIds = todayScans.map(s => s.id);
+
+      if (scanIds.length > 0) {
+        // Delete dependent rewards first (FK constraint), then the scans
+        await db.delete(schema.ffRewards).where(inArray(schema.ffRewards.scanId, scanIds));
+        await db.delete(schema.ffScans).where(inArray(schema.ffScans.id, scanIds));
+      }
+
+      return res.json({ success: true, deleted: scanIds.length, message: `Reset ${scanIds.length} scan record(s) — demo is ready to run again.` });
     } catch (err) { next(err); }
   });
 
