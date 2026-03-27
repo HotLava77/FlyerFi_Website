@@ -45,7 +45,7 @@ const css = `
   --t3: rgba(255,255,255,0.26);
 }
 .ff-map-root { position: fixed; inset: 0; background: #07080e; font-family: 'DM Sans', 'Inter', sans-serif; color: rgba(255,255,255,0.92); overflow: hidden; }
-#ff-leaflet-map { position: fixed; inset: 0; z-index: 1; filter: brightness(0.68) saturate(0.9); }
+#ff-leaflet-map { position: fixed; inset: 0; z-index: 1; filter: brightness(0.62) saturate(1.05) hue-rotate(8deg); }
 .ff-atmo { position: fixed; inset: 0; z-index: 2; background: radial-gradient(ellipse at 50% 65%, transparent 40%, rgba(7,8,14,0.6) 100%); pointer-events: none; }
 .ff-top { position: fixed; top: 0; left: 0; right: 0; z-index: 80; padding: 12px 14px 0; background: linear-gradient(to bottom, rgba(7,8,14,0.96) 55%, transparent); }
 .ff-toprow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -101,6 +101,37 @@ const css = `
 .ff-ld-fill { height: 100%; border-radius: 2px; background: var(--brand); transition: width 0.5s ease; }
 .leaflet-control-zoom { display: none !important; }
 .leaflet-control-attribution { background: rgba(0,0,0,0.3) !important; color: rgba(255,255,255,0.15) !important; font-size: 8px !important; }
+
+/* ── Choice Panel ── */
+.ff-choice-panel { position: fixed; bottom: 0; left: 0; right: 0; z-index: 80; padding: 0 13px 28px; background: linear-gradient(to top, rgba(7,8,14,0.98) 60%, transparent); }
+.ff-tension { display: flex; align-items: center; gap: 9px; padding: 9px 13px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; margin-bottom: 9px; cursor: pointer; transition: all 0.2s; }
+.ff-tension:active { transform: scale(0.98); }
+.ff-tension.urgent { border-color: rgba(244,63,94,0.45); background: rgba(244,63,94,0.07); }
+.ff-t-ic { font-size: 22px; }
+.ff-t-bd { flex: 1; min-width: 0; }
+.ff-t-hl { font-size: 12px; font-weight: 700; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ff-t-sb { font-size: 10px; color: var(--t3); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ff-t-ch { font-size: 18px; color: var(--t3); }
+.ff-choice-row { display: flex; gap: 7px; margin-bottom: 9px; }
+.ff-cc { flex: 1; padding: 10px 8px 11px; border-radius: 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); cursor: pointer; transition: all 0.18s; display: flex; flex-direction: column; gap: 4px; position: relative; overflow: hidden; }
+.ff-cc:active { transform: scale(0.93); }
+.ff-cc.selected { outline: 2px solid var(--brand); outline-offset: 1px; }
+.ff-cc.easy { border-color: rgba(16,185,129,0.3); background: rgba(16,185,129,0.05); }
+.ff-cc.smart { border-color: rgba(59,130,246,0.35); background: rgba(59,130,246,0.05); }
+.ff-cc.wild { border-color: rgba(139,92,246,0.35); background: rgba(139,92,246,0.05); }
+.ff-cc-label { font-size: 9px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 2px; }
+.ff-cc.easy .ff-cc-label { color: var(--green); }
+.ff-cc.smart .ff-cc-label { color: var(--brand); }
+.ff-cc.wild .ff-cc-label { color: var(--purple); }
+.ff-cc-rec { position: absolute; top: 5px; right: 6px; font-size: 8px; font-weight: 800; letter-spacing: 0.8px; padding: 2px 5px; border-radius: 20px; text-transform: uppercase; background: var(--brand); color: #fff; }
+.ff-cc-icon { font-size: 22px; }
+.ff-cc-name { font-size: 11px; font-weight: 700; line-height: 1.2; }
+.ff-cc-dist { font-size: 11px; font-weight: 700; margin-top: 1px; }
+.ff-cc-why { font-size: 9px; color: var(--t3); margin-top: 2px; }
+.ff-main-scan-btn { width: 100%; padding: 16px; border-radius: 16px; border: none; cursor: pointer; font-family: inherit; font-size: 16px; font-weight: 700; letter-spacing: 0.5px; color: #fff; background: linear-gradient(135deg, var(--brand), #1d4ed8); box-shadow: 0 4px 20px rgba(59,130,246,0.4); display: flex; align-items: center; justify-content: center; gap: 9px; transition: transform 0.15s; }
+.ff-main-scan-btn:active { transform: scale(0.97); }
+.ff-main-scan-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.ff-main-scan-btn.demo { background: linear-gradient(135deg, #8b5cf6, #6d28d9); box-shadow: 0 4px 20px rgba(139,92,246,0.4); }
 `;
 
 function getDeviceId(): string {
@@ -139,10 +170,10 @@ export default function ResidentMap() {
   const [loadPct, setLoadPct] = useState(10);
   const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(null);
   const [businesses, setBusinesses] = useState<Business[]>([]);
-  const [selectedBiz, setSelectedBiz] = useState<Business | null>(null);
   const [scanning, setScanning] = useState(false);
   const [simulating, setSimulating] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
+  const [chosenBiz, setChosenBiz] = useState<Business | null>(null);
   const [coins, setCoins] = useState(() => parseInt(localStorage.getItem("ff_coins") || "0"));
   const [locationLabel, setLocationLabel] = useState("Locating...");
   const [env] = useState(() => new URLSearchParams(window.location.search).get("env") || "prod");
@@ -221,14 +252,23 @@ export default function ResidentMap() {
 
     const map = L.map(mapDivRef.current, {
       center,
-      zoom: 14,
+      zoom: 17,
       zoomControl: false,
       attributionControl: true,
     });
 
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+    // Layer 1: ESRI satellite imagery base
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      attribution: '&copy; Esri, Maxar, Earthstar Geographics',
+      maxZoom: 20,
+    }).addTo(map);
+
+    // Layer 2: CartoDB dark street labels on top
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png", {
       attribution: '&copy; <a href="https://carto.com">CARTO</a>',
-      maxZoom: 19,
+      subdomains: "abcd",
+      maxZoom: 20,
+      opacity: 0.88,
     }).addTo(map);
 
     if (userPos) {
@@ -242,7 +282,7 @@ export default function ResidentMap() {
 
     businesses.forEach((biz) => {
       const marker = L.marker([biz.lat, biz.lng], { icon: createMarkerIcon(biz) }).addTo(map);
-      marker.on("click", () => setSelectedBiz(biz));
+      marker.on("click", () => setChosenBiz(biz));
     });
 
     mapRef.current = map;
@@ -394,64 +434,84 @@ export default function ResidentMap() {
         </div>
       </div>
 
-      <div className={`ff-bottom${selectedBiz ? " show" : ""}`}>
-        {selectedBiz && (
-          <div className="ff-card">
-            <div className="ff-biz-header">
-              <div className="ff-biz-icon">{selectedBiz.icon}</div>
-              <div style={{ flex: 1 }}>
-                <div className="ff-biz-name" style={{ color: "#fefefd" }}>{selectedBiz.name}</div>
-                <div className="ff-biz-addr">{selectedBiz.address}</div>
+      {/* ── Choice Panel ── */}
+      {businesses.length > 0 && (() => {
+        const sorted = [...businesses].sort((a, b) => (a.distanceM ?? 9999) - (b.distanceM ?? 9999));
+        const easy = sorted[0] ?? null;
+        const smart = [...businesses].sort((a, b) => b.coins - a.coins).find(b => b.id !== easy?.id) ?? sorted[1] ?? null;
+        const wild = businesses.find(b => b.id !== easy?.id && b.id !== smart?.id) ?? sorted[2] ?? easy;
+        const chosen = chosenBiz ?? easy;
+        const fmtD = (d?: number) => d == null ? "?" : d < 1000 ? `${Math.round(d)}m` : `${(d / 1000).toFixed(1)}km`;
+
+        const slots = [
+          { biz: easy,  role: "easy",  label: "⚡ Quick Win",  why: easy  ? `${fmtD(easy.distanceM)} · closest` : "",  rec: true  },
+          { biz: smart, role: "smart", label: "🎯 Best Value", why: smart ? `+${smart.coins} coins · best`      : "",  rec: false },
+          { biz: wild,  role: "wild",  label: "🎲 Wild Card",  why: wild  ? wild.address                        : "",  rec: false },
+        ] as const;
+
+        const tensionHl = chosen?.id === wild?.id
+          ? "🎲 Wild Card spotted — unexpected reward inside"
+          : "Something is happening near you right now";
+
+        return (
+          <div className="ff-choice-panel">
+            <div className={`ff-tension${chosen?.id === wild?.id ? " urgent" : ""}`} onClick={() => chosen && setChosenBiz(chosen)}>
+              <div className="ff-t-ic">{chosen?.icon ?? "📍"}</div>
+              <div className="ff-t-bd">
+                <div className="ff-t-hl">{tensionHl}</div>
+                <div className="ff-t-sb">{chosen?.name} · {fmtD(chosen?.distanceM)}</div>
               </div>
-              <button className="ff-close-btn" onClick={() => setSelectedBiz(null)}>✕</button>
+              <div className="ff-t-ch">›</div>
             </div>
-            <div className="ff-reward-pill">🎁 {selectedBiz.rewardText}</div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <div className="ff-coins-badge">🪙 +{selectedBiz.coins} coins</div>
-              {selectedBiz.distanceM != null && (
-                <div style={{ fontSize: 11, color: "rgba(255,255,255,0.4)" }}>
-                  {selectedBiz.distanceM < 1000 ? `${Math.round(selectedBiz.distanceM)}m away` : `${(selectedBiz.distanceM / 1000).toFixed(1)}km away`}
+
+            <div className="ff-choice-row">
+              {slots.map(sl => sl.biz && (
+                <div
+                  key={sl.role}
+                  className={`ff-cc ${sl.role}${chosen?.id === sl.biz.id ? " selected" : ""}`}
+                  onClick={() => setChosenBiz(sl.biz!)}
+                  data-testid={`card-choice-${sl.role}`}
+                >
+                  {sl.rec && <div className="ff-cc-rec">REC</div>}
+                  <div className="ff-cc-label">{sl.label}</div>
+                  <div className="ff-cc-icon">{sl.biz.icon}</div>
+                  <div className="ff-cc-name">{sl.biz.name}</div>
+                  <div className="ff-cc-dist">{fmtD(sl.biz.distanceM)}</div>
+                  <div className="ff-cc-why">{sl.why}</div>
                 </div>
-              )}
+              ))}
             </div>
 
             {isDemo ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <button
-                  className="ff-scan-btn"
-                  onClick={() => simulateScan(selectedBiz)}
-                  disabled={simulating}
-                  data-testid="button-simulate-scan"
-                  style={{ background: "linear-gradient(135deg, #8b5cf6, #6d28d9)", boxShadow: "0 3px 16px rgba(139,92,246,0.4)" }}
-                >
-                  {simulating ? "⏳ Scanning..." : "⚡ Simulate Scan (Demo)"}
-                </button>
-                <button
-                  className="ff-scan-btn"
-                  onClick={startScanner}
-                  style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", fontSize: 13 }}
-                >
-                  📷 Use Real Camera Instead
-                </button>
-              </div>
+              <button
+                className="ff-main-scan-btn demo"
+                onClick={() => chosen && simulateScan(chosen)}
+                disabled={simulating || !chosen}
+                data-testid="button-simulate-scan"
+              >
+                <span>{simulating ? "⏳" : "⚡"}</span>
+                <span>{simulating ? "Scanning..." : "Simulate Scan (Demo)"}</span>
+              </button>
             ) : (
-              <button className="ff-scan-btn" onClick={startScanner} data-testid="button-scan-qr">
-                📷 Scan QR Code to Earn
+              <button
+                className="ff-main-scan-btn"
+                onClick={startScanner}
+                disabled={!chosen}
+                data-testid="button-scan-flyer"
+              >
+                <span>📷</span>
+                <span>Scan Nearby Flyer</span>
               </button>
             )}
           </div>
-        )}
-      </div>
+        );
+      })()}
 
       {businesses.length === 0 && !loading && (
-        <div style={{ position: "fixed", bottom: 100, left: 0, right: 0, textAlign: "center", zIndex: 80, padding: "0 20px" }}>
-          <div style={{ background: "rgba(15,23,42,0.7)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 16, padding: "14px 18px" }}>
-            <p style={{ fontSize: 13, color: "rgba(255,255,255,0.5)" }}>
-              No stops near you yet.{" "}
-              {env !== "qa" && (
-                <a href="?env=qa" style={{ color: "#3b82f6" }}>Try QA mode</a>
-              )}
-            </p>
+        <div className="ff-choice-panel">
+          <div style={{ textAlign: "center", padding: "18px 0 6px", color: "rgba(255,255,255,0.4)", fontSize: 13 }}>
+            No stops near you yet.{" "}
+            {env !== "qa" && <a href="?env=qa" style={{ color: "#3b82f6" }}>Try QA mode</a>}
           </div>
         </div>
       )}
@@ -489,7 +549,7 @@ export default function ResidentMap() {
             </div>
             <div className="ff-result-sub">
               {scanResult.success
-                ? `You're at ${scanResult.business?.name || selectedBiz?.name}`
+                ? `You're at ${scanResult.business?.name || chosenBiz?.name}`
                 : scanResult.message}
             </div>
 
