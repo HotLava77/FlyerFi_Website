@@ -2135,6 +2135,89 @@ export async function registerRoutes(
     } catch (err) { next(err); }
   });
 
+  // POST /api/scan/demo — QA/demo mode: simulate a scan without a physical QR code
+  app.post("/api/scan/demo", async (req, res, next) => {
+    try {
+      const { businessId, device_id, lat, lng } = req.body;
+      if (!businessId || !device_id) {
+        return res.status(400).json({ success: false, message: "businessId and device_id required" });
+      }
+
+      // Find the most recent active nonce for this business
+      const [nonce] = await db.select().from(schema.ffQrNonces)
+        .where(and(
+          eq(schema.ffQrNonces.businessId, businessId),
+          eq(schema.ffQrNonces.isUsed, false),
+        ))
+        .orderBy(desc(schema.ffQrNonces.createdAt))
+        .limit(1);
+
+      if (!nonce) {
+        return res.json({ success: false, reason: "no_nonce", message: "No active QR code for this location." });
+      }
+
+      // Inline scan validation (same logic as /api/scan/validate, skipping proximity)
+      const [qr] = await db.select().from(schema.ffQrNonces).where(eq(schema.ffQrNonces.nonce, nonce.nonce));
+      if (!qr || new Date(qr.expiresAt) < new Date()) {
+        return res.json({ success: false, reason: "nonce_expired" });
+      }
+
+      const [biz] = await db.select().from(schema.ffBusinesses).where(eq(schema.ffBusinesses.id, qr.businessId));
+      if (!biz || !biz.isActive) {
+        return res.json({ success: false, reason: "business_inactive" });
+      }
+
+      let resident = (await db.select().from(schema.ffResidents).where(eq(schema.ffResidents.deviceId, device_id)))[0];
+      if (!resident) {
+        [resident] = await db.insert(schema.ffResidents).values({ deviceId: device_id, coins: 0, streak: 0 }).returning();
+      }
+
+      const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+      const [countRow] = await db.select({ count: sql<number>`count(*)` })
+        .from(schema.ffScans)
+        .where(and(
+          eq(schema.ffScans.deviceId, device_id),
+          eq(schema.ffScans.businessId, biz.id),
+          sql`${schema.ffScans.createdAt} >= ${todayStart.toISOString()}`,
+          eq(schema.ffScans.fraudBlocked, false),
+        ));
+      const scanCount = Number(countRow?.count ?? 0);
+
+      if (scanCount >= biz.scansPerDay) {
+        return res.json({ success: false, reason: "daily_limit", message: "Already redeemed today. Resets at midnight." });
+      }
+
+      const canReward = biz.rewardType === "every" || scanCount === 0;
+      const earnedCoins = canReward ? biz.coins : Math.round(biz.coins * 0.2);
+      const rewardCode = canReward ? "FLY-" + crypto.randomBytes(8).toString("hex").toUpperCase().slice(0, 8) : null;
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+      const [scan] = await db.insert(schema.ffScans).values({
+        residentId: resident.id, businessId: biz.id, nonceId: qr.id, deviceId: device_id,
+        lat: lat ?? null, lng: lng ?? null, distanceM: 0,
+        earnedCoins, rewardIssued: canReward, fraudBlocked: false,
+      }).returning();
+
+      if (canReward && rewardCode) {
+        await db.insert(schema.ffRewards).values({
+          scanId: scan.id, residentId: resident.id, businessId: biz.id,
+          code: rewardCode, rewardText: biz.rewardText, expiresAt,
+        });
+      }
+
+      await db.update(schema.ffResidents).set({ coins: resident.coins + earnedCoins, lastActive: new Date() })
+        .where(eq(schema.ffResidents.id, resident.id));
+
+      return res.json({
+        success: true,
+        earned_coins: earnedCoins,
+        total_coins: resident.coins + earnedCoins,
+        reward: canReward ? { code: rewardCode, text: biz.rewardText, business: biz.name, expires_at: expiresAt.toISOString() } : null,
+        business: { name: biz.name, icon: biz.icon, address: biz.address },
+      });
+    } catch (err) { next(err); }
+  });
+
   // POST /api/rewards/redeem — business redeems a reward code
   app.post("/api/rewards/redeem", async (req, res, next) => {
     try {

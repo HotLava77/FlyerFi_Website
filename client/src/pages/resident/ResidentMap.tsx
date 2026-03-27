@@ -141,10 +141,12 @@ export default function ResidentMap() {
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [selectedBiz, setSelectedBiz] = useState<Business | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [simulating, setSimulating] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const [coins, setCoins] = useState(() => parseInt(localStorage.getItem("ff_coins") || "0"));
   const [locationLabel, setLocationLabel] = useState("Locating...");
   const [env] = useState(() => new URLSearchParams(window.location.search).get("env") || "prod");
+  const isDemo = env === "qa" || new URLSearchParams(window.location.search).get("demo") === "1";
 
   useEffect(() => {
     const style = document.createElement("style");
@@ -154,44 +156,68 @@ export default function ResidentMap() {
   }, []);
 
   useEffect(() => {
+    const loadBusinesses = async (lat?: number, lng?: number) => {
+      try {
+        const url = lat != null && lng != null
+          ? `/api/businesses?lat=${lat}&lng=${lng}&radius=50000&env=${env}`
+          : `/api/businesses?env=${env}`;
+        const r = await fetch(url);
+        const data: Business[] = await r.json();
+        setBusinesses(data);
+        // In QA/demo mode, auto-pan map to first business location
+        if (isDemo && data.length > 0 && mapRef.current) {
+          mapRef.current.setView([data[0].lat, data[0].lng], 16);
+        }
+        return data;
+      } catch {
+        return [];
+      }
+    };
+
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const { latitude: lat, longitude: lng } = pos.coords;
         setUserPos({ lat, lng });
         setLoadMsg("Finding businesses near you...");
         setLoadPct(55);
-
-        try {
-          const r = await fetch(`/api/businesses?lat=${lat}&lng=${lng}&radius=50000&env=${env}`);
-          const data: Business[] = await r.json();
-          setBusinesses(data);
-          setLoadMsg("Map loading...");
-          setLoadPct(85);
-
-          // Reverse geocode (approx)
-          setLocationLabel(`${lat.toFixed(4)}, ${lng.toFixed(4)}`);
-        } catch {
-          setLoadMsg("Could not load businesses. Showing map anyway.");
-        }
-
+        const data = await loadBusinesses(lat, lng);
+        setLocationLabel(`${lat.toFixed(4)}, ${lng.toFixed(4)}`);
+        setLoadMsg("Map loading...");
         setLoadPct(100);
         setTimeout(() => setLoading(false), 400);
       },
-      (err) => {
-        setLoadMsg("Location denied — showing Tampa Bay area");
-        setUserPos({ lat: 27.9506, lng: -82.4572 });
+      async () => {
+        setLoadMsg(isDemo ? "Loading demo locations..." : "Location denied — showing Tampa Bay area");
+        const fallbackLat = isDemo ? 27.854 : 27.9506;
+        const fallbackLng = isDemo ? -82.317 : -82.4572;
+        setUserPos({ lat: fallbackLat, lng: fallbackLng });
+        await loadBusinesses();
         setLoadPct(100);
         setTimeout(() => setLoading(false), 600);
       },
-      { enableHighAccuracy: true, timeout: 12000 }
+      { enableHighAccuracy: true, timeout: 8000 }
     );
-  }, [env]);
+  }, [env, isDemo]);
+
+  // Auto-pan to first business in demo mode once map + businesses both exist
+  useEffect(() => {
+    if (!mapRef.current || !isDemo || businesses.length === 0) return;
+    mapRef.current.setView([businesses[0].lat, businesses[0].lng], 16);
+  }, [businesses, isDemo]);
 
   useEffect(() => {
     if (loading || !mapDivRef.current) return;
     if (mapRef.current) return;
 
-    const center: [number, number] = userPos ? [userPos.lat, userPos.lng] : [27.9506, -82.4572];
+    // In demo mode, center on QA businesses area; otherwise user's location
+    const demoCenter: [number, number] = [27.854, -82.317];
+    const center: [number, number] = isDemo && businesses.length > 0
+      ? [businesses[0].lat, businesses[0].lng]
+      : isDemo
+      ? demoCenter
+      : userPos
+      ? [userPos.lat, userPos.lng]
+      : [27.9506, -82.4572];
 
     const map = L.map(mapDivRef.current, {
       center,
@@ -299,6 +325,34 @@ export default function ResidentMap() {
     }
   }, [userPos, env]);
 
+  const simulateScan = useCallback(async (biz: Business) => {
+    setSimulating(true);
+    try {
+      const body: Record<string, unknown> = {
+        businessId: biz.id,
+        device_id: deviceId.current,
+      };
+      if (userPos) { body.lat = userPos.lat; body.lng = userPos.lng; }
+
+      const r = await fetch("/api/scan/demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const result: ScanResult = await r.json();
+      setScanResult(result);
+
+      if (result.success && result.total_coins !== undefined) {
+        setCoins(result.total_coins);
+        localStorage.setItem("ff_coins", String(result.total_coins));
+      }
+    } catch {
+      setScanResult({ success: false, reason: "network", message: "Network error. Try again." });
+    } finally {
+      setSimulating(false);
+    }
+  }, [userPos]);
+
   if (loading) {
     return (
       <div className="ff-loading">
@@ -360,9 +414,31 @@ export default function ResidentMap() {
                 </div>
               )}
             </div>
-            <button className="ff-scan-btn" onClick={startScanner}>
-              📷 Scan QR Code to Earn
-            </button>
+
+            {isDemo ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <button
+                  className="ff-scan-btn"
+                  onClick={() => simulateScan(selectedBiz)}
+                  disabled={simulating}
+                  data-testid="button-simulate-scan"
+                  style={{ background: "linear-gradient(135deg, #8b5cf6, #6d28d9)", boxShadow: "0 3px 16px rgba(139,92,246,0.4)" }}
+                >
+                  {simulating ? "⏳ Scanning..." : "⚡ Simulate Scan (Demo)"}
+                </button>
+                <button
+                  className="ff-scan-btn"
+                  onClick={startScanner}
+                  style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", fontSize: 13 }}
+                >
+                  📷 Use Real Camera Instead
+                </button>
+              </div>
+            ) : (
+              <button className="ff-scan-btn" onClick={startScanner} data-testid="button-scan-qr">
+                📷 Scan QR Code to Earn
+              </button>
+            )}
           </div>
         )}
       </div>
