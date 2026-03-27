@@ -81,13 +81,19 @@ function createPropertyTile(biz: Business, tier: Tier, owned: boolean) {
 }
 
 const CATEGORIES = [
-  { icon: "🍔", label: "Food" },
-  { icon: "🚗", label: "Auto" },
-  { icon: "🛒", label: "Grocery" },
-  { icon: "✂️", label: "Service" },
-  { icon: "👕", label: "Style" },
-  { icon: "🎉", label: "Social" },
+  { icon: "🍔", label: "Food",    keywords: ["food","restaurant","cafe","pizza","sushi","dining","eat"] },
+  { icon: "🚗", label: "Auto",    keywords: ["auto","car","vehicle","garage","tire","motor"] },
+  { icon: "🛒", label: "Grocery", keywords: ["grocery","market","supermarket","store","deli"] },
+  { icon: "✂️", label: "Service", keywords: ["service","salon","spa","barber","clean","repair","health","medical","dental"] },
+  { icon: "👕", label: "Style",   keywords: ["style","fashion","retail","clothing","shop","boutique"] },
+  { icon: "🎉", label: "Social",  keywords: ["social","entertainment","bar","music","club","event","fitness","gym","yoga","wellness"] },
 ];
+
+function catMatchesBiz(cat: string, catIdx: number): boolean {
+  if (!cat || cat === "any") return true; // "any" shows under all categories
+  const lower = cat.toLowerCase();
+  return CATEGORIES[catIdx].keywords.some(k => lower.includes(k));
+}
 
 function getDeviceId(): string {
   let id = localStorage.getItem("ff_device_id");
@@ -143,12 +149,13 @@ const css = `
 
 /* ── BOTTOM PANEL ── */
 .ff-bottom { position:fixed;bottom:0;left:0;right:0;z-index:80;background:rgba(7,10,20,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid rgba(255,255,255,0.08) }
-.ff-cats { display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:10px 12px 8px;border-bottom:1px solid rgba(255,255,255,0.05);background:rgba(5,8,20,0.92) }
-.ff-cat { display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;opacity:0.45;transition:opacity 0.2s }
-.ff-cat.active { opacity:1 }
-.ff-cat-ic { width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);display:flex;align-items:center;justify-content:center;font-size:14px }
-.ff-cat.active .ff-cat-ic { background:rgba(251,191,36,0.1);border-color:rgba(251,191,36,0.35) }
-.ff-cat-lbl { font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:rgba(255,255,255,0.5) }
+.ff-cats { display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:10px 12px 8px;border-bottom:1px solid rgba(255,255,255,0.07);background:rgba(5,8,20,0.96) }
+.ff-cat { display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;opacity:0.72;transition:opacity 0.18s,transform 0.18s }
+.ff-cat:hover { opacity:0.9;transform:translateY(-1px) }
+.ff-cat.active { opacity:1;transform:translateY(-1px) }
+.ff-cat-ic { width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:center;font-size:15px;transition:background 0.18s,border-color 0.18s,box-shadow 0.18s }
+.ff-cat.active .ff-cat-ic { background:rgba(251,191,36,0.2);border-color:rgba(251,191,36,0.7);box-shadow:0 0 14px rgba(251,191,36,0.4),inset 0 0 8px rgba(251,191,36,0.12) }
+.ff-cat-lbl { font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:rgba(255,255,255,0.62) }
 .ff-cat.active .ff-cat-lbl { color:#f59e0b }
 .ff-action { display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:14px 16px 26px }
 .ff-action-info { flex:1;min-width:0 }
@@ -163,7 +170,6 @@ const css = `
 .ff-go-btn { flex-shrink:0;background:linear-gradient(to bottom,#3ecf6e,#1a8f45);color:#fff;font-weight:900;font-size:22px;padding:16px 26px;border-radius:20px;border:none;border-bottom:4px solid #126630;box-shadow:0 12px 28px -8px rgba(26,143,69,0.8);cursor:pointer;display:flex;align-items:center;gap:9px;white-space:nowrap;transition:transform 0.13s;font-family:inherit;letter-spacing:0.2px }
 .ff-go-btn:active { transform:scale(0.95) }
 .ff-go-btn:disabled { opacity:0.5;cursor:not-allowed }
-.ff-go-btn.demo { background:linear-gradient(to bottom,#a78bfa,#6d28d9);border-bottom-color:#4c1d95;box-shadow:0 12px 28px -8px rgba(109,40,217,0.75) }
 
 /* ── Scanner / Result ── */
 .ff-scanner-modal { position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.9);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px }
@@ -206,6 +212,7 @@ export default function ResidentMap() {
   const streamRef = useRef<MediaStream | null>(null);
   const scanLoopRef = useRef<number | null>(null);
   const deviceId = useRef(getDeviceId());
+  const markersMapRef = useRef<Map<string, L.Marker>>(new Map());
 
   const [loading, setLoading] = useState(true);
   const [loadMsg, setLoadMsg] = useState("Requesting location...");
@@ -218,7 +225,7 @@ export default function ResidentMap() {
   const [chosenBiz, setChosenBiz] = useState<Business | null>(null);
   const [coins, setCoins] = useState(() => parseInt(localStorage.getItem("ff_coins") || "0"));
   const [ownedIds, setOwnedIds] = useState<Set<string>>(loadOwnedIds);
-  const [activeCat, setActiveCat] = useState(0);
+  const [activeCat, setActiveCat] = useState(-1); // -1 = all
   const [showSetBanner, setShowSetBanner] = useState(false);
   const [env] = useState(() => new URLSearchParams(window.location.search).get("env") || "prod");
   const isDemo = env === "qa" || new URLSearchParams(window.location.search).get("demo") === "1";
@@ -318,6 +325,7 @@ export default function ResidentMap() {
       }).addTo(map);
     }
 
+    markersMapRef.current.clear();
     businesses.forEach((biz) => {
       const owned = ownedIds.has(biz.id);
       const tier = getTier(biz, chosenBiz);
@@ -326,26 +334,34 @@ export default function ResidentMap() {
         zIndexOffset: tier === "primary" ? 500 : tier === "secondary" ? 100 : 0,
       }).addTo(map);
       marker.on("click", () => setChosenBiz(biz));
+      markersMapRef.current.set(biz.id, marker);
     });
 
     mapRef.current = map;
   }, [loading, userPos, businesses]);
 
-  // Refresh markers when chosenBiz or ownedIds change
+  // Refresh marker icons when chosenBiz or ownedIds change
   useEffect(() => {
-    if (!mapRef.current) return;
-    mapRef.current.eachLayer((layer) => {
-      if (layer instanceof L.Marker && (layer as any)._ffBizId) {
-        const biz = businesses.find(b => b.id === (layer as any)._ffBizId);
-        if (biz) {
-          const owned = ownedIds.has(biz.id);
-          const tier = getTier(biz, chosenBiz);
-          layer.setIcon(createPropertyTile(biz, tier, owned));
-          layer.setZIndexOffset(tier === "primary" ? 500 : tier === "secondary" ? 100 : 0);
-        }
-      }
+    markersMapRef.current.forEach((marker, bizId) => {
+      const biz = businesses.find(b => b.id === bizId);
+      if (!biz) return;
+      const owned = ownedIds.has(biz.id);
+      const tier = getTier(biz, chosenBiz);
+      marker.setIcon(createPropertyTile(biz, tier, owned));
+      marker.setZIndexOffset(tier === "primary" ? 500 : tier === "secondary" ? 100 : 0);
     });
   }, [chosenBiz, ownedIds, businesses]);
+
+  // Filter markers by selected category
+  useEffect(() => {
+    markersMapRef.current.forEach((marker, bizId) => {
+      const biz = businesses.find(b => b.id === bizId);
+      const visible = activeCat === -1 || !biz || catMatchesBiz(biz.category, activeCat);
+      const el = marker.getElement();
+      if (el) el.style.opacity = visible ? "" : "0.15";
+      if (el) el.style.pointerEvents = visible ? "" : "none";
+    });
+  }, [activeCat, businesses]);
 
   const stopScanner = useCallback(() => {
     if (scanLoopRef.current) { cancelAnimationFrame(scanLoopRef.current); scanLoopRef.current = null; }
@@ -497,7 +513,7 @@ export default function ResidentMap() {
               <div
                 key={c.label}
                 className={`ff-cat${activeCat === i ? " active" : ""}`}
-                onClick={() => setActiveCat(i)}
+                onClick={() => setActiveCat(activeCat === i ? -1 : i)}
                 data-testid={`cat-${c.label.toLowerCase()}`}
               >
                 <div className="ff-cat-ic">{c.icon}</div>
@@ -543,12 +559,12 @@ export default function ResidentMap() {
             </div>
 
             <button
-              className={`ff-go-btn${isDemo ? " demo" : ""}`}
+              className="ff-go-btn"
               onClick={() => isDemo ? simulateScan(chosen) : startScanner()}
               disabled={simulating}
               data-testid="button-go-there"
             >
-              {simulating ? "⏳" : isDemo ? "⚡" : "→"}
+              <span style={{ fontSize: 18 }}>{simulating ? "⏳" : isDemo ? "⚡" : "→"}</span>
               <span>{simulating ? "Scanning…" : isDemo ? "Simulate" : "Go There"}</span>
             </button>
           </div>
