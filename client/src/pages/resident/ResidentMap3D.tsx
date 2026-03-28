@@ -336,7 +336,7 @@ export default function ResidentMap3D() {
         const lng = isDemo ? -82.317 : -82.4572;
         console.log("[3D] GPS denied, using fallback", { lat, lng });
         setUserPos({ lat, lng });
-        await loadBiz();
+        await loadBiz(lat, lng);
         setLoadPct(70);
       },
       { enableHighAccuracy: true, timeout: 8000 },
@@ -487,9 +487,11 @@ export default function ResidentMap3D() {
       const marker = document.createElement("gmp-marker-3d") as any;
       marker.setAttribute("position", `${biz.lat},${biz.lng},0`);
       marker.setAttribute("altitude-mode", "clamp-to-ground");
+      marker.setAttribute("collision-behavior", "required");
       marker.className = "ff-m";
 
       const wrap = document.createElement("div");
+      wrap.setAttribute("slot", "default");
       wrap.style.cssText = `display:inline-flex;flex-direction:column;align-items:center;cursor:pointer;transform:scale(${scale});transform-origin:bottom center;opacity:${opacity};transition:transform 0.2s;`;
       wrap.addEventListener("click", () => setChosenBiz(biz));
 
