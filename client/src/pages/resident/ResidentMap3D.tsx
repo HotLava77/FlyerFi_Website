@@ -452,17 +452,35 @@ export default function ResidentMap3D() {
     document.querySelectorAll(".ff-m").forEach((el) => el.remove());
     markersRef.current.clear();
 
+    const CAT_COLORS: Record<string, string> = {
+      food: "#f59e0b", auto: "#3b82f6", grocery: "#10b981",
+      service: "#8b5cf6", style: "#ec4899", social: "#f43f5e", any: "#6366f1",
+    };
+
     bizList.forEach((biz) => {
+      const isOwned  = owned.has(biz.id);
+      const isChosen = chosen?.id === biz.id;
+      const isRare   = biz.coins >= 40;
+      const catKey   = Object.keys(CAT_COLORS).find((k) => biz.category?.toLowerCase().includes(k)) || "any";
+      const accent   = isRare ? "#f43f5e" : isOwned ? "#3b82f6" : CAT_COLORS[catKey];
+      const scale    = isChosen ? 1.2 : isOwned ? 0.85 : isRare ? 1.1 : 1;
+
       const marker = document.createElement("gmp-marker-3d") as any;
       marker.setAttribute("position", `${biz.lat},${biz.lng},0`);
       marker.setAttribute("altitude-mode", "clamp-to-ground");
-      marker.setAttribute("title", `$${biz.coins} · ${biz.name}`);
-      marker.setAttribute("label", `$${biz.coins}`);
-      marker.setAttribute("z-index", "999");
       marker.className = "ff-m";
+
+      const pin = document.createElement("gmp-pin-element") as any;
+      pin.setAttribute("background", isChosen ? "#f59e0b" : isOwned ? "#3b82f6" : isRare ? "#f43f5e" : "#1a1a2e");
+      pin.setAttribute("border-color", accent);
+      pin.setAttribute("glyph", `$${biz.coins}`);
+      pin.setAttribute("glyph-color", "#ffffff");
+      pin.setAttribute("scale", String(scale));
+      pin.setAttribute("slot", "default");
+
+      marker.appendChild(pin);
       marker.addEventListener("gmp-click", () => setChosenBiz(biz));
       map3d.appendChild(marker);
-      console.log("[3D] marker added:", biz.name, biz.lat, biz.lng, marker);
       markersRef.current.set(biz.id, marker);
     });
   }
