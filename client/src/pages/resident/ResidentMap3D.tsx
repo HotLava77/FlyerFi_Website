@@ -245,12 +245,11 @@ const css = `
 export default function ResidentMap3D() {
   const mapDivRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
-  const markersRef = useRef<Map<string, any>>(new Map());
+  const markerElsRef = useRef<Map<string, HTMLElement>>(new Map());
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scanLoopRef = useRef<number | null>(null);
-  const rAFLoopRef = useRef<number | null>(null);
   const deviceId = useRef(getDeviceId());
 
   const [loading, setLoading] = useState(true);
@@ -447,9 +446,9 @@ export default function ResidentMap3D() {
     mapRef.current = map3d;
     console.log("[3D] gmp-map-3d appended");
 
-    /* Build markers */
-    buildMarkers(map3d, businesses, chosenBiz, ownedIds);
-    console.log("[3D] markers built");
+    /* Build native 3D markers */
+    syncNativeMarkers();
+    console.log("[3D] native markers built");
 
     /* After map and markers are built, select + center on nearest business */
     setTimeout(() => {
@@ -468,231 +467,65 @@ export default function ResidentMap3D() {
     setTimeout(() => setLoading(false), 500);
   }
 
-  /* ── buildMarkers — transparent HTML overlay approach ── */
-  function buildMarkers(
-    _map3d: any,
-    bizList: Business[],
-    chosen: Business | null,
-    owned: Set<string>,
-  ) {
-    const overlay = document.getElementById("ff-overlay");
-    if (!overlay) return;
-    overlay.innerHTML = "";
-    markersRef.current.clear();
-
-    const CAT_COLORS: Record<string, string> = {
-      food: "#f59e0b",
-      auto: "#3b82f6",
-      grocery: "#10b981",
-      service: "#8b5cf6",
-      style: "#ec4899",
-      social: "#f43f5e",
-      any: "#6366f1",
-    };
-
-    bizList.forEach((biz) => {
-      const isOwned = owned.has(biz.id);
-      const isChosen = chosen?.id === biz.id;
-      const isRare = biz.coins >= 40;
-      const catKey =
-        Object.keys(CAT_COLORS).find((k) =>
-          biz.category?.toLowerCase().includes(k),
-        ) || "any";
-      const accent = isRare
-        ? "#f43f5e"
-        : isOwned
-          ? "#3b82f6"
-          : CAT_COLORS[catKey];
-      const bg = isChosen
-        ? "#f59e0b"
-        : isOwned
-          ? "#1e3a8a"
-          : isRare
-            ? "#7f1d1d"
-            : "rgba(7,10,20,0.92)";
-      const scale = isChosen ? 1.2 : isOwned ? 0.8 : isRare ? 1.1 : 1;
-      const opacity = isOwned ? 0.6 : 1;
-
-      const pin = document.createElement("div");
-      pin.className = "ff-m-pin";
-      pin.dataset.lat = String(biz.lat);
-      pin.dataset.lng = String(biz.lng);
-      pin.style.transform = `translate(-50%,-100%) scale(${scale})`;
-      pin.style.transformOrigin = "bottom center";
-      pin.style.opacity = String(opacity);
-      pin.innerHTML = `
-        <div style="background:${bg};border:2px solid ${accent};border-radius:8px 8px 0 0;
-          padding:4px 12px;min-width:72px;text-align:center;
-          color:${isChosen ? "#000" : "#fff"};font-weight:900;font-size:14px;font-family:Inter,sans-serif;
-          box-shadow:0 0 ${isChosen || isRare ? "18px" : "6px"} ${accent}99;
-          ${
-            isChosen
-              ? "animation:ff3d-pulse-chosen 1.2s ease-in-out infinite alternate"
-              : isRare
-                ? "animation:ff3d-pulse-rare 1.2s ease-in-out infinite alternate"
-                : ""
-          }">
-          $${biz.coins}
-        </div>
-        <div style="background:${accent}22;border:2px solid ${accent};border-top:none;border-radius:0 0 8px 8px;
-          padding:2px 12px 5px;min-width:72px;text-align:center;
-          color:rgba(255,255,255,0.85);font-weight:700;font-size:9px;font-family:Inter,sans-serif;
-          max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-          ${isOwned ? "✓ Owned" : biz.name.slice(0, 13)}
-        </div>
-        <div style="width:0;height:0;border-left:8px solid transparent;
-          border-right:8px solid transparent;border-top:9px solid ${accent};"></div>
-      `;
-
-      pin.addEventListener("click", () => setChosenBiz(biz));
-      overlay.appendChild(pin);
-      markersRef.current.set(biz.id, pin);
+  /* ── Native 3D markers ── */
+  function clearNativeMarkers() {
+    markerElsRef.current.forEach((marker) => {
+      try { marker.remove(); } catch {}
     });
-
-    startPositionLoop();
+    markerElsRef.current.clear();
   }
 
-  /* ── startPositionLoop — perspective-project lat/lng → screen px every frame ── */
-  function startPositionLoop() {
-    if (rAFLoopRef.current) cancelAnimationFrame(rAFLoopRef.current);
+  function getVisibleBusinesses(list: Business[]) {
+    return activeCat === -1
+      ? list
+      : list.filter((biz) => catMatchesBiz(biz.category, activeCat));
+  }
 
-    let firstFrameLogged = false;
+  function createNativeMarker(biz: Business) {
+    const marker = document.createElement("gmp-marker-3d") as HTMLElement;
+    marker.setAttribute("position", `${biz.lat},${biz.lng}`);
+    marker.setAttribute("title", biz.name);
+    marker.setAttribute("altitude-mode", "CLAMP_TO_GROUND");
+    marker.style.pointerEvents = "auto";
 
-    function frame() {
-      const map3d = mapRef.current;
-      const overlay = document.getElementById("ff-overlay");
-      if (!map3d || !overlay) {
-        rAFLoopRef.current = requestAnimationFrame(frame);
-        return;
-      }
+    const onSelect = () => setChosenBiz(biz);
+    marker.addEventListener("gmp-click", onSelect as EventListener);
+    marker.addEventListener("click", onSelect as EventListener);
+    return marker;
+  }
 
-      /* Read current camera attributes */
-      const centerStr = map3d.getAttribute("center") || "";
-      const parts = centerStr.split(",").map(Number);
-      const clat = parts[0] || 0;
-      const clng = parts[1] || 0;
-      const range = parseFloat(map3d.getAttribute("range") || "700");
-      const tiltDeg = parseFloat(map3d.getAttribute("tilt") || "67.5");
-      const headDeg = parseFloat(map3d.getAttribute("heading") || "0");
+  function syncNativeMarkers() {
+    const map3d = mapRef.current;
+    if (!map3d) return;
 
-      if (!firstFrameLogged) {
-        console.log(
-          "[3D] rAF first frame — camera:",
-          { clat, clng, range, tiltDeg, headDeg },
-          "markers:",
-          overlay.querySelectorAll(".ff-m-pin").length,
-        );
-        firstFrameLogged = true;
-      }
+    clearNativeMarkers();
 
-      const t = (tiltDeg * Math.PI) / 180;
-      const h = (headDeg * Math.PI) / 180;
-
-      /* Camera position in ENU (meters from map center) */
-      const camE = -range * Math.sin(t) * Math.sin(h);
-      const camN = -range * Math.sin(t) * Math.cos(h);
-      const camU = range * Math.cos(t);
-
-      /* Camera basis vectors */
-      /* Forward = normalize(0-cam) = normalize(-cam) */
-      const fwdE = -camE / range;
-      const fwdN = -camN / range;
-      const fwdU = -camU / range;
-
-      /* Right = normalize(cross(fwd, worldUp)) where worldUp=(0,0,1) */
-      /* cross(fwd, (0,0,1)) = (fwdN*1-fwdU*0, fwdU*0-fwdE*1, fwdE*0-fwdN*0) = (fwdN, -fwdE, 0) */
-      const rLen = Math.sqrt(fwdN * fwdN + fwdE * fwdE) || 1;
-      const rE = fwdN / rLen;
-      const rN = -fwdE / rLen;
-      /* rU = 0 */
-
-      /* Up = cross(right, fwd) */
-      const uE = /* rN*fwdU - 0*fwdN */ rN * fwdU;
-      const uN = /* 0*fwdE - rE*fwdU */ -rE * fwdU;
-      const uU = /* rE*fwdN - rN*fwdE */ rE * fwdN - rN * fwdE;
-
-      const W = overlay.clientWidth || window.innerWidth;
-      const H = overlay.clientHeight || window.innerHeight;
-
-      /* Vertical FOV ~45° for gmp-map-3d */
-      const fovFactor = Math.tan((45 * Math.PI) / 180 / 2);
-
-      overlay
-        .querySelectorAll<HTMLElement>(".ff-m-pin[data-lat]")
-        .forEach((el) => {
-          const bizLat = parseFloat(el.dataset.lat || "0");
-          const bizLng = parseFloat(el.dataset.lng || "0");
-
-          /* ENU offset (meters) from center */
-          const dE =
-            (bizLng - clng) * 111320 * Math.cos((clat * Math.PI) / 180);
-          const dN = (bizLat - clat) * 110540;
-
-          /* Vector from camera to point */
-          const vE = dE - camE;
-          const vN = dN - camN;
-          const vU = 0 - camU;
-
-          /* Project onto camera basis */
-          const vRight = vE * rE + vN * rN; /* rU=0 so skip */
-          const vUp = vE * uE + vN * uN + vU * uU;
-          const vDepth = vE * fwdE + vN * fwdN + vU * fwdU;
-
-          if (vDepth <= 0) {
-            el.style.visibility = "hidden";
-            return;
-          }
-
-          /* Perspective divide → NDC → screen */
-          const ndcX = vRight / vDepth / fovFactor / (W / H);
-          const ndcY = vUp / vDepth / fovFactor;
-
-          const sx = (ndcX + 1) * 0.5 * W;
-          const sy = (1 - ndcY) * 0.5 * H;
-
-          el.style.visibility = "";
-          el.style.left = `${sx}px`;
-          el.style.top = `${sy}px`;
-        });
-
-      rAFLoopRef.current = requestAnimationFrame(frame);
-    }
-
-    rAFLoopRef.current = requestAnimationFrame(frame);
+    getVisibleBusinesses(businesses).forEach((biz) => {
+      const marker = createNativeMarker(biz);
+      map3d.appendChild(marker);
+      markerElsRef.current.set(biz.id, marker);
+    });
   }
 
   /* ── Refresh markers when state changes after map ready ── */
   useEffect(() => {
     const map3d = mapRef.current;
     if (!map3d || loading) return;
-    buildMarkers(map3d, businesses, chosenBiz, ownedIds);
+    syncNativeMarkers();
     if (chosenBiz) {
       map3d.setAttribute("center", `${chosenBiz.lat},${chosenBiz.lng},0`);
     }
   }, [chosenBiz, ownedIds, businesses, loading]);
 
-  /* ── Category filter — hide markers + auto-select nearest visible ── */
+  /* ── Category filter — rebuild native markers + auto-select nearest visible ── */
   useEffect(() => {
-    markersRef.current.forEach((marker, bizId) => {
-      const biz = businesses.find((b) => b.id === bizId);
-      const visible =
-        activeCat === -1 || !biz || catMatchesBiz(biz.category, activeCat);
-      marker.hidden = !visible;
-    });
-    /* Auto-select nearest visible merchant when filter changes */
+    syncNativeMarkers();
     const visible =
       activeCat === -1
         ? sorted
         : sorted.filter((b) => catMatchesBiz(b.category, activeCat));
     if (visible.length > 0) setChosenBiz(visible[0]);
   }, [activeCat, businesses]);
-
-  /* ── Cancel position loop on unmount ── */
-  useEffect(() => {
-    return () => {
-      if (rAFLoopRef.current) cancelAnimationFrame(rAFLoopRef.current);
-    };
-  }, []);
 
   /* ── QR scanner ── */
   const stopScanner = useCallback(() => {
