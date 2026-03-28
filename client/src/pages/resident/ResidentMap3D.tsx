@@ -451,10 +451,11 @@ export default function ResidentMap3D() {
     buildMarkers(map3d, businesses, chosenBiz, ownedIds);
     console.log("[3D] markers built");
 
-    /* After map and markers are built, center on first business */
+    /* After map and markers are built, select + center on nearest business */
     setTimeout(() => {
       if (businesses.length > 0) {
         const b = businesses[0];
+        setChosenBiz(b);
         map3d.setAttribute("center", `${b.lat},${b.lng},100`);
         map3d.setAttribute("range", "800");
         map3d.setAttribute("tilt", "60");
@@ -669,14 +670,20 @@ export default function ResidentMap3D() {
     }
   }, [chosenBiz, ownedIds, businesses, loading]);
 
-  /* ── Category filter ── */
+  /* ── Category filter — hide markers + auto-select nearest visible ── */
   useEffect(() => {
     markersRef.current.forEach((marker, bizId) => {
       const biz = businesses.find((b) => b.id === bizId);
       const visible =
         activeCat === -1 || !biz || catMatchesBiz(biz.category, activeCat);
-      marker.style.display = visible ? "" : "none";
+      marker.hidden = !visible;
     });
+    /* Auto-select nearest visible merchant when filter changes */
+    const visible =
+      activeCat === -1
+        ? sorted
+        : sorted.filter((b) => catMatchesBiz(b.category, activeCat));
+    if (visible.length > 0) setChosenBiz(visible[0]);
   }, [activeCat, businesses]);
 
   /* ── Cancel position loop on unmount ── */
