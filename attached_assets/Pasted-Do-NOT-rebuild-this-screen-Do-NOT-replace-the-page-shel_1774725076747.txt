@@ -1,0 +1,88 @@
+Do NOT rebuild this screen.
+Do NOT replace the page shell.
+Do NOT simplify, restyle, or remove any existing HUD / top bar / bottom nav / bottom action panel.
+Do NOT touch layout unless required for native pin hookup.
+
+We are keeping the current UI exactly as-is.
+
+GOAL
+Use the existing photorealistic gmp-map-3d map as the visual layer and use ONLY native Google 3D markers/pins for merchants.
+All rich game styling must stay in the existing bottom panel/card area.
+No more custom HTML markers.
+No overlay marker system.
+No requestAnimationFrame projection loop.
+No fake camera math.
+
+CRITICAL RULES
+1. Preserve the existing UI structure and styling.
+2. Preserve the existing top HUD exactly.
+3. Preserve the existing category strip exactly.
+4. Preserve the existing bottom merchant/action card exactly.
+5. Preserve current spacing, gradients, fonts, colors, buttons, badges, and glassmorphism styling.
+6. Change only the marker implementation and selection wiring.
+7. If a piece of old marker code is removed, do not remove or disturb unrelated UI code.
+
+IMPLEMENTATION PLAN
+
+A. REMOVE ONLY THE BROKEN MARKER EXPERIMENTS
+- Remove custom HTML marker rendering
+- Remove overlay marker DOM generation
+- Remove RAF marker positioning loop
+- Remove manual lat/lng -> screen projection math
+- Remove any marker code that depends on #ff-overlay for positioning
+- Keep any non-marker overlays that are still used by the UI
+
+B. USE NATIVE 3D MARKERS ONLY
+- For each merchant/business, create a native Google 3D marker/pin attached to its real lat/lng
+- Keep markers simple and stable
+- No custom HTML inside markers
+- Markers should be clickable/tappable
+- Clicking a marker must set that merchant as the selected merchant in React state
+
+C. KEEP THE CURRENT BOTTOM PANEL AS THE MAIN GAME CARD
+When a merchant is selected, update the existing bottom panel with:
+- large coin value
+- merchant name
+- category icon + category label
+- reward text
+- distance
+- rare / owned / bonus badge if applicable
+- current set progress bars
+- existing green CTA button
+
+Do not redesign the bottom panel from scratch.
+Use the existing bottom panel and enrich its data if needed.
+
+D. SELECTION BEHAVIOR
+- Default selected merchant = nearest merchant, or first available merchant if nearest is not available
+- Clicking a native 3D marker updates selected merchant
+- Changing category filter updates visible merchants and selected merchant
+- If the selected merchant is filtered out, select the first visible merchant
+- The map may optionally center/fly to the selected merchant, but do not overdo animations
+
+E. CTA BEHAVIOR
+- Keep the existing green button styling
+- Button should open Google Maps directions to the selected merchant
+- If no merchant is selected, disable button gracefully
+
+F. QA / SAFETY
+Before finishing:
+- verify top HUD still looks identical
+- verify category strip still looks identical
+- verify bottom action area still looks identical
+- verify no UI layer disappeared
+- verify map still renders
+- verify native markers appear
+- verify selecting a marker updates the bottom panel
+- verify there is no overlay drift because there is no custom overlay marker system anymore
+
+SUCCESS CRITERIA
+Ship the same current screen, same premium UI, same layout — but with:
+- stable native 3D pins
+- correct merchant selection
+- bottom panel doing all the rich game/design work
+
+IMPORTANT
+This is a surgical refactor, not a redesign.
+Preserve the existing UI.
+Only replace the marker system and its selection wiring.

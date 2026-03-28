@@ -192,9 +192,14 @@ const css = `
 .ff-action{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:14px 16px 26px}
 .ff-action-info{flex:1;min-width:0}
 .ff-action-val{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}
-.ff-action-coins{font-size:28px;font-weight:900;color:#fefefd;line-height:1}
-.ff-action-cat{font-size:18px;font-weight:700;color:rgba(254,254,253,0.7);line-height:1}
-.ff-action-meta{font-size:12px;color:rgba(255,255,255,0.4);margin-bottom:10px}
+.ff-action-coins{font-size:28px;font-weight:900;color:#fefefd;line-height:1;flex-shrink:0}
+.ff-biz-name{font-size:18px;font-weight:800;color:#fefefd;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1}
+.ff-badge{font-size:9px;font-weight:800;letter-spacing:1px;padding:3px 8px;border-radius:20px;flex-shrink:0;text-transform:uppercase;line-height:1.4}
+.ff-badge-rare{background:rgba(244,63,94,0.15);color:#f43f5e;border:1px solid rgba(244,63,94,0.4)}
+.ff-badge-owned{background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.4)}
+.ff-badge-bonus{background:rgba(251,191,36,0.15);color:#fbbf24;border:1px solid rgba(251,191,36,0.4)}
+.ff-action-cat-row{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:rgba(254,254,253,0.55);margin-bottom:6px}
+.ff-action-meta{font-size:12px;color:rgba(255,255,255,0.4);margin-bottom:8px}
 .ff-set-progress{display:flex;flex-direction:column;gap:4px}
 .ff-set-label{font-size:9px;color:#ffbe3b;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;border-bottom:1px solid rgba(255,190,59,0.4);padding-bottom:2px;width:fit-content}
 .ff-set-bars{display:flex;gap:4px;margin-top:2px}
@@ -679,6 +684,12 @@ export default function ResidentMap3D() {
 
   /* ── derived render values ── */
   const chosen = chosenBiz ?? sorted[0] ?? null;
+  const isRareBiz  = (chosen?.coins ?? 0) >= 40;
+  const isOwnedBiz = chosen ? ownedIds.has(chosen.id) : false;
+  const hasBonusBiz = (chosen?.coins ?? 0) >= 25 && !isRareBiz;
+  const chosenCatIcon = CATEGORIES.find(c =>
+    c.keywords.some(k => (chosen?.category ?? "").toLowerCase().includes(k))
+  )?.icon ?? chosen?.icon ?? "🏪";
   const isSetCompleter =
     chosen && setSize > 0 && (setProgress + 1) % setSize === 0;
   const showUI = !loading && !noKey && !mapError;
@@ -959,18 +970,26 @@ export default function ResidentMap3D() {
           </div>
           <div className="ff-action">
             <div className="ff-action-info">
-              <div className="ff-action-val">
+              {/* Row 1 — coins + name + badge */}
+              <div className="ff-action-val" style={{ alignItems: "center" }}>
                 <span className="ff-action-coins">+{chosen.coins}🪙</span>
-                <span style={{ color: "rgba(255,255,255,0.3)", fontSize: 22 }}>
-                  •
-                </span>
-                <span className="ff-action-cat">
-                  {chosen.category || "Location"}
-                </span>
+                <span className="ff-biz-name" data-testid="text-biz-name">{chosen.name}</span>
+                {isRareBiz  && <span className="ff-badge ff-badge-rare">RARE</span>}
+                {isOwnedBiz && <span className="ff-badge ff-badge-owned">✓ Owned</span>}
+                {!isRareBiz && !isOwnedBiz && hasBonusBiz && (
+                  <span className="ff-badge ff-badge-bonus">⚡ Bonus</span>
+                )}
               </div>
+              {/* Row 2 — category icon + label */}
+              <div className="ff-action-cat-row" data-testid="text-biz-cat">
+                <span>{chosenCatIcon}</span>
+                <span>{chosen.category || "Location"}</span>
+              </div>
+              {/* Row 3 — reward + distance */}
               <div className="ff-action-meta">
+                {chosen.rewardText && <span>{chosen.rewardText}</span>}
+                {chosen.rewardText && chosen.distanceM != null && " · "}
                 {fmtD(chosen.distanceM)}
-                {chosen.rewardText && ` · ${chosen.rewardText}`}
               </div>
               {isSetCompleter && (
                 <div className="ff-set-progress">
