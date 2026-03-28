@@ -197,8 +197,59 @@ const css = `
 .gmnoprint,.gm-bundled-control,.gm-style-cc,.gm-svpc{display:none!important}
 `;
 
-const MAPS_API_URL = (key: string) =>
-  `https://maps.googleapis.com/maps/api/js?key=${key}&loading=async&libraries=maps3d`;
+function ensureGoogleMapsLoaded(apiKey: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (window.google?.maps?.importLibrary) {
+      resolve();
+      return;
+    }
+
+    const existing = document.getElementById("ff-gmaps-bootstrap");
+    if (existing) {
+      const check = window.setInterval(() => {
+        if (window.google?.maps?.importLibrary) {
+          window.clearInterval(check);
+          resolve();
+        }
+      }, 100);
+      setTimeout(() => {
+        window.clearInterval(check);
+        reject(new Error("Google Maps bootstrap loader timed out"));
+      }, 10000);
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.id = "ff-gmaps-bootstrap";
+    script.text = `
+      (g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;
+      b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,
+      u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));
+      e.set("libraries",[...r]+"");
+      for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);
+      e.set("callback",c+".maps."+q);
+      a.src=\`https://maps.\${c}apis.com/maps/api/js?\`+e;
+      d[q]=f;
+      a.onerror=()=>h=n(Error(p+" could not load."));
+      m.head.append(a)}));
+      d[l]?console.warn(p+" only loads once. Ignoring:",g):
+      d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})
+      ({ key: "${apiKey}", v: "beta" });
+    `;
+    document.head.appendChild(script);
+
+    const check = window.setInterval(() => {
+      if (window.google?.maps?.importLibrary) {
+        window.clearInterval(check);
+        resolve();
+      }
+    }, 100);
+    setTimeout(() => {
+      window.clearInterval(check);
+      reject(new Error("Google Maps bootstrap loader timed out"));
+    }, 10000);
+  });
+}
 
 export default function ResidentMap3D() {
   const mapDivRef = useRef<HTMLDivElement>(null);
@@ -379,6 +430,7 @@ export default function ResidentMap3D() {
       mapDivRef.current.innerHTML = "";
 
       const map3d = new Map3DElement();
+      map3d.mode = "HYBRID";
       map3d.center = { lat: userPos.lat, lng: userPos.lng, altitude: 0 };
       map3d.range = 700;
       map3d.tilt = 67.5;
