@@ -182,8 +182,8 @@ const css = `
 .ff-set-top{background:#edf2f7;color:#16233f;font-weight:900;font-size:18px;text-align:center;padding:10px;border-radius:14px 14px 0 0;border:1px solid #d7dce5}
 .ff-set-bot{background:#16233f;color:#fff;text-align:center;padding:10px 14px 12px;border-radius:0 0 14px 14px;border:1px solid rgba(255,255,255,0.1);border-top:none}
 .ff-set-bonus{color:#ffbe3b;font-weight:900;font-size:17px;letter-spacing:1px;margin-top:3px}
-.ff-bottom{position:fixed;bottom:0;left:0;right:0;z-index:80;background:rgba(7,10,20,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid rgba(255,255,255,0.08)}
-.ff-cats{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:10px 12px 8px;border-bottom:1px solid rgba(255,255,255,0.07);background:rgba(5,8,20,0.96)}
+.ff-bottom{position:fixed;bottom:0;left:0;right:0;z-index:80;background:transparent;padding:0 12px 16px;display:flex;flex-direction:column;gap:10px}
+.ff-cats{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:10px 12px 8px;background:rgba(5,8,20,0.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.08);border-radius:18px;max-width:820px;margin:0 auto;width:100%;box-shadow:0 4px 24px rgba(0,0,0,0.3)}
 .ff-cat{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;opacity:0.72;transition:opacity 0.18s,transform 0.18s}
 .ff-cat:hover{opacity:0.9;transform:translateY(-1px)}
 .ff-cat.active{opacity:1;transform:translateY(-1px)}
@@ -191,28 +191,28 @@ const css = `
 .ff-cat.active .ff-cat-ic{background:rgba(251,191,36,0.2);border-color:rgba(251,191,36,0.7);box-shadow:0 0 14px rgba(251,191,36,0.4)}
 .ff-cat-lbl{font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:rgba(255,255,255,0.62)}
 .ff-cat.active .ff-cat-lbl{color:#f59e0b}
-.ff-merchant-card{padding:14px 16px 18px;display:flex;flex-direction:row;align-items:center;gap:12px}
-.ff-mc-row1{display:flex;align-items:center;gap:10px;margin-bottom:4px}
-.ff-mc-coins{font-size:32px;font-weight:900;line-height:1;flex-shrink:0}
-.ff-mc-coin-icon{font-size:22px;flex-shrink:0}
-.ff-mc-name{font-size:20px;font-weight:800;color:#fefefd;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1}
-.ff-badge{font-size:9px;font-weight:800;letter-spacing:1px;padding:4px 10px;border-radius:20px;flex-shrink:0;text-transform:uppercase;line-height:1.4}
-.ff-badge-rare{background:rgba(244,63,94,0.18);color:#f43f5e;border:1px solid rgba(244,63,94,0.5)}
-.ff-badge-owned{background:rgba(59,130,246,0.18);color:#60a5fa;border:1px solid rgba(59,130,246,0.5)}
-.ff-badge-bonus{background:rgba(251,191,36,0.18);color:#fbbf24;border:1px solid rgba(251,191,36,0.5)}
-.ff-mc-row2{display:flex;align-items:center;gap:8px;margin-bottom:3px}
-.ff-mc-cat{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:700;color:rgba(254,254,253,0.55)}
-.ff-mc-row3{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.ff-merchant-card{padding:16px 18px 18px;display:flex;flex-direction:column;align-items:stretch;gap:8px;background:rgba(9,12,26,0.92);border:1px solid rgba(255,255,255,0.12);border-radius:20px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);max-width:820px;margin:0 auto;width:100%;box-shadow:0 -4px 40px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.06)}
+.ff-mc-row1{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
+.ff-mc-coins{font-size:48px;font-weight:900;line-height:0.9;flex-shrink:0;letter-spacing:-1px}
+.ff-mc-coin-icon{font-size:26px;flex-shrink:0;margin-top:4px}
+.ff-mc-name{font-size:22px;font-weight:800;color:#fefefd;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1}
+.ff-badge{font-size:10px;font-weight:800;letter-spacing:1px;padding:5px 12px;border-radius:20px;flex-shrink:0;text-transform:uppercase;line-height:1.4}
+.ff-badge-rare{background:rgba(244,63,94,0.2);color:#f43f5e;border:1px solid rgba(244,63,94,0.55)}
+.ff-badge-owned{background:rgba(59,130,246,0.2);color:#60a5fa;border:1px solid rgba(59,130,246,0.55)}
+.ff-badge-bonus{background:rgba(251,191,36,0.2);color:#fbbf24;border:1px solid rgba(251,191,36,0.55)}
+.ff-mc-row2{display:flex;align-items:center;gap:8px;padding-top:2px;border-top:1px solid rgba(255,255,255,0.06)}
+.ff-mc-cat{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:rgba(254,254,253,0.55)}
+.ff-mc-row3{display:flex;align-items:center;justify-content:space-between}
 .ff-mc-reward{font-size:13px;color:rgba(255,255,255,0.45);flex:1}
-.ff-mc-dist{font-size:13px;font-weight:700;color:rgba(255,255,255,0.5)}
-.ff-set-progress{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
-.ff-set-label{font-size:9px;color:#ffbe3b;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:4px}
+.ff-mc-dist{font-size:14px;font-weight:800;color:rgba(255,255,255,0.65)}
+.ff-set-progress{display:flex;flex-direction:column;gap:5px;padding-top:2px;border-top:1px solid rgba(255,255,255,0.06)}
+.ff-set-label{font-size:9px;color:#ffbe3b;font-weight:800;text-transform:uppercase;letter-spacing:1.5px}
 .ff-set-bars{display:flex;gap:5px}
-.ff-set-bar{height:6px;flex:1;border-radius:3px}
-.ff-go-btn{flex-shrink:0;width:auto;min-width:160px;background:linear-gradient(to bottom,#3ecf6e,#1a8f45);color:#fff;font-weight:900;font-size:16px;padding:13px 20px;border-radius:14px;border:none;border-bottom:4px solid #126630;box-shadow:0 8px 24px -6px rgba(26,143,69,0.7);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform 0.13s;font-family:inherit;text-decoration:none;white-space:nowrap}
+.ff-set-bar{height:7px;flex:1;border-radius:4px}
+.ff-go-btn{width:100%;background:linear-gradient(to bottom,#3ecf6e,#1a8f45);color:#fff;font-weight:900;font-size:18px;padding:16px 20px;border-radius:16px;border:none;border-bottom:4px solid #126630;box-shadow:0 8px 28px -6px rgba(26,143,69,0.75);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform 0.13s;font-family:inherit;text-decoration:none;white-space:nowrap;margin-top:4px}
 .ff-go-btn:active{transform:scale(0.97)}
 .ff-go-btn:disabled{opacity:0.5;cursor:not-allowed}
-.ff-bottom-pad{padding:0 16px 16px}
+.ff-bottom-pad{display:none}
 .ff-action{display:none}.ff-action-info{display:none}.ff-action-val{display:none}.ff-action-coins{display:none}.ff-action-cat{display:none}.ff-action-meta{display:none}
 .ff-scanner-modal{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.9);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
 .ff-scanner-inner{width:100%;max-width:380px}
@@ -692,8 +692,6 @@ export default function ResidentMap3D() {
 
       {/* Map container — always in DOM so gmp-map-3d can attach */}
       <div id="ff3d-map" ref={mapDivRef} />
-      {/* Transparent HTML overlay for perspective-projected marker pins */}
-      <div id="ff-overlay" />
 
       {showUI && <div className="ff3d-atmo" />}
       {showUI && <div className="ff3d-vignette" />}
@@ -961,62 +959,59 @@ export default function ResidentMap3D() {
             ))}
           </div>
 
-          {/* Merchant card — info left, button right */}
+          {/* Merchant card — vertical stacked hero */}
           <div className="ff-merchant-card">
-            {/* Info column — flex:1 */}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              {/* Row 1: coins + name + badge */}
-              <div className="ff-mc-row1">
-                <span className="ff-mc-coins" style={{ color: isRareBiz ? "#f43f5e" : isOwnedBiz ? "#60a5fa" : "#fbbf24" }}>
-                  +{chosen.coins}
-                </span>
-                <span className="ff-mc-coin-icon">🪙</span>
-                <span className="ff-mc-name" data-testid="text-biz-name">{chosen.name}</span>
-                {isRareBiz  && <span className="ff-badge ff-badge-rare">RARE</span>}
-                {isOwnedBiz && <span className="ff-badge ff-badge-owned">✓ Owned</span>}
-                {!isRareBiz && !isOwnedBiz && hasBonusBiz && (
-                  <span className="ff-badge ff-badge-bonus">⚡ Bonus</span>
-                )}
-              </div>
-
-              {/* Row 2: category icon + label */}
-              <div className="ff-mc-row2" data-testid="text-biz-cat">
-                <div className="ff-mc-cat">
-                  <span>{chosenCatIcon}</span>
-                  <span>{chosen.category || "Location"}</span>
-                </div>
-              </div>
-
-              {/* Row 3: reward text + distance */}
-              <div className="ff-mc-row3">
-                <span className="ff-mc-reward">{chosen.rewardText || "Claim reward"}</span>
-                <span className="ff-mc-dist">{fmtD(chosen.distanceM)}</span>
-              </div>
-
-              {/* Set progress bars */}
-              {(isSetCompleter || setProgress > 0) && (
-                <div className="ff-set-progress">
-                  {isSetCompleter && <div className="ff-set-label">Completes your set</div>}
-                  <div className="ff-set-bars">
-                    {Array.from({ length: setSize }).map((_, i) => (
-                      <div
-                        key={i}
-                        className="ff-set-bar"
-                        style={{
-                          background: i < setProgress
-                            ? "#fbbf24"
-                            : i === setProgress && isSetCompleter
-                              ? "#fde68a"
-                              : "rgba(255,255,255,0.1)",
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
+            {/* Row 1: coins + coin icon + merchant name + badge */}
+            <div className="ff-mc-row1">
+              <span className="ff-mc-coins" style={{ color: isRareBiz ? "#f43f5e" : isOwnedBiz ? "#60a5fa" : "#fbbf24" }}>
+                +{chosen.coins}
+              </span>
+              <span className="ff-mc-coin-icon">🪙</span>
+              <span className="ff-mc-name" data-testid="text-biz-name">{chosen.name}</span>
+              {isRareBiz  && <span className="ff-badge ff-badge-rare">RARE</span>}
+              {isOwnedBiz && <span className="ff-badge ff-badge-owned">✓ Owned</span>}
+              {!isRareBiz && !isOwnedBiz && hasBonusBiz && (
+                <span className="ff-badge ff-badge-bonus">⚡ Bonus</span>
               )}
             </div>
 
-            {/* Go There button — right side */}
+            {/* Row 2: category icon + label */}
+            <div className="ff-mc-row2" data-testid="text-biz-cat">
+              <div className="ff-mc-cat">
+                <span>{chosenCatIcon}</span>
+                <span>{chosen.category || "Location"}</span>
+              </div>
+            </div>
+
+            {/* Row 3: reward text + distance */}
+            <div className="ff-mc-row3">
+              <span className="ff-mc-reward">{chosen.rewardText || "Claim reward"}</span>
+              <span className="ff-mc-dist">{fmtD(chosen.distanceM)}</span>
+            </div>
+
+            {/* Row 4: set progress bar (full width) */}
+            {(isSetCompleter || setProgress > 0) && (
+              <div className="ff-set-progress">
+                {isSetCompleter && <div className="ff-set-label">Completes your set</div>}
+                <div className="ff-set-bars">
+                  {Array.from({ length: setSize }).map((_, i) => (
+                    <div
+                      key={i}
+                      className="ff-set-bar"
+                      style={{
+                        background: i < setProgress
+                          ? "#fbbf24"
+                          : i === setProgress && isSetCompleter
+                            ? "#fde68a"
+                            : "rgba(255,255,255,0.1)",
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Row 5: full-width Go There CTA */}
             {isDemo ? (
               <button
                 className="ff-go-btn"
@@ -1024,7 +1019,7 @@ export default function ResidentMap3D() {
                 disabled={simulating}
                 data-testid="button-go-there"
               >
-                <span style={{ fontSize: 18 }}>{simulating ? "⏳" : "⚡"}</span>
+                <span style={{ fontSize: 20 }}>{simulating ? "⏳" : "⚡"}</span>
                 <span>{simulating ? "Scanning…" : "Simulate"}</span>
               </button>
             ) : (
@@ -1035,7 +1030,7 @@ export default function ResidentMap3D() {
                 rel="noreferrer"
                 data-testid="button-go-there"
               >
-                <span style={{ fontSize: 18 }}>→</span>
+                <span style={{ fontSize: 20 }}>→</span>
                 <span>Go There</span>
               </a>
             )}
