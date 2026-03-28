@@ -298,10 +298,22 @@ export default function ResidentMap3D() {
       }
     }, 12000);
 
-    const existingScript = document.getElementById("ff-gmap-script");
-
     const handleLoad = async () => {
-      console.log("[3D] script loaded");
+      console.log("[3D] script loaded / handleLoad fired");
+      console.log("[3D] window.google =", window.google);
+      console.log("[3D] window.google.maps =", window.google?.maps);
+      console.log("[3D] typeof importLibrary =", typeof window.google?.maps?.importLibrary);
+
+      if (!window.google?.maps?.importLibrary) {
+        setMapError(
+          "Google Maps loaded without importLibrary(). Another script or version is conflicting. " +
+          "Try a hard refresh (Ctrl+Shift+R)."
+        );
+        setLoading(false);
+        window.clearTimeout(timeoutId);
+        return;
+      }
+
       try {
         await buildMap(apiKey);
       } finally {
@@ -316,20 +328,34 @@ export default function ResidentMap3D() {
       window.clearTimeout(timeoutId);
     };
 
+    /* -- existing script check -- */
+    const existingScript = document.getElementById("ff-gmap-script");
+
     if (existingScript) {
-      if (window.google?.maps) {
+      if (window.google?.maps && !window.google.maps.importLibrary) {
+        // Legacy version already loaded — remove ours and re-inject the async one
+        console.warn("[3D] Existing Maps loaded WITHOUT importLibrary — removing stale script, re-injecting async loader");
+        existingScript.remove();
+        // fall through to fresh inject below
+      } else if (window.google?.maps?.importLibrary) {
+        // Already loaded correctly
+        console.log("[3D] Maps already loaded with importLibrary — calling handleLoad directly");
         handleLoad();
         return () => window.clearTimeout(timeoutId);
+      } else {
+        // Script tag is in DOM but hasn't finished loading yet
+        console.log("[3D] Script in DOM but not yet loaded — attaching listeners");
+        existingScript.addEventListener("load", handleLoad, { once: true });
+        existingScript.addEventListener("error", handleError, { once: true });
+        return () => window.clearTimeout(timeoutId);
       }
-      existingScript.addEventListener("load", handleLoad, { once: true });
-      existingScript.addEventListener("error", handleError, { once: true });
-      return () => window.clearTimeout(timeoutId);
     }
 
-    console.log("[3D] injecting script");
+    const scriptSrc = MAPS_API_URL(apiKey);
+    console.log("[3D] injecting script:", scriptSrc);
     const script = document.createElement("script");
     script.id = "ff-gmap-script";
-    script.src = MAPS_API_URL(apiKey);
+    script.src = scriptSrc;
     script.defer = true;
     script.onload = handleLoad;
     script.onerror = handleError;
@@ -429,7 +455,7 @@ export default function ResidentMap3D() {
     const map3d = mapRef.current;
     if (!map3d || loading) return;
     const google = window.google;
-    if (!google?.maps) return;
+    if (!google?.maps?.importLibrary) return;
     google.maps.importLibrary("maps3d").then(({ Marker3DElement, AltitudeMode }: any) => {
       buildMarkers(map3d, Marker3DElement, AltitudeMode, businesses, chosenBiz, ownedIds);
     });
