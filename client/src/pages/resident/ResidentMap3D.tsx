@@ -1,11 +1,17 @@
 /**
- * ResidentMap3D — FlyerFi Hunt Mode with Google Photorealistic 3D Tiles
- * Identical overlay to ResidentMap but Cesium replaces Leaflet as the base map.
+ * ResidentMap3D — FlyerFi Hunt Mode
+ * Google Maps JS API Map3DElement (maps3d beta) with Places-integrated basemap.
+ * Same FlyerFi overlay as the 2D map.
  */
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import jsQR from "jsqr";
 
-declare global { interface Window { Cesium: any } }
+declare global {
+  interface Window {
+    google: any;
+    __ffMap3DInit?: () => void;
+  }
+}
 
 /* ── types ─────────────────────────────────────────────────────────── */
 interface Business {
@@ -21,64 +27,53 @@ interface ScanResult {
 }
 type Tier = "primary" | "secondary" | "tertiary";
 
-/* ── palette (same as 2D map) ───────────────────────────────────────── */
+/* ── palette ─────────────────────────────────────────────────────── */
 function bizPalette(cat: string, owned: boolean) {
-  if (owned) return { top: "#1e3a8a", bot: "#3b82f6", txt: "#fff", ptr: "#3b82f6" };
+  if (owned) return { top: "#1e3a8a", bot: "#3b82f6", txt: "#fff", ptr: "#3b82f6", bg: "#1e40af" };
   const c = cat?.toLowerCase() ?? "";
   if (c.includes("food") || c.includes("restaurant") || c.includes("cafe"))
-    return { top: "#92400e", bot: "#fbbf24", txt: "#78350f", ptr: "#fbbf24" };
+    return { top: "#92400e", bot: "#fbbf24", txt: "#78350f", ptr: "#fbbf24", bg: "#92400e" };
   if (c.includes("fit") || c.includes("yoga") || c.includes("gym") || c.includes("wellness"))
-    return { top: "#5b21b6", bot: "#c4b5fd", txt: "#4c1d95", ptr: "#c4b5fd" };
+    return { top: "#5b21b6", bot: "#c4b5fd", txt: "#4c1d95", ptr: "#c4b5fd", bg: "#5b21b6" };
   if (c.includes("entertain") || c.includes("social") || c.includes("bar") || c.includes("music"))
-    return { top: "#1e40af", bot: "#93c5fd", txt: "#1e3a8a", ptr: "#93c5fd" };
+    return { top: "#1e40af", bot: "#93c5fd", txt: "#1e3a8a", ptr: "#93c5fd", bg: "#1e40af" };
   if (c.includes("retail") || c.includes("shop") || c.includes("style") || c.includes("fashion"))
-    return { top: "#065f46", bot: "#6ee7b7", txt: "#064e3b", ptr: "#6ee7b7" };
-  return { top: "#854d0e", bot: "#fde68a", txt: "#713f12", ptr: "#fde68a" };
+    return { top: "#065f46", bot: "#6ee7b7", txt: "#064e3b", ptr: "#6ee7b7", bg: "#065f46" };
+  return { top: "#854d0e", bot: "#fde68a", txt: "#713f12", ptr: "#fde68a", bg: "#92400e" };
 }
 
-/* ── canvas marker (Cesium billboard replacement for HTML divIcon) ─── */
-function makeBillboardCanvas(biz: Business, tier: Tier, owned: boolean): string {
+/* ── canvas marker image for Google Maps markers ─────────────────── */
+function makeMarkerImage(biz: Business, tier: Tier, owned: boolean): string {
   const pal = bizPalette(biz.category, owned);
   const s = tier === "primary" ? 1 : tier === "secondary" ? 0.88 : 0.72;
   const W = Math.round(96 * s), topH = Math.round(24 * s), botH = Math.round(26 * s), ptrH = 9;
   const H = topH + botH + ptrH;
-  const c = document.createElement("canvas");
-  c.width = W; c.height = H;
-  const ctx = c.getContext("2d")!;
-  ctx.globalAlpha = tier === "tertiary" ? 0.52 : tier === "secondary" ? 0.84 : 1;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d")!;
+  ctx.globalAlpha = tier === "tertiary" ? 0.55 : 1;
 
-  /* top bar */
+  const r = 6 * s;
   ctx.fillStyle = pal.top;
   ctx.beginPath();
-  const r = 6 * s;
   ctx.moveTo(r, 0); ctx.lineTo(W - r, 0); ctx.arcTo(W, 0, W, r, r);
-  ctx.lineTo(W, topH); ctx.lineTo(0, topH); ctx.arcTo(0, 0, r, 0, r);
-  ctx.closePath(); ctx.fill();
+  ctx.lineTo(W, topH); ctx.lineTo(0, topH); ctx.arcTo(0, 0, r, 0, r); ctx.closePath(); ctx.fill();
 
-  /* coin label */
-  ctx.globalAlpha = 1;
   ctx.fillStyle = "#fff";
   ctx.font = `900 ${Math.round(13 * s)}px Inter,sans-serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const coinLabel = owned ? `✓ ${biz.coins}` : `${biz.coins}🪙`;
-  ctx.fillText(coinLabel, W / 2, topH / 2);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(owned ? `✓ ${biz.coins}` : `${biz.coins}🪙`, W / 2, topH / 2);
 
-  /* bottom bar */
   ctx.fillStyle = pal.bot;
   ctx.beginPath();
   ctx.moveTo(0, topH); ctx.lineTo(W, topH);
   ctx.lineTo(W, topH + botH - r); ctx.arcTo(W, topH + botH, W - r, topH + botH, r);
-  ctx.lineTo(r, topH + botH); ctx.arcTo(0, topH + botH, 0, topH + botH - r, r);
-  ctx.closePath(); ctx.fill();
+  ctx.lineTo(r, topH + botH); ctx.arcTo(0, topH + botH, 0, topH + botH - r, r); ctx.closePath(); ctx.fill();
 
-  /* name / owned */
   ctx.fillStyle = pal.txt;
   ctx.font = `800 ${Math.round(10 * s)}px Inter,sans-serif`;
-  const label = owned ? "✓ Owned" : biz.name.slice(0, 13);
-  ctx.fillText(label, W / 2, topH + botH / 2);
+  ctx.fillText(owned ? "✓ Owned" : biz.name.slice(0, 13), W / 2, topH + botH / 2);
 
-  /* pointer triangle */
   ctx.fillStyle = pal.ptr;
   ctx.beginPath();
   ctx.moveTo(W / 2 - 8 * s, topH + botH);
@@ -86,18 +81,7 @@ function makeBillboardCanvas(biz: Business, tier: Tier, owned: boolean): string 
   ctx.lineTo(W / 2 + 8 * s, topH + botH);
   ctx.closePath(); ctx.fill();
 
-  /* primary glow ring */
-  if (tier === "primary" && !owned) {
-    ctx.globalAlpha = 0.3;
-    ctx.strokeStyle = pal.bot;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect?.(-5, -5, W + 10, H + 10, 10) ?? ctx.rect(-5, -5, W + 10, H + 10);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  }
-
-  return c.toDataURL();
+  return cv.toDataURL();
 }
 
 /* ── categories ─────────────────────────────────────────────────────── */
@@ -109,121 +93,117 @@ const CATEGORIES = [
   { icon: "👕", label: "Style",   keywords: ["style","fashion","retail","clothing","shop","boutique"] },
   { icon: "🎉", label: "Social",  keywords: ["social","entertainment","bar","music","club","event","fitness","gym","yoga","wellness"] },
 ];
-function catMatchesBiz(cat: string, catIdx: number): boolean {
+function catMatchesBiz(cat: string, idx: number) {
   if (!cat || cat === "any") return true;
-  return CATEGORIES[catIdx].keywords.some(k => cat.toLowerCase().includes(k));
+  return CATEGORIES[idx].keywords.some(k => cat.toLowerCase().includes(k));
 }
-
 function getDeviceId() {
   let id = localStorage.getItem("ff_device_id");
   if (!id) { id = "dev_" + Math.random().toString(36).slice(2); localStorage.setItem("ff_device_id", id); }
   return id;
 }
-function loadOwnedIds() { try { return new Set<string>(JSON.parse(localStorage.getItem("ff_owned") || "[]")); } catch { return new Set<string>(); } }
+function loadOwnedIds() {
+  try { return new Set<string>(JSON.parse(localStorage.getItem("ff_owned") || "[]")); } catch { return new Set<string>(); }
+}
 
-const CESIUM_VER = "1.118";
-const CESIUM_BASE = `https://cesium.com/downloads/cesiumjs/releases/${CESIUM_VER}/Build/Cesium`;
-
-/* ── shared CSS (identical to 2D map) ──────────────────────────────── */
+/* ── CSS ─────────────────────────────────────────────────────────── */
 const css = `
-@keyframes ptPulse { 0%{transform:scale(0.8);opacity:0.8} 100%{transform:scale(1.9);opacity:0} }
 @keyframes ffPop { from{transform:scale(0.85);opacity:0} to{transform:scale(1);opacity:1} }
 @keyframes ldGlow { from{box-shadow:0 0 28px rgba(59,130,246,0.35)} to{box-shadow:0 0 48px rgba(139,92,246,0.45)} }
 @keyframes setSlide { from{transform:translateY(-100%);opacity:0} to{transform:translateY(0);opacity:1} }
-:root { --ink:#07080e; --brand:#3b82f6; --gold:#f59e0b }
-.ff3d-root { position:fixed;inset:0;background:#07080e;font-family:'Inter','DM Sans',sans-serif;color:rgba(255,255,255,0.92);overflow:hidden }
-#ff3d-cesium { position:fixed;inset:0;z-index:1 }
-.ff3d-atmo {
-  position:fixed;inset:0;z-index:2;pointer-events:none;
-  background:
-    linear-gradient(to bottom,rgba(4,8,18,0.42) 0%,rgba(4,8,18,0.18) 18%,rgba(4,8,18,0.24) 50%,rgba(4,8,18,0.40) 100%),
-    radial-gradient(ellipse at 50% 60%,rgba(8,12,24,0.00) 32%,rgba(8,12,24,0.26) 72%,rgba(8,12,24,0.48) 100%)
-}
-.ff3d-vignette { position:fixed;inset:0;z-index:3;pointer-events:none;box-shadow:inset 0 0 180px rgba(3,6,14,0.65),inset 0 0 80px rgba(3,6,14,0.4) }
+:root{--brand:#3b82f6;--gold:#f59e0b}
+.ff3d-root{position:fixed;inset:0;background:#07080e;font-family:'Inter',sans-serif;color:rgba(255,255,255,0.92);overflow:hidden}
+#ff3d-map{position:fixed;inset:0;z-index:1}
+#ff3d-map gmp-map-3d{width:100%;height:100%;display:block}
+.ff3d-vignette{position:fixed;inset:0;z-index:3;pointer-events:none;box-shadow:inset 0 0 180px rgba(3,6,14,0.55),inset 0 0 80px rgba(3,6,14,0.35)}
+.ff3d-atmo{position:fixed;inset:0;z-index:2;pointer-events:none;background:linear-gradient(to bottom,rgba(4,8,18,0.38) 0%,rgba(4,8,18,0.0) 20%,rgba(4,8,18,0.0) 65%,rgba(4,8,18,0.38) 100%)}
 
-/* TOP HUD */
-.ff-hud { position:fixed;top:0;left:0;right:0;z-index:80;background:rgba(7,10,20,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,0.08) }
-.ff-hud-row { display:flex;align-items:center;justify-content:space-between;padding:10px 14px 10px }
-.ff-hud-drop { display:flex;align-items:center;gap:7px;background:#7c3d0f;padding:6px 12px;border-radius:6px;border:1px solid rgba(251,191,36,0.25) }
-.ff-hud-drop-val { color:#ffd166;font-weight:900;font-size:16px;line-height:1 }
-.ff-hud-drop-timer { color:#fde68a;font-weight:700;font-size:10px;opacity:0.75 }
-.ff-hud-bal { display:flex;flex-direction:column;align-items:center }
-.ff-hud-bal-lbl { font-size:9px;color:rgba(255,255,255,0.4);font-weight:600;letter-spacing:0.8px;text-transform:uppercase }
-.ff-hud-bal-val { font-size:20px;font-weight:800;color:#fefefd;line-height:1.1 }
-.ff-hud-set { display:flex;flex-direction:column;align-items:flex-end;padding-left:14px;border-left:1px solid rgba(255,255,255,0.1) }
-.ff-hud-set-lbl { font-size:9px;color:rgba(255,255,255,0.4);font-weight:600;letter-spacing:0.8px;text-transform:uppercase }
-.ff-hud-set-val { font-size:20px;font-weight:800;color:#fefefd;line-height:1.1 }
-.ff-qa-badge { font-size:9px;padding:3px 8px;border-radius:20px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:#f59e0b;font-weight:700 }
-.ff-2d-btn { font-size:10px;font-weight:800;padding:3px 10px;border-radius:20px;background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.3);text-decoration:none;letter-spacing:0.5px }
-.ff-event-bar { display:flex;align-items:center;gap:6px;overflow-x:auto;padding:4px 14px 6px;scrollbar-width:none }
-.ff-event-bar::-webkit-scrollbar { display:none }
-.ff-event-pill { display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:800;white-space:nowrap;letter-spacing:0.5px;flex-shrink:0 }
+/* HUD */
+.ff-hud{position:fixed;top:0;left:0;right:0;z-index:80;background:rgba(7,10,20,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,0.08)}
+.ff-hud-row{display:flex;align-items:center;justify-content:space-between;padding:10px 14px}
+.ff-hud-drop{display:flex;align-items:center;gap:7px;background:#7c3d0f;padding:6px 12px;border-radius:6px;border:1px solid rgba(251,191,36,0.25)}
+.ff-hud-drop-val{color:#ffd166;font-weight:900;font-size:16px;line-height:1}
+.ff-hud-drop-timer{color:#fde68a;font-weight:700;font-size:10px;opacity:0.75}
+.ff-hud-bal{display:flex;flex-direction:column;align-items:center}
+.ff-hud-bal-lbl{font-size:9px;color:rgba(255,255,255,0.4);font-weight:600;letter-spacing:0.8px;text-transform:uppercase}
+.ff-hud-bal-val{font-size:20px;font-weight:800;color:#fefefd;line-height:1.1}
+.ff-hud-set{display:flex;flex-direction:column;align-items:flex-end;padding-left:14px;border-left:1px solid rgba(255,255,255,0.1)}
+.ff-hud-set-lbl{font-size:9px;color:rgba(255,255,255,0.4);font-weight:600;letter-spacing:0.8px;text-transform:uppercase}
+.ff-hud-set-val{font-size:20px;font-weight:800;color:#fefefd;line-height:1.1}
+.ff-qa-badge{font-size:9px;padding:3px 8px;border-radius:20px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:#f59e0b;font-weight:700}
+.ff-sub-bar{display:flex;align-items:center;gap:6px;padding:4px 14px 6px;overflow-x:auto;scrollbar-width:none}
+.ff-sub-bar::-webkit-scrollbar{display:none}
+.ff-ev-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:800;white-space:nowrap;letter-spacing:0.5px;flex-shrink:0}
+.ff-2d-link{margin-left:auto;flex-shrink:0;background:rgba(59,130,246,0.15);color:#60a5fa;font-size:10px;font-weight:800;padding:3px 10px;border-radius:20px;border:1px solid rgba(59,130,246,0.3);text-decoration:none;letter-spacing:0.5px}
 
-/* SET BANNER */
-.ff-set-banner { position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:90;width:84%;max-width:320px;animation:setSlide 0.4s cubic-bezier(0.34,1.56,0.64,1) }
-.ff-set-top { background:#edf2f7;color:#16233f;font-weight:900;font-size:18px;text-align:center;padding:10px;border-radius:14px 14px 0 0;border:1px solid #d7dce5 }
-.ff-set-bot { background:#16233f;color:#fff;text-align:center;padding:10px 14px 12px;border-radius:0 0 14px 14px;border:1px solid rgba(255,255,255,0.1);border-top:none }
-.ff-set-bonus { color:#ffbe3b;font-weight:900;font-size:17px;letter-spacing:1px;margin-top:3px }
+/* Set banner */
+.ff-set-banner{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:90;width:84%;max-width:320px;animation:setSlide 0.4s cubic-bezier(0.34,1.56,0.64,1)}
+.ff-set-top{background:#edf2f7;color:#16233f;font-weight:900;font-size:18px;text-align:center;padding:10px;border-radius:14px 14px 0 0;border:1px solid #d7dce5}
+.ff-set-bot{background:#16233f;color:#fff;text-align:center;padding:10px 14px 12px;border-radius:0 0 14px 14px;border:1px solid rgba(255,255,255,0.1);border-top:none}
+.ff-set-bonus{color:#ffbe3b;font-weight:900;font-size:17px;letter-spacing:1px;margin-top:3px}
 
-/* BOTTOM PANEL */
-.ff-bottom { position:fixed;bottom:0;left:0;right:0;z-index:80;background:rgba(7,10,20,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid rgba(255,255,255,0.08) }
-.ff-cats { display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:10px 12px 8px;border-bottom:1px solid rgba(255,255,255,0.07);background:rgba(5,8,20,0.96) }
-.ff-cat { display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;opacity:0.72;transition:opacity 0.18s,transform 0.18s }
-.ff-cat:hover { opacity:0.9;transform:translateY(-1px) }
-.ff-cat.active { opacity:1;transform:translateY(-1px) }
-.ff-cat-ic { width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:center;font-size:15px;transition:background 0.18s,border-color 0.18s,box-shadow 0.18s }
-.ff-cat.active .ff-cat-ic { background:rgba(251,191,36,0.2);border-color:rgba(251,191,36,0.7);box-shadow:0 0 14px rgba(251,191,36,0.4),inset 0 0 8px rgba(251,191,36,0.12) }
-.ff-cat-lbl { font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:rgba(255,255,255,0.62) }
-.ff-cat.active .ff-cat-lbl { color:#f59e0b }
-.ff-action { display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:14px 16px 26px }
-.ff-action-info { flex:1;min-width:0 }
-.ff-action-val { display:flex;align-items:baseline;gap:8px;margin-bottom:4px }
-.ff-action-coins { font-size:28px;font-weight:900;color:#fefefd;line-height:1 }
-.ff-action-cat { font-size:18px;font-weight:700;color:rgba(254,254,253,0.7);line-height:1 }
-.ff-action-meta { font-size:12px;color:rgba(255,255,255,0.4);margin-bottom:10px }
-.ff-set-progress { display:flex;flex-direction:column;gap:4px }
-.ff-set-label { font-size:9px;color:#ffbe3b;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;border-bottom:1px solid rgba(255,190,59,0.4);padding-bottom:2px;width:fit-content }
-.ff-set-bars { display:flex;gap:4px;margin-top:2px }
-.ff-set-bar { height:7px;width:32px;border-radius:3px }
-.ff-go-btn { flex-shrink:0;background:linear-gradient(to bottom,#3ecf6e,#1a8f45);color:#fff;font-weight:900;font-size:22px;padding:16px 26px;border-radius:20px;border:none;border-bottom:4px solid #126630;box-shadow:0 12px 28px -8px rgba(26,143,69,0.8);cursor:pointer;display:flex;align-items:center;gap:9px;white-space:nowrap;transition:transform 0.13s;font-family:inherit;letter-spacing:0.2px;text-decoration:none }
-.ff-go-btn:active { transform:scale(0.95) }
-.ff-go-btn:disabled { opacity:0.5;cursor:not-allowed }
+/* Bottom panel */
+.ff-bottom{position:fixed;bottom:0;left:0;right:0;z-index:80;background:rgba(7,10,20,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid rgba(255,255,255,0.08)}
+.ff-cats{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:10px 12px 8px;border-bottom:1px solid rgba(255,255,255,0.07);background:rgba(5,8,20,0.96)}
+.ff-cat{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;opacity:0.72;transition:opacity 0.18s,transform 0.18s}
+.ff-cat:hover{opacity:0.9;transform:translateY(-1px)}
+.ff-cat.active{opacity:1;transform:translateY(-1px)}
+.ff-cat-ic{width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:center;font-size:15px;transition:background 0.18s,border-color 0.18s,box-shadow 0.18s}
+.ff-cat.active .ff-cat-ic{background:rgba(251,191,36,0.2);border-color:rgba(251,191,36,0.7);box-shadow:0 0 14px rgba(251,191,36,0.4)}
+.ff-cat-lbl{font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:rgba(255,255,255,0.62)}
+.ff-cat.active .ff-cat-lbl{color:#f59e0b}
+.ff-action{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:14px 16px 26px}
+.ff-action-info{flex:1;min-width:0}
+.ff-action-val{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}
+.ff-action-coins{font-size:28px;font-weight:900;color:#fefefd;line-height:1}
+.ff-action-cat{font-size:18px;font-weight:700;color:rgba(254,254,253,0.7);line-height:1}
+.ff-action-meta{font-size:12px;color:rgba(255,255,255,0.4);margin-bottom:10px}
+.ff-set-progress{display:flex;flex-direction:column;gap:4px}
+.ff-set-label{font-size:9px;color:#ffbe3b;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;border-bottom:1px solid rgba(255,190,59,0.4);padding-bottom:2px;width:fit-content}
+.ff-set-bars{display:flex;gap:4px;margin-top:2px}
+.ff-set-bar{height:7px;width:32px;border-radius:3px}
+.ff-go-btn{flex-shrink:0;background:linear-gradient(to bottom,#3ecf6e,#1a8f45);color:#fff;font-weight:900;font-size:22px;padding:16px 26px;border-radius:20px;border:none;border-bottom:4px solid #126630;box-shadow:0 12px 28px -8px rgba(26,143,69,0.8);cursor:pointer;display:flex;align-items:center;gap:9px;white-space:nowrap;transition:transform 0.13s;font-family:inherit;text-decoration:none}
+.ff-go-btn:active{transform:scale(0.95)}
+.ff-go-btn:disabled{opacity:0.5;cursor:not-allowed}
 
 /* Scanner / result */
-.ff-scanner-modal { position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.9);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px }
-.ff-scanner-inner { width:100%;max-width:380px }
-.ff-scanner-label { text-align:center;font-size:14px;color:rgba(255,255,255,0.52);margin-bottom:16px }
-.ff-video-wrap { position:relative;border-radius:20px;overflow:hidden;border:2px solid rgba(59,130,246,0.4) }
-.ff-video-wrap video { width:100%;display:block }
-.ff-scan-overlay { position:absolute;inset:0;display:flex;align-items:center;justify-content:center }
-.ff-scan-box { width:200px;height:200px;border:3px solid rgba(59,130,246,0.7);border-radius:16px;box-shadow:0 0 0 9999px rgba(0,0,0,0.4) }
-.ff-scan-cancel { margin-top:16px;width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.52);font-family:inherit;font-size:14px;cursor:pointer }
-.ff-result-overlay { position:fixed;inset:0;z-index:400;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(8px) }
-.ff-result-card { background:#0d0f1a;border-radius:24px;padding:28px 22px;width:100%;max-width:340px;text-align:center;animation:ffPop 0.4s cubic-bezier(0.34,1.56,0.64,1) }
-.ff-result-emoji { font-size:56px;margin-bottom:10px }
-.ff-result-title { font-size:22px;font-weight:800;margin-bottom:6px }
-.ff-result-sub { font-size:13px;color:rgba(255,255,255,0.52);margin-bottom:18px;line-height:1.6 }
-.ff-reward-code { font-family:monospace;font-size:18px;font-weight:700;padding:10px 20px;border-radius:12px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.3);color:#3b82f6;margin-bottom:18px;letter-spacing:2px }
-.ff-result-coin { display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:20px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:#f59e0b;font-size:18px;font-weight:800;margin-bottom:18px }
-.ff-result-ok { width:100%;padding:13px;border-radius:13px;border:none;cursor:pointer;font-family:inherit;font-size:14px;font-weight:700;color:#fff;background:linear-gradient(135deg,#3b82f6,#1d4ed8) }
+.ff-scanner-modal{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.9);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+.ff-scanner-inner{width:100%;max-width:380px}
+.ff-scanner-label{text-align:center;font-size:14px;color:rgba(255,255,255,0.52);margin-bottom:16px}
+.ff-video-wrap{position:relative;border-radius:20px;overflow:hidden;border:2px solid rgba(59,130,246,0.4)}
+.ff-video-wrap video{width:100%;display:block}
+.ff-scan-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.ff-scan-box{width:200px;height:200px;border:3px solid rgba(59,130,246,0.7);border-radius:16px;box-shadow:0 0 0 9999px rgba(0,0,0,0.4)}
+.ff-scan-cancel{margin-top:16px;width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.52);font-family:inherit;font-size:14px;cursor:pointer}
+.ff-result-overlay{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(8px)}
+.ff-result-card{background:#0d0f1a;border-radius:24px;padding:28px 22px;width:100%;max-width:340px;text-align:center;animation:ffPop 0.4s cubic-bezier(0.34,1.56,0.64,1)}
+.ff-result-emoji{font-size:56px;margin-bottom:10px}
+.ff-result-title{font-size:22px;font-weight:800;margin-bottom:6px}
+.ff-result-sub{font-size:13px;color:rgba(255,255,255,0.52);margin-bottom:18px;line-height:1.6}
+.ff-reward-code{font-family:monospace;font-size:18px;font-weight:700;padding:10px 20px;border-radius:12px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.3);color:#3b82f6;margin-bottom:18px;letter-spacing:2px}
+.ff-result-coin{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:20px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:#f59e0b;font-size:18px;font-weight:800;margin-bottom:18px}
+.ff-result-ok{width:100%;padding:13px;border-radius:13px;border:none;cursor:pointer;font-family:inherit;font-size:14px;font-weight:700;color:#fff;background:linear-gradient(135deg,#3b82f6,#1d4ed8)}
 
 /* Loading */
-.ff-loading { position:fixed;inset:0;z-index:500;background:#07080e;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;text-align:center }
-.ff-ld-logo { width:72px;height:72px;border-radius:20px;background:linear-gradient(135deg,#3b82f6,#8b5cf6);display:flex;align-items:center;justify-content:center;font-size:36px;margin:0 auto 18px;animation:ldGlow 2s ease-in-out infinite alternate }
-.ff-ld-title { font-size:26px;font-weight:800;margin-bottom:4px }
-.ff-ld-sub { font-size:11px;color:rgba(255,255,255,0.26);letter-spacing:3px;text-transform:uppercase;margin-bottom:24px }
-.ff-ld-msg { font-size:13px;color:rgba(255,255,255,0.52);min-height:20px;margin-bottom:12px }
-.ff-ld-track { width:160px;height:3px;border-radius:2px;background:rgba(255,255,255,0.06);margin:0 auto 20px;overflow:hidden }
-.ff-ld-fill { height:100%;border-radius:2px;background:#3b82f6;transition:width 0.5s ease }
-/* Cesium widget resets */
-.cesium-widget-credits,.cesium-credit-logoContainer,.cesium-credit-textContainer { display:none!important }
-.cesium-widget canvas { outline:none }
+.ff-loading{position:fixed;inset:0;z-index:500;background:#07080e;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;text-align:center}
+.ff-ld-logo{width:72px;height:72px;border-radius:20px;background:linear-gradient(135deg,#3b82f6,#8b5cf6);display:flex;align-items:center;justify-content:center;font-size:36px;margin:0 auto 18px;animation:ldGlow 2s ease-in-out infinite alternate}
+.ff-ld-title{font-size:26px;font-weight:800;margin-bottom:4px}
+.ff-ld-sub{font-size:11px;color:rgba(255,255,255,0.26);letter-spacing:3px;text-transform:uppercase;margin-bottom:24px}
+.ff-ld-msg{font-size:13px;color:rgba(255,255,255,0.52);min-height:20px;margin-bottom:12px}
+.ff-ld-track{width:160px;height:3px;border-radius:2px;background:rgba(255,255,255,0.06);margin:0 auto 20px;overflow:hidden}
+.ff-ld-fill{height:100%;border-radius:2px;background:#3b82f6;transition:width 0.5s ease}
+
+/* Google Maps UI overrides */
+.gmnoprint,.gm-bundled-control,.gm-style-cc,.gm-svpc{display:none!important}
 `;
 
+const MAPS_API_URL = (key: string) =>
+  `https://maps.googleapis.com/maps/api/js?key=${key}&v=beta&libraries=maps3d,marker&loading=async`;
+
 export default function ResidentMap3D() {
-  const cesiumDivRef = useRef<HTMLDivElement>(null);
-  const viewerRef = useRef<any>(null);
-  const entityMapRef = useRef<Map<string, any>>(new Map());
+  const mapDivRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<any>(null);              // google.maps.Map (2D with tilt)
+  const markersRef = useRef<Map<string, any>>(new Map());
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -233,7 +213,6 @@ export default function ResidentMap3D() {
   const [loading, setLoading] = useState(true);
   const [loadMsg, setLoadMsg] = useState("Requesting location...");
   const [loadPct, setLoadPct] = useState(10);
-  const [cesiumReady, setCesiumReady] = useState(false);
   const [noKey, setNoKey] = useState(false);
   const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(null);
   const [businesses, setBusinesses] = useState<Business[]>([]);
@@ -245,203 +224,192 @@ export default function ResidentMap3D() {
   const [ownedIds, setOwnedIds] = useState<Set<string>>(loadOwnedIds);
   const [activeCat, setActiveCat] = useState(-1);
   const [showSetBanner, setShowSetBanner] = useState(false);
-  const [activeEvents, setActiveEvents] = useState<Array<{ id: string; type: string; name: string; config: Record<string, number> }>>([]);
+  const [activeEvents, setActiveEvents] = useState<any[]>([]);
   const [env] = useState(() => new URLSearchParams(window.location.search).get("env") || "prod");
   const isDemo = env === "qa" || new URLSearchParams(window.location.search).get("demo") === "1";
 
   const setSize = Math.min(3, businesses.length);
-  const ownedCount = ownedIds.size;
-  const setProgress = ownedCount % setSize;
-  const setsCompleted = Math.floor(ownedCount / setSize);
+  const setProgress = ownedIds.size % setSize;
+  const setsCompleted = Math.floor(ownedIds.size / setSize);
   const fmtD = (d?: number) => d == null ? "?" : d < 1000 ? `${Math.round(d)}m` : `${(d / 1000).toFixed(1)}km`;
 
   const sorted = useMemo(
     () => [...businesses].sort((a, b) => (a.distanceM ?? 9999) - (b.distanceM ?? 9999)),
     [businesses]
   );
-
-  function getTier(biz: Business, chosen: Business | null): Tier {
-    if (chosen && biz.id === chosen.id) return "primary";
+  function getTier(biz: Business): Tier {
+    if (chosenBiz && biz.id === chosenBiz.id) return "primary";
     const idx = sorted.findIndex(b => b.id === biz.id);
     return idx <= 1 ? "secondary" : "tertiary";
   }
 
-  /* ── inject CSS ── */
+  /* inject CSS */
   useEffect(() => {
     const el = document.createElement("style"); el.textContent = css;
     document.head.appendChild(el);
-    return () => document.head.removeChild(el);
+    return () => { try { document.head.removeChild(el); } catch {} };
   }, []);
 
-  /* ── load active events ── */
+  /* active events */
   useEffect(() => {
     fetch("/api/public/ff/events").then(r => r.ok ? r.json() : []).then(setActiveEvents).catch(() => {});
   }, []);
 
-  /* ── load Cesium from CDN ── */
+  /* GPS + businesses */
   useEffect(() => {
-    const link = document.createElement("link");
-    link.rel = "stylesheet"; link.href = `${CESIUM_BASE}/Widgets/widgets.css`;
-    document.head.appendChild(link);
-    const script = document.createElement("script");
-    script.src = `${CESIUM_BASE}/Cesium.js`;
-    script.onload = () => setCesiumReady(true);
-    script.onerror = () => { setLoadMsg("Failed to load 3D engine"); };
-    document.head.appendChild(script);
-    return () => {
-      try { document.head.removeChild(link); document.head.removeChild(script); } catch {}
-      viewerRef.current?.destroy?.();
-      viewerRef.current = null;
-    };
-  }, []);
-
-  /* ── get GPS + load businesses ── */
-  useEffect(() => {
-    const loadBusinesses = async (lat?: number, lng?: number) => {
+    const loadBiz = async (lat?: number, lng?: number) => {
       try {
-        const url = lat != null && lng != null
-          ? `/api/businesses?lat=${lat}&lng=${lng}&radius=50000&env=${env}`
-          : `/api/businesses?env=${env}`;
+        const url = lat != null ? `/api/businesses?lat=${lat}&lng=${lng}&radius=50000&env=${env}` : `/api/businesses?env=${env}`;
         const r = await fetch(url);
         const data: Business[] = await r.json();
-        setBusinesses(data);
-        return data;
+        setBusinesses(data); return data;
       } catch { return []; }
     };
 
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const { latitude: lat, longitude: lng } = pos.coords;
-        setUserPos({ lat, lng });
-        setLoadMsg("Finding businesses near you...");
-        setLoadPct(45);
-        await loadBusinesses(lat, lng);
-        setLoadPct(70);
+      async ({ coords: { latitude: lat, longitude: lng } }) => {
+        setUserPos({ lat, lng }); setLoadMsg("Finding businesses near you..."); setLoadPct(45);
+        await loadBiz(lat, lng); setLoadPct(70);
       },
       async () => {
-        const lat = isDemo ? 27.854 : 27.9506;
-        const lng = isDemo ? -82.317 : -82.4572;
-        setUserPos({ lat, lng });
-        await loadBusinesses();
-        setLoadPct(70);
+        const lat = isDemo ? 27.854 : 27.9506, lng = isDemo ? -82.317 : -82.4572;
+        setUserPos({ lat, lng }); await loadBiz(); setLoadPct(70);
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );
   }, [env, isDemo]);
 
-  /* ── init Cesium once both GPS data and Cesium script are ready ── */
+  /* load Google Maps and init once userPos is known */
   useEffect(() => {
-    if (!cesiumReady || !userPos || !cesiumDivRef.current || viewerRef.current) return;
-
+    if (!userPos) return;
     const apiKey = (import.meta as any).env?.VITE_GOOGLE_MAPS_API_KEY;
     if (!apiKey) { setNoKey(true); setLoading(false); return; }
 
-    setLoadMsg("Building 3D city...");
-    setLoadPct(78);
+    setLoadMsg("Loading Google Maps 3D...");
+    setLoadPct(75);
 
-    const Cesium = window.Cesium;
-    Cesium.GoogleMaps.defaultApiKey = apiKey;
+    const existingScript = document.getElementById("ff-gmap-script");
+    if (existingScript) {
+      if (window.google?.maps) { buildMap(apiKey); return; }
+      existingScript.addEventListener("load", () => buildMap(apiKey));
+      return;
+    }
 
-    const creditDiv = document.createElement("div");
-    const viewer = new Cesium.Viewer(cesiumDivRef.current, {
-      timeline: false, animation: false, baseLayerPicker: false,
-      geocoder: false, homeButton: false, sceneModePicker: false,
-      navigationHelpButton: false, fullscreenButton: false,
-      infoBox: false, selectionIndicator: false,
-      requestRenderMode: false,
-      creditContainer: creditDiv,
-    });
+    const script = document.createElement("script");
+    script.id = "ff-gmap-script";
+    script.src = MAPS_API_URL(apiKey);
+    script.defer = true;
+    script.onload = () => buildMap(apiKey);
+    script.onerror = () => { setLoadMsg("Failed to load Google Maps"); };
+    document.head.appendChild(script);
 
-    viewer.scene.globe.show = false;
-    viewer.scene.skyAtmosphere.show = false;
-    viewer.scene.skyBox.show = false;
-    viewer.scene.backgroundColor = new Cesium.Color(0.027, 0.039, 0.078, 1);
+    return () => {};
+  }, [userPos]);
 
-    Cesium.createGooglePhotorealistic3DTileset().then((tileset: any) => {
-      viewer.scene.primitives.add(tileset);
+  async function buildMap(_apiKey: string) {
+    if (!mapDivRef.current || mapRef.current || !userPos) return;
+    setLoadMsg("Building photorealistic 3D scene...");
+    setLoadPct(88);
 
-      /* Fly to user's GPS location at street-level discovery altitude */
-      viewer.camera.flyTo({
-        destination: Cesium.Cartesian3.fromDegrees(userPos.lng, userPos.lat, 200),
-        orientation: {
-          heading: Cesium.Math.toRadians(10),
-          pitch: Cesium.Math.toRadians(-50),
-          roll: 0,
-        },
-        duration: 2.5,
-        easingFunction: Cesium.EasingFunction.CUBIC_OUT,
-      });
+    try {
+      const google = window.google;
+      const { Map3DElement, Marker3DElement, AltitudeMode } =
+        await google.maps.importLibrary("maps3d");
 
-      /* Click handler — tap a 3D marker to select that business */
-      viewer.screenSpaceEventHandler.setInputAction((click: any) => {
-        const picked = viewer.scene.pick(click.position);
-        if (Cesium.defined(picked) && picked.id?._bizId) {
-          const biz = businesses.find(b => b.id === picked.id._bizId);
-          if (biz) setChosenBiz(biz);
-        }
-      }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+      /* Create the Map3DElement (gmp-map-3d web component) */
+      const map3d = new Map3DElement();
+      map3d.center = { lat: userPos.lat, lng: userPos.lng, altitude: 0 };
+      map3d.range = 700;          /* meters from center */
+      map3d.tilt = 67.5;          /* max oblique tilt */
+      map3d.heading = 15;
+      map3d.style.cssText = "width:100%;height:100%;display:block";
 
-      viewerRef.current = viewer;
+      mapDivRef.current.appendChild(map3d);
+      mapRef.current = map3d;
+
+      /* Place business markers as Marker3DElement */
+      (await buildMarkers(map3d, Marker3DElement, AltitudeMode, businesses, chosenBiz, ownedIds));
+
       setLoadPct(100);
       setTimeout(() => setLoading(false), 400);
-    }).catch((e: any) => {
-      console.error("Cesium tileset error:", e);
-      setLoadMsg(e?.message ?? "Failed to load 3D tiles");
-    });
-  }, [cesiumReady, userPos]);
-
-  /* ── place / refresh business markers on the 3D map ── */
-  useEffect(() => {
-    const viewer = viewerRef.current;
-    if (!viewer || loading || businesses.length === 0) return;
-    const Cesium = window.Cesium;
-
-    /* Remove old entities */
-    entityMapRef.current.forEach(e => viewer.entities.remove(e));
-    entityMapRef.current.clear();
-
-    businesses.forEach(biz => {
-      const owned = ownedIds.has(biz.id);
-      const tier = getTier(biz, chosenBiz);
-      const entity = viewer.entities.add({
-        position: Cesium.Cartesian3.fromDegrees(biz.lng, biz.lat, 12),
-        billboard: {
-          image: makeBillboardCanvas(biz, tier, owned),
-          verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-          heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          scaleByDistance: new Cesium.NearFarScalar(60, 1.0, 800, 0.45),
-        },
-      });
-      (entity as any)._bizId = biz.id;
-      entityMapRef.current.set(biz.id, entity);
-    });
-
-    /* Fly to chosen biz when selected */
-    if (chosenBiz) {
-      viewer.camera.flyTo({
-        destination: Cesium.Cartesian3.fromDegrees(chosenBiz.lng, chosenBiz.lat, 180),
-        orientation: {
-          heading: Cesium.Math.toRadians(15),
-          pitch: Cesium.Math.toRadians(-50),
-          roll: 0,
-        },
-        duration: 1.6,
-        easingFunction: Cesium.EasingFunction.SINUSOIDAL_IN_OUT,
-      });
+    } catch (e: any) {
+      console.error("Map3D init error:", e);
+      setLoadMsg(e?.message ?? "Failed to initialize 3D map");
     }
-  }, [loading, businesses, chosenBiz, ownedIds]);
+  }
 
-  /* ── category filter — toggle Cesium entity visibility ── */
+  async function buildMarkers(
+    map3d: any, Marker3DElement: any, AltitudeMode: any,
+    bizList: Business[], chosen: Business | null, owned: Set<string>
+  ) {
+    /* Remove existing markers */
+    markersRef.current.forEach(m => { try { m.remove(); } catch {} });
+    markersRef.current.clear();
+
+    bizList.forEach(biz => {
+      const isOwned = owned.has(biz.id);
+      const tier: Tier = (chosen?.id === biz.id) ? "primary" : (sorted.findIndex(b => b.id === biz.id) <= 1 ? "secondary" : "tertiary");
+      const pal = bizPalette(biz.category, isOwned);
+
+      const marker = new Marker3DElement();
+      marker.position = { lat: biz.lat, lng: biz.lng, altitude: 30 };
+      marker.altitudeMode = AltitudeMode.RELATIVE_TO_GROUND;
+
+      /* Custom HTML pin content */
+      const wrap = document.createElement("div");
+      wrap.style.cssText = `
+        display:inline-flex;flex-direction:column;align-items:center;
+        cursor:pointer;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.55));
+        transform:scale(${tier === "primary" ? 1 : tier === "secondary" ? 0.88 : 0.72});
+        transform-origin:bottom center;
+        opacity:${tier === "tertiary" ? 0.65 : 1};
+      `;
+
+      const top = document.createElement("div");
+      top.style.cssText = `background:${pal.top};color:#fff;padding:3px 9px 2px;border-radius:7px 7px 0 0;font-weight:900;font-size:13px;font-family:Inter,sans-serif;min-width:72px;text-align:center`;
+      top.textContent = isOwned ? `✓ ${biz.coins}` : `${biz.coins}🪙`;
+
+      const bot = document.createElement("div");
+      bot.style.cssText = `background:${pal.bot};color:${pal.txt};padding:3px 9px 4px;border-radius:0 0 7px 7px;font-weight:800;font-size:10px;font-family:Inter,sans-serif;min-width:72px;text-align:center;max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`;
+      bot.textContent = isOwned ? "✓ Owned" : biz.name.slice(0, 13);
+
+      const ptr = document.createElement("div");
+      ptr.style.cssText = `width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:8px solid ${pal.ptr};margin:0 auto`;
+
+      wrap.append(top, bot, ptr);
+      marker.append(wrap);
+
+      marker.addEventListener("gmp-click", () => setChosenBiz(biz));
+      map3d.append(marker);
+      markersRef.current.set(biz.id, marker);
+    });
+  }
+
+  /* Refresh markers when chosenBiz / ownedIds / businesses change after map is ready */
   useEffect(() => {
-    entityMapRef.current.forEach((entity, bizId) => {
+    const map3d = mapRef.current;
+    if (!map3d || loading) return;
+    const google = window.google;
+    if (!google?.maps) return;
+    google.maps.importLibrary("maps3d").then(({ Marker3DElement, AltitudeMode }: any) => {
+      buildMarkers(map3d, Marker3DElement, AltitudeMode, businesses, chosenBiz, ownedIds);
+    });
+    /* Fly camera to chosen business */
+    if (chosenBiz) {
+      map3d.center = { lat: chosenBiz.lat, lng: chosenBiz.lng, altitude: 0 };
+    }
+  }, [chosenBiz, ownedIds, businesses, loading]);
+
+  /* Category filter — toggle marker visibility */
+  useEffect(() => {
+    markersRef.current.forEach((marker, bizId) => {
       const biz = businesses.find(b => b.id === bizId);
       const visible = activeCat === -1 || !biz || catMatchesBiz(biz.category, activeCat);
-      entity.show = visible;
+      marker.style.display = visible ? "" : "none";
     });
   }, [activeCat, businesses]);
 
-  /* ── QR scanner helpers ── */
+  /* QR scanner */
   const stopScanner = useCallback(() => {
     if (scanLoopRef.current) { cancelAnimationFrame(scanLoopRef.current); scanLoopRef.current = null; }
     if (streamRef.current) { streamRef.current.getTracks().forEach(t => t.stop()); streamRef.current = null; }
@@ -463,8 +431,7 @@ export default function ResidentMap3D() {
         const scan = () => {
           const v = videoRef.current;
           if (!v || v.readyState < 2) { scanLoopRef.current = requestAnimationFrame(scan); return; }
-          cv.width = v.videoWidth; cv.height = v.videoHeight;
-          ctx.drawImage(v, 0, 0);
+          cv.width = v.videoWidth; cv.height = v.videoHeight; ctx.drawImage(v, 0, 0);
           const code = jsQR(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
           if (code?.data) { stopScanner(); handleQRCode(code.data); }
           else scanLoopRef.current = requestAnimationFrame(scan);
@@ -500,19 +467,13 @@ export default function ResidentMap3D() {
   function handleScanResult(result: ScanResult, bizId?: string) {
     setScanResult(result);
     if (result.success) {
-      if (result.total_coins !== undefined) {
-        setCoins(result.total_coins);
-        localStorage.setItem("ff_coins", String(result.total_coins));
-      }
+      if (result.total_coins !== undefined) { setCoins(result.total_coins); localStorage.setItem("ff_coins", String(result.total_coins)); }
       if (bizId) {
         setOwnedIds(prev => {
           const next = new Set(prev); next.add(bizId);
           localStorage.setItem("ff_owned", JSON.stringify([...next]));
-          const newCount = next.size;
           const sz = Math.min(3, businesses.length);
-          if (sz > 0 && newCount > 0 && newCount % sz === 0) {
-            setShowSetBanner(true); setTimeout(() => setShowSetBanner(false), 4000);
-          }
+          if (sz > 0 && next.size % sz === 0) { setShowSetBanner(true); setTimeout(() => setShowSetBanner(false), 4000); }
           return next;
         });
       }
@@ -522,24 +483,28 @@ export default function ResidentMap3D() {
   const chosen = chosenBiz ?? sorted[0] ?? null;
   const isSetCompleter = chosen && setSize > 0 && ((setProgress + 1) % setSize === 0);
 
-  /* ── no API key screen ── */
+  /* ── NO KEY ── */
   if (noKey) return (
     <div className="ff-loading">
       <div className="ff-ld-logo">🗺️</div>
       <div className="ff-ld-title" style={{ color: "#f59e0b" }}>API Key Required</div>
       <div className="ff-ld-sub">Google Maps Platform</div>
-      <div className="ff-ld-msg" style={{ maxWidth: 320, lineHeight: 1.6 }}>
-        Set <code style={{ color: "#60a5fa" }}>VITE_GOOGLE_MAPS_API_KEY</code> with the Map Tiles API enabled.
+      <div className="ff-ld-msg" style={{ maxWidth: 320, lineHeight: 1.7 }}>
+        Set <code style={{ color: "#60a5fa" }}>VITE_GOOGLE_MAPS_API_KEY</code> and enable the <strong>Maps JavaScript API</strong> in Google Cloud Console.
       </div>
-      <div style={{ display: "flex", gap: 10, marginTop: 8 }}>
+      <div style={{ display: "flex", gap: 10, marginTop: 8, flexWrap: "wrap", justifyContent: "center" }}>
         <a href="https://console.cloud.google.com/google/maps-apis/api-list" target="_blank" rel="noreferrer"
-          style={{ background: "#3b82f6", color: "#fff", padding: "10px 20px", borderRadius: 10, fontWeight: 700, textDecoration: "none" }}>Open Google Cloud ↗</a>
-        <a href="/resident" style={{ background: "rgba(255,255,255,0.08)", color: "#fff", padding: "10px 20px", borderRadius: 10, fontWeight: 700, textDecoration: "none" }}>← 2D Map</a>
+          style={{ background: "#3b82f6", color: "#fff", padding: "10px 20px", borderRadius: 10, fontWeight: 700, textDecoration: "none" }}>
+          Open Google Cloud ↗
+        </a>
+        <a href="/resident" style={{ background: "rgba(255,255,255,0.08)", color: "#fff", padding: "10px 20px", borderRadius: 10, fontWeight: 700, textDecoration: "none" }}>
+          ← 2D Map
+        </a>
       </div>
     </div>
   );
 
-  /* ── loading screen ── */
+  /* ── LOADING ── */
   if (loading) return (
     <div className="ff-loading">
       <div className="ff-ld-logo">🌆</div>
@@ -551,15 +516,15 @@ export default function ResidentMap3D() {
     </div>
   );
 
-  /* ── main view ── */
+  /* ── MAIN 3D VIEW ── */
   return (
     <div className="ff3d-root">
       <style>{css}</style>
 
-      {/* Cesium 3D canvas — background */}
-      <div id="ff3d-cesium" ref={cesiumDivRef} />
+      {/* Google Maps 3D container */}
+      <div id="ff3d-map" ref={mapDivRef} />
 
-      {/* atmosphere + vignette layers */}
+      {/* atmospheric overlays */}
       <div className="ff3d-atmo" />
       <div className="ff3d-vignette" />
 
@@ -584,17 +549,17 @@ export default function ResidentMap3D() {
           </div>
           {env === "qa" && <div className="ff-qa-badge" style={{ marginLeft: 6 }}>QA</div>}
         </div>
-        <div className="ff-event-bar">
+        <div className="ff-sub-bar">
           {activeEvents.map(ev => {
             const icon = ev.type === "bonus_multiplier" ? "⚡" : ev.type === "lucky_scan" ? "🎲" : ev.type === "streak_bonus" ? "🔥" : "🎁";
             const color = ev.type === "bonus_multiplier" ? "#f59e0b" : ev.type === "lucky_scan" ? "#8b5cf6" : ev.type === "streak_bonus" ? "#ef4444" : "#10b981";
             return (
-              <div key={ev.id} className="ff-event-pill" style={{ background: `${color}18`, color, border: `1px solid ${color}35` }}>
+              <div key={ev.id} className="ff-ev-pill" style={{ background: `${color}18`, color, border: `1px solid ${color}35` }}>
                 {icon} {ev.name}
               </div>
             );
           })}
-          <a href="/resident" className="ff-2d-btn" style={{ marginLeft: "auto" }}>← 2D Map</a>
+          <a href="/resident" className="ff-2d-link">← 2D Map</a>
         </div>
       </div>
 
@@ -603,9 +568,7 @@ export default function ResidentMap3D() {
         <div className="ff-set-banner">
           <div className="ff-set-top">SET COMPLETE!</div>
           <div className="ff-set-bot">
-            <div style={{ fontSize: 13, color: "rgba(255,255,255,0.8)", fontWeight: 600 }}>
-              Community Set: <strong>{setSize}/{setSize}</strong>
-            </div>
+            <div style={{ fontSize: 13, color: "rgba(255,255,255,0.8)", fontWeight: 600 }}>Community Set: <strong>{setSize}/{setSize}</strong></div>
             <div className="ff-set-bonus">+BONUS COINS</div>
           </div>
         </div>
@@ -624,7 +587,6 @@ export default function ResidentMap3D() {
               </div>
             ))}
           </div>
-
           <div className="ff-action">
             <div className="ff-action-info">
               <div className="ff-action-val">
@@ -633,8 +595,7 @@ export default function ResidentMap3D() {
                 <span className="ff-action-cat">{chosen.category || "Location"}</span>
               </div>
               <div className="ff-action-meta">
-                {fmtD(chosen.distanceM)}
-                {chosen.rewardText && ` · ${chosen.rewardText}`}
+                {fmtD(chosen.distanceM)}{chosen.rewardText && ` · ${chosen.rewardText}`}
               </div>
               {isSetCompleter && (
                 <div className="ff-set-progress">
@@ -691,7 +652,7 @@ export default function ResidentMap3D() {
         <div className="ff-scanner-modal">
           <canvas ref={canvasRef} style={{ display: "none" }} />
           <div className="ff-scanner-inner">
-            <div className="ff-scanner-label">Point your camera at the QR code on the flyer</div>
+            <div className="ff-scanner-label">Point camera at the QR code on the flyer</div>
             <div className="ff-video-wrap">
               <video ref={videoRef} autoPlay playsInline muted style={{ borderRadius: 18 }} />
               <div className="ff-scan-overlay"><div className="ff-scan-box" /></div>
@@ -723,7 +684,7 @@ export default function ResidentMap3D() {
                 <div style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", marginBottom: 6 }}>Your reward code</div>
                 <div className="ff-reward-code">{scanResult.reward.code}</div>
                 <div style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginBottom: 18 }}>
-                  Show this at {scanResult.reward.business} · Expires in 24h
+                  Show at {scanResult.reward.business} · Expires in 24h
                 </div>
               </>
             )}
