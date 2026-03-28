@@ -67,10 +67,11 @@ export default function ResidentMap3D() {
   }, []);
 
   async function initMap() {
+    const env = new URLSearchParams(window.location.search).get("env") || "prod";
     setLoadMsg("Fetching businesses...");
     let bizData: Business[] = [];
     try {
-      const r = await fetch("/api/businesses?env=prod");
+      const r = await fetch(`/api/businesses?env=${env}`);
       bizData = await r.json();
       setBusinesses(bizData);
     } catch { /* no businesses - continue anyway */ }
@@ -101,7 +102,10 @@ export default function ResidentMap3D() {
       viewer.scene.primitives.add(tileset);
 
       const center = bizData.length > 0
-        ? { lng: bizData[0].lng, lat: bizData[0].lat }
+        ? {
+            lat: bizData.reduce((s, b) => s + b.lat, 0) / bizData.length,
+            lng: bizData.reduce((s, b) => s + b.lng, 0) / bizData.length,
+          }
         : { lng: -82.4572, lat: 27.9506 };
 
       setLoadMsg("Flying to the city...");
