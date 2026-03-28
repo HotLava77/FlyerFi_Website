@@ -1,0 +1,65 @@
+I would **not** treat that as the one definitive fix.
+
+## What the official docs say
+
+Google’s current docs still show **`maps3d` being loaded with `google.maps.importLibrary("maps3d")`** as the standard programmatic pattern. That is stated in the libraries docs, the 3D best practices page, and the 3D reference pages for the 3D classes. ([Google for Developers][1])
+
+At the same time, the 3D reference also documents the class namespace as **`google.maps.maps3d.Map3DElement`**, which means that namespace is real. ([Google for Developers][2])
+
+So the honest answer is:
+
+* **No, the docs do not support “forget importLibrary completely” as the general rule.**
+* **Yes, `google.maps.maps3d.*` is a real namespace and may work in some direct-load setups.** ([Google for Developers][2])
+
+## What I think is safest
+
+Because your console shows the script is loading but **`importLibrary` is undefined**, the most practical next test is:
+
+1. keep the direct script URL
+2. try `window.google.maps.maps3d.Map3DElement`
+3. if that exists, continue with it
+4. if it does not, the problem is still loader/version/conflict related
+
+That is a **good debugging move**, but I would frame it as a **runtime fallback**, not as “Google Maps beta 3D does not support importLibrary.” The official docs do not say that. In fact, they say the opposite for programmatic loading. ([Google for Developers][1])
+
+## Best patch to try now
+
+Use this inside `buildMap()`:
+
+```ts
+const googleMaps = window.google?.maps;
+
+const Map3DElement =
+  googleMaps?.maps3d?.Map3DElement;
+
+const Marker3DElement =
+  googleMaps?.maps3d?.Marker3DElement;
+
+const AltitudeMode =
+  googleMaps?.maps3d?.AltitudeMode;
+
+if (!Map3DElement) {
+  throw new Error(
+    "maps3d namespace not available. Check v=beta, libraries=maps3d,marker, and script-loading conflicts."
+  );
+}
+```
+
+And **keep**:
+
+```ts
+https://maps.googleapis.com/maps/api/js?key=${apiKey}&v=beta&loading=async&libraries=maps3d,marker
+```
+
+Also keep `mode` set, because Google says the 3D map does not render until `mode` is set. ([Google for Developers][2])
+
+## My recommendation
+
+Try the namespace fallback now. It is a reasonable next step.
+
+But I would **not** delete every `importLibrary` path in the app based on that claim alone, because the official Google docs still document `importLibrary("maps3d")` as the supported loading pattern for these classes. ([Google for Developers][1])
+
+If you want, I can give you the exact **begin/end block** to replace in `buildMap()` using the `window.google.maps.maps3d` fallback.
+
+[1]: https://developers.google.com/maps/documentation/javascript/libraries?utm_source=chatgpt.com "Libraries | Maps JavaScript API"
+[2]: https://developers.google.com/maps/documentation/javascript/reference/3d-map?utm_source=chatgpt.com "3D Maps | Maps JavaScript API"

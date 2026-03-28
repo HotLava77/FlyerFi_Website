@@ -354,17 +354,7 @@ export default function ResidentMap3D() {
       console.log("[3D] window.google =", window.google);
       console.log("[3D] window.google.maps =", window.google?.maps);
       console.log("[3D] typeof importLibrary =", typeof window.google?.maps?.importLibrary);
-
-      if (!window.google?.maps?.importLibrary) {
-        setMapError(
-          "Google Maps loaded without importLibrary(). Another script or version is conflicting. " +
-          "Try a hard refresh (Ctrl+Shift+R)."
-        );
-        setLoading(false);
-        window.clearTimeout(timeoutId);
-        return;
-      }
-
+      console.log("[3D] maps3d namespace =", window.google?.maps?.maps3d);
       try {
         await buildMap(apiKey);
       } finally {
@@ -421,11 +411,27 @@ export default function ResidentMap3D() {
     setLoadPct(88);
 
     try {
-      console.log("[3D] importing maps3d...");
-      const google = window.google;
-      const { Map3DElement, Marker3DElement, AltitudeMode } =
-        await google.maps.importLibrary("maps3d");
-      console.log("[3D] maps3d imported");
+      const googleMaps = window.google?.maps;
+      let Map3DElement: any, Marker3DElement: any, AltitudeMode: any;
+
+      if (googleMaps?.importLibrary) {
+        console.log("[3D] importing maps3d via importLibrary...");
+        ({ Map3DElement, Marker3DElement, AltitudeMode } =
+          await googleMaps.importLibrary("maps3d"));
+        console.log("[3D] maps3d imported via importLibrary");
+      } else {
+        console.warn("[3D] importLibrary not available — trying maps3d namespace directly");
+        Map3DElement   = googleMaps?.maps3d?.Map3DElement;
+        Marker3DElement = googleMaps?.maps3d?.Marker3DElement;
+        AltitudeMode   = googleMaps?.maps3d?.AltitudeMode;
+        console.log("[3D] maps3d namespace Map3DElement =", Map3DElement);
+      }
+
+      if (!Map3DElement) {
+        throw new Error(
+          "maps3d.Map3DElement not available. Check v=beta, libraries=maps3d and that Maps JavaScript API is enabled in Cloud Console."
+        );
+      }
 
       mapDivRef.current.innerHTML = "";
 
@@ -506,10 +512,23 @@ export default function ResidentMap3D() {
   useEffect(() => {
     const map3d = mapRef.current;
     if (!map3d || loading) return;
-    const google = window.google;
-    if (!google?.maps?.importLibrary) return;
-    google.maps.importLibrary("maps3d").then(({ Marker3DElement, AltitudeMode }: any) => {
-      buildMarkers(map3d, Marker3DElement, AltitudeMode, businesses, chosenBiz, ownedIds);
+    const googleMaps = window.google?.maps;
+    if (!googleMaps) return;
+
+    const resolveMarker3D = (): Promise<{ Marker3DElement: any; AltitudeMode: any }> => {
+      if (googleMaps.importLibrary) {
+        return googleMaps.importLibrary("maps3d");
+      }
+      return Promise.resolve({
+        Marker3DElement: googleMaps.maps3d?.Marker3DElement,
+        AltitudeMode:   googleMaps.maps3d?.AltitudeMode,
+      });
+    };
+
+    resolveMarker3D().then(({ Marker3DElement, AltitudeMode }: any) => {
+      if (Marker3DElement) {
+        buildMarkers(map3d, Marker3DElement, AltitudeMode, businesses, chosenBiz, ownedIds);
+      }
     });
     /* Fly camera to chosen business */
     if (chosenBiz) {
