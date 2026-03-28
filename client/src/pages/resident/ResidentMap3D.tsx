@@ -191,7 +191,7 @@ const css = `
 .ff-cat.active .ff-cat-ic{background:rgba(251,191,36,0.2);border-color:rgba(251,191,36,0.7);box-shadow:0 0 14px rgba(251,191,36,0.4)}
 .ff-cat-lbl{font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:rgba(255,255,255,0.62)}
 .ff-cat.active .ff-cat-lbl{color:#f59e0b}
-.ff-merchant-card{padding:14px 16px 10px;display:flex;flex-direction:column;gap:0}
+.ff-merchant-card{padding:14px 16px 18px;display:flex;flex-direction:row;align-items:center;gap:12px}
 .ff-mc-row1{display:flex;align-items:center;gap:10px;margin-bottom:4px}
 .ff-mc-coins{font-size:32px;font-weight:900;line-height:1;flex-shrink:0}
 .ff-mc-coin-icon{font-size:22px;flex-shrink:0}
@@ -209,7 +209,7 @@ const css = `
 .ff-set-label{font-size:9px;color:#ffbe3b;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:4px}
 .ff-set-bars{display:flex;gap:5px}
 .ff-set-bar{height:6px;flex:1;border-radius:3px}
-.ff-go-btn{width:100%;background:linear-gradient(to bottom,#3ecf6e,#1a8f45);color:#fff;font-weight:900;font-size:18px;padding:15px;border-radius:16px;border:none;border-bottom:4px solid #126630;box-shadow:0 8px 24px -6px rgba(26,143,69,0.7);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform 0.13s;font-family:inherit;text-decoration:none;margin-bottom:env(safe-area-inset-bottom,16px)}
+.ff-go-btn{flex-shrink:0;width:auto;min-width:160px;background:linear-gradient(to bottom,#3ecf6e,#1a8f45);color:#fff;font-weight:900;font-size:16px;padding:13px 20px;border-radius:14px;border:none;border-bottom:4px solid #126630;box-shadow:0 8px 24px -6px rgba(26,143,69,0.7);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform 0.13s;font-family:inherit;text-decoration:none;white-space:nowrap}
 .ff-go-btn:active{transform:scale(0.97)}
 .ff-go-btn:disabled{opacity:0.5;cursor:not-allowed}
 .ff-bottom-pad{padding:0 16px 16px}
@@ -456,12 +456,13 @@ export default function ResidentMap3D() {
       if (businesses.length > 0) {
         const b = businesses[0];
         setChosenBiz(b);
-        map3d.setAttribute("center", `${b.lat},${b.lng},100`);
-        map3d.setAttribute("range", "800");
-        map3d.setAttribute("tilt", "60");
+        map3d.setAttribute("center", `${b.lat},${b.lng},0`);
+        map3d.setAttribute("range", "500");
+        map3d.setAttribute("tilt", "55");
+        map3d.setAttribute("heading", "0");
         console.log("[3D] camera flew to first business", b.name);
       }
-    }, 800);
+    }, 1200);
 
     setLoadPct(100);
     setTimeout(() => setLoading(false), 500);
@@ -1127,61 +1128,62 @@ export default function ResidentMap3D() {
             ))}
           </div>
 
-          {/* Merchant card */}
+          {/* Merchant card — info left, button right */}
           <div className="ff-merchant-card">
-            {/* Row 1: coins + name + badge */}
-            <div className="ff-mc-row1">
-              <span className="ff-mc-coins" style={{ color: isRareBiz ? "#f43f5e" : isOwnedBiz ? "#60a5fa" : "#fbbf24" }}>
-                +{chosen.coins}
-              </span>
-              <span className="ff-mc-coin-icon">🪙</span>
-              <span className="ff-mc-name" data-testid="text-biz-name">{chosen.name}</span>
-              {isRareBiz  && <span className="ff-badge ff-badge-rare">RARE</span>}
-              {isOwnedBiz && <span className="ff-badge ff-badge-owned">✓ Owned</span>}
-              {!isRareBiz && !isOwnedBiz && hasBonusBiz && (
-                <span className="ff-badge ff-badge-bonus">⚡ Bonus</span>
+            {/* Info column — flex:1 */}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {/* Row 1: coins + name + badge */}
+              <div className="ff-mc-row1">
+                <span className="ff-mc-coins" style={{ color: isRareBiz ? "#f43f5e" : isOwnedBiz ? "#60a5fa" : "#fbbf24" }}>
+                  +{chosen.coins}
+                </span>
+                <span className="ff-mc-coin-icon">🪙</span>
+                <span className="ff-mc-name" data-testid="text-biz-name">{chosen.name}</span>
+                {isRareBiz  && <span className="ff-badge ff-badge-rare">RARE</span>}
+                {isOwnedBiz && <span className="ff-badge ff-badge-owned">✓ Owned</span>}
+                {!isRareBiz && !isOwnedBiz && hasBonusBiz && (
+                  <span className="ff-badge ff-badge-bonus">⚡ Bonus</span>
+                )}
+              </div>
+
+              {/* Row 2: category icon + label */}
+              <div className="ff-mc-row2" data-testid="text-biz-cat">
+                <div className="ff-mc-cat">
+                  <span>{chosenCatIcon}</span>
+                  <span>{chosen.category || "Location"}</span>
+                </div>
+              </div>
+
+              {/* Row 3: reward text + distance */}
+              <div className="ff-mc-row3">
+                <span className="ff-mc-reward">{chosen.rewardText || "Claim reward"}</span>
+                <span className="ff-mc-dist">{fmtD(chosen.distanceM)}</span>
+              </div>
+
+              {/* Set progress bars */}
+              {(isSetCompleter || setProgress > 0) && (
+                <div className="ff-set-progress">
+                  {isSetCompleter && <div className="ff-set-label">Completes your set</div>}
+                  <div className="ff-set-bars">
+                    {Array.from({ length: setSize }).map((_, i) => (
+                      <div
+                        key={i}
+                        className="ff-set-bar"
+                        style={{
+                          background: i < setProgress
+                            ? "#fbbf24"
+                            : i === setProgress && isSetCompleter
+                              ? "#fde68a"
+                              : "rgba(255,255,255,0.1)",
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
 
-            {/* Row 2: category icon + label */}
-            <div className="ff-mc-row2" data-testid="text-biz-cat">
-              <div className="ff-mc-cat">
-                <span>{chosenCatIcon}</span>
-                <span>{chosen.category || "Location"}</span>
-              </div>
-            </div>
-
-            {/* Row 3: reward text + distance */}
-            <div className="ff-mc-row3">
-              <span className="ff-mc-reward">{chosen.rewardText || "Claim reward"}</span>
-              <span className="ff-mc-dist">{fmtD(chosen.distanceM)}</span>
-            </div>
-
-            {/* Set progress bars */}
-            {(isSetCompleter || setProgress > 0) && (
-              <div className="ff-set-progress">
-                {isSetCompleter && <div className="ff-set-label">Completes your set</div>}
-                <div className="ff-set-bars">
-                  {Array.from({ length: setSize }).map((_, i) => (
-                    <div
-                      key={i}
-                      className="ff-set-bar"
-                      style={{
-                        background: i < setProgress
-                          ? "#fbbf24"
-                          : i === setProgress && isSetCompleter
-                            ? "#fde68a"
-                            : "rgba(255,255,255,0.1)",
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Go There — full width */}
-          <div className="ff-bottom-pad">
+            {/* Go There button — right side */}
             {isDemo ? (
               <button
                 className="ff-go-btn"
@@ -1189,7 +1191,7 @@ export default function ResidentMap3D() {
                 disabled={simulating}
                 data-testid="button-go-there"
               >
-                <span style={{ fontSize: 20 }}>{simulating ? "⏳" : "⚡"}</span>
+                <span style={{ fontSize: 18 }}>{simulating ? "⏳" : "⚡"}</span>
                 <span>{simulating ? "Scanning…" : "Simulate"}</span>
               </button>
             ) : (
@@ -1200,7 +1202,7 @@ export default function ResidentMap3D() {
                 rel="noreferrer"
                 data-testid="button-go-there"
               >
-                <span style={{ fontSize: 20 }}>→</span>
+                <span style={{ fontSize: 18 }}>→</span>
                 <span>Go There</span>
               </a>
             )}
