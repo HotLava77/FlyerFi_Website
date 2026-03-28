@@ -1,0 +1,66 @@
+function buildMarkers(map3d: any, bizList: Business[], chosen: Business | null, owned: Set<string>) {
+  document.querySelectorAll('.ff-m').forEach(el => el.remove());
+  markersRef.current.clear();
+
+  const CAT_COLORS: Record<string, string> = {
+    food: "#f59e0b", auto: "#3b82f6", grocery: "#10b981",
+    service: "#8b5cf6", style: "#ec4899", social: "#f43f5e", any: "#6366f1"
+  };
+  const CAT_ICONS: Record<string, string> = {
+    food: "🍔", auto: "🚗", grocery: "🛒",
+    service: "✂️", style: "👕", social: "🎉", any: "📍"
+  };
+  const SET_COLORS = ["#f59e0b","#8b5cf6","#10b981","#3b82f6","#f43f5e","#ec4899"];
+
+  bizList.forEach((biz, idx) => {
+    const isOwned  = owned.has(biz.id);
+    const isChosen = chosen?.id === biz.id;
+    const isRare   = biz.coins >= 40;
+    const isBonus  = biz.coins >= 25 && !isRare;
+    const catKey   = Object.keys(CAT_COLORS).find(k => biz.category?.toLowerCase().includes(k)) || "any";
+    const accent   = isRare ? "#f43f5e" : isOwned ? "#6b7280" : CAT_COLORS[catKey];
+    const setColor = SET_COLORS[idx % SET_COLORS.length];
+    const scale    = isChosen ? 1.2 : isOwned ? 0.75 : isRare ? 1.1 : 1;
+    const opacity  = isOwned ? 0.5 : 1;
+    const pulse    = isRare ? "ff3d-pulse-rare" : isChosen ? "ff3d-pulse-chosen" : "";
+
+    const chip = isRare ? `<div style="background:#f43f5e;color:#fff;font-size:9px;font-weight:800;padding:2px 6px;border-radius:20px;letter-spacing:1px;margin-bottom:3px;">🔴 RARE DROP</div>`
+      : isBonus ? `<div style="background:#f59e0b;color:#000;font-size:9px;font-weight:800;padding:2px 6px;border-radius:20px;letter-spacing:1px;margin-bottom:3px;">⚡ 2x COINS</div>`
+      : isOwned ? `<div style="background:#374151;color:#9ca3af;font-size:9px;font-weight:800;padding:2px 6px;border-radius:20px;letter-spacing:1px;margin-bottom:3px;">✓ CLAIMED</div>`
+      : isChosen ? `<div style="background:#3b82f6;color:#fff;font-size:9px;font-weight:800;padding:2px 6px;border-radius:20px;letter-spacing:1px;margin-bottom:3px;">★ GO NOW</div>`
+      : "";
+
+    const marker = document.createElement("gmp-marker-3d") as any;
+    marker.setAttribute("position", `${biz.lat},${biz.lng},0`);
+    marker.setAttribute("altitude-mode", "clamp-to-ground");
+    marker.className = "ff-m";
+
+    const wrap = document.createElement("div");
+    wrap.style.cssText = `display:inline-flex;flex-direction:column;align-items:center;cursor:pointer;transform:scale(${scale});transform-origin:bottom center;opacity:${opacity};transition:transform 0.2s;`;
+    wrap.addEventListener("click", () => setChosenBiz(biz));
+
+    wrap.innerHTML = `
+      ${chip}
+      <div style="
+        background:rgba(7,10,20,0.92);
+        border:2px solid ${accent};
+        border-radius:10px;
+        padding:5px 10px 6px;
+        min-width:80px;
+        text-align:center;
+        box-shadow:0 0 ${isChosen || isRare ? "18px" : "8px"} ${accent}${isChosen || isRare ? "88" : "44"};
+        ${pulse ? `animation:${pulse} 1.4s ease-in-out infinite alternate;` : ""}
+        border-top:3px solid ${setColor};
+      ">
+        <div style="font-size:11px;margin-bottom:2px;">${CAT_ICONS[catKey]}</div>
+        <div style="color:${accent};font-weight:900;font-size:15px;font-family:Inter,sans-serif;line-height:1;">$${biz.coins}</div>
+        <div style="color:rgba(255,255,255,0.75);font-weight:700;font-size:9px;font-family:Inter,sans-serif;margin-top:2px;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${biz.name.slice(0,12)}</div>
+      </div>
+      <div style="width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid ${accent};margin:0 auto;"></div>
+    `;
+
+    marker.appendChild(wrap);
+    map3d.appendChild(marker);
+    markersRef.current.set(biz.id, marker);
+  });
+}
