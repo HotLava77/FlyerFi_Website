@@ -458,9 +458,11 @@ export default function ResidentMap3D() {
       marker.setAttribute("altitude-mode", "clamp-to-ground");
       marker.setAttribute("title", `$${biz.coins} · ${biz.name}`);
       marker.setAttribute("label", `$${biz.coins}`);
+      marker.setAttribute("z-index", "999");
       marker.className = "ff-m";
       marker.addEventListener("gmp-click", () => setChosenBiz(biz));
       map3d.appendChild(marker);
+      console.log("[3D] marker added:", biz.name, biz.lat, biz.lng, marker);
       markersRef.current.set(biz.id, marker);
     });
   }
