@@ -482,54 +482,55 @@ export default function ResidentMap3D() {
 
   const chosen = chosenBiz ?? sorted[0] ?? null;
   const isSetCompleter = chosen && setSize > 0 && ((setProgress + 1) % setSize === 0);
+  const showUI = !loading && !noKey;
 
-  /* ── NO KEY ── */
-  if (noKey) return (
-    <div className="ff-loading">
-      <div className="ff-ld-logo">🗺️</div>
-      <div className="ff-ld-title" style={{ color: "#f59e0b" }}>API Key Required</div>
-      <div className="ff-ld-sub">Google Maps Platform</div>
-      <div className="ff-ld-msg" style={{ maxWidth: 320, lineHeight: 1.7 }}>
-        Set <code style={{ color: "#60a5fa" }}>VITE_GOOGLE_MAPS_API_KEY</code> and enable the <strong>Maps JavaScript API</strong> in Google Cloud Console.
-      </div>
-      <div style={{ display: "flex", gap: 10, marginTop: 8, flexWrap: "wrap", justifyContent: "center" }}>
-        <a href="https://console.cloud.google.com/google/maps-apis/api-list" target="_blank" rel="noreferrer"
-          style={{ background: "#3b82f6", color: "#fff", padding: "10px 20px", borderRadius: 10, fontWeight: 700, textDecoration: "none" }}>
-          Open Google Cloud ↗
-        </a>
-        <a href="/resident" style={{ background: "rgba(255,255,255,0.08)", color: "#fff", padding: "10px 20px", borderRadius: 10, fontWeight: 700, textDecoration: "none" }}>
-          ← 2D Map
-        </a>
-      </div>
-    </div>
-  );
-
-  /* ── LOADING ── */
-  if (loading) return (
-    <div className="ff-loading">
-      <div className="ff-ld-logo">🌆</div>
-      <div className="ff-ld-title">FLYER<span style={{ color: "#3b82f6" }}>FI</span></div>
-      <div className="ff-ld-sub">3D Hunt Mode</div>
-      <div className="ff-ld-msg">{loadMsg}</div>
-      <div className="ff-ld-track"><div className="ff-ld-fill" style={{ width: `${loadPct}%` }} /></div>
-      <a href="/resident" style={{ fontSize: 12, color: "rgba(255,255,255,0.28)", textDecoration: "none", marginTop: 4 }}>← Back to 2D Map</a>
-    </div>
-  );
-
-  /* ── MAIN 3D VIEW ── */
+  /* ── SINGLE RENDER — map div is always in DOM so buildMap can attach ── */
   return (
     <div className="ff3d-root">
       <style>{css}</style>
 
-      {/* Google Maps 3D container */}
+      {/* Google Maps 3D container — always mounted */}
       <div id="ff3d-map" ref={mapDivRef} />
 
-      {/* atmospheric overlays */}
-      <div className="ff3d-atmo" />
-      <div className="ff3d-vignette" />
+      {/* atmospheric overlays — only once map is live */}
+      {showUI && <div className="ff3d-atmo" />}
+      {showUI && <div className="ff3d-vignette" />}
+
+      {/* ── NO KEY OVERLAY ── */}
+      {noKey && (
+        <div className="ff-loading">
+          <div className="ff-ld-logo">🗺️</div>
+          <div className="ff-ld-title" style={{ color: "#f59e0b" }}>API Key Required</div>
+          <div className="ff-ld-sub">Google Maps Platform</div>
+          <div className="ff-ld-msg" style={{ maxWidth: 320, lineHeight: 1.7 }}>
+            Set <code style={{ color: "#60a5fa" }}>VITE_GOOGLE_MAPS_API_KEY</code> and enable the <strong>Maps JavaScript API</strong> in Google Cloud Console.
+          </div>
+          <div style={{ display: "flex", gap: 10, marginTop: 8, flexWrap: "wrap", justifyContent: "center" }}>
+            <a href="https://console.cloud.google.com/google/maps-apis/api-list" target="_blank" rel="noreferrer"
+              style={{ background: "#3b82f6", color: "#fff", padding: "10px 20px", borderRadius: 10, fontWeight: 700, textDecoration: "none" }}>
+              Open Google Cloud ↗
+            </a>
+            <a href="/resident" style={{ background: "rgba(255,255,255,0.08)", color: "#fff", padding: "10px 20px", borderRadius: 10, fontWeight: 700, textDecoration: "none" }}>
+              ← 2D Map
+            </a>
+          </div>
+        </div>
+      )}
+
+      {/* ── LOADING OVERLAY — floats over the (invisible) map div ── */}
+      {loading && !noKey && (
+        <div className="ff-loading">
+          <div className="ff-ld-logo">🌆</div>
+          <div className="ff-ld-title">FLYER<span style={{ color: "#3b82f6" }}>FI</span></div>
+          <div className="ff-ld-sub">3D Hunt Mode</div>
+          <div className="ff-ld-msg">{loadMsg}</div>
+          <div className="ff-ld-track"><div className="ff-ld-fill" style={{ width: `${loadPct}%` }} /></div>
+          <a href="/resident" style={{ fontSize: 12, color: "rgba(255,255,255,0.28)", textDecoration: "none", marginTop: 4 }}>← Back to 2D Map</a>
+        </div>
+      )}
 
       {/* ── TOP HUD ── */}
-      <div className="ff-hud">
+      {showUI && <div className="ff-hud">
         <div className="ff-hud-row">
           <div className="ff-hud-drop">
             <div>
@@ -561,10 +562,10 @@ export default function ResidentMap3D() {
           })}
           <a href="/resident" className="ff-2d-link">← 2D Map</a>
         </div>
-      </div>
+      </div>}
 
       {/* ── SET COMPLETE BANNER ── */}
-      {showSetBanner && (
+      {showUI && showSetBanner && (
         <div className="ff-set-banner">
           <div className="ff-set-top">SET COMPLETE!</div>
           <div className="ff-set-bot">
@@ -575,7 +576,7 @@ export default function ResidentMap3D() {
       )}
 
       {/* ── BOTTOM PANEL ── */}
-      {businesses.length > 0 && chosen && (
+      {showUI && businesses.length > 0 && chosen && (
         <div className="ff-bottom">
           <div className="ff-cats">
             {CATEGORIES.map((c, i) => (
@@ -638,7 +639,7 @@ export default function ResidentMap3D() {
         </div>
       )}
 
-      {businesses.length === 0 && (
+      {showUI && businesses.length === 0 && (
         <div className="ff-bottom" style={{ padding: "18px 16px 28px", textAlign: "center" }}>
           <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 13 }}>
             No stops near you.{" "}
