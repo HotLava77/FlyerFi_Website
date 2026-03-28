@@ -1,7 +1,7 @@
 /**
  * ResidentMap3D — FlyerFi Hunt Mode
- * Google Maps JS API gmp-map-3d custom element (maps3d beta)
- * with Places-integrated photorealistic basemap.
+ * Google Maps JS API Map3DElement (maps3d beta) with Places-integrated basemap.
+ * Same FlyerFi overlay as the 2D map.
  */
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import jsQR from "jsqr";
@@ -9,6 +9,7 @@ import jsQR from "jsqr";
 declare global {
   interface Window {
     google: any;
+    __ffMap3DInit?: () => void;
   }
 }
 
@@ -37,37 +38,137 @@ interface ScanResult {
 }
 type Tier = "primary" | "secondary" | "tertiary";
 
-/* ── helpers (module-level, no hooks) ───────────────────────────── */
+/* ── palette ─────────────────────────────────────────────────────── */
 function bizPalette(cat: string, owned: boolean) {
   if (owned)
-    return { top: "#1e3a8a", bot: "#3b82f6", txt: "#fff", ptr: "#3b82f6" };
+    return {
+      top: "#1e3a8a",
+      bot: "#3b82f6",
+      txt: "#fff",
+      ptr: "#3b82f6",
+      bg: "#1e40af",
+    };
   const c = cat?.toLowerCase() ?? "";
   if (c.includes("food") || c.includes("restaurant") || c.includes("cafe"))
-    return { top: "#92400e", bot: "#fbbf24", txt: "#78350f", ptr: "#fbbf24" };
+    return {
+      top: "#92400e",
+      bot: "#fbbf24",
+      txt: "#78350f",
+      ptr: "#fbbf24",
+      bg: "#92400e",
+    };
   if (
     c.includes("fit") ||
     c.includes("yoga") ||
     c.includes("gym") ||
     c.includes("wellness")
   )
-    return { top: "#5b21b6", bot: "#c4b5fd", txt: "#4c1d95", ptr: "#c4b5fd" };
+    return {
+      top: "#5b21b6",
+      bot: "#c4b5fd",
+      txt: "#4c1d95",
+      ptr: "#c4b5fd",
+      bg: "#5b21b6",
+    };
   if (
     c.includes("entertain") ||
     c.includes("social") ||
     c.includes("bar") ||
     c.includes("music")
   )
-    return { top: "#1e40af", bot: "#93c5fd", txt: "#1e3a8a", ptr: "#93c5fd" };
+    return {
+      top: "#1e40af",
+      bot: "#93c5fd",
+      txt: "#1e3a8a",
+      ptr: "#93c5fd",
+      bg: "#1e40af",
+    };
   if (
     c.includes("retail") ||
     c.includes("shop") ||
     c.includes("style") ||
     c.includes("fashion")
   )
-    return { top: "#065f46", bot: "#6ee7b7", txt: "#064e3b", ptr: "#6ee7b7" };
-  return { top: "#854d0e", bot: "#fde68a", txt: "#713f12", ptr: "#fde68a" };
+    return {
+      top: "#065f46",
+      bot: "#6ee7b7",
+      txt: "#064e3b",
+      ptr: "#6ee7b7",
+      bg: "#065f46",
+    };
+  return {
+    top: "#854d0e",
+    bot: "#fde68a",
+    txt: "#713f12",
+    ptr: "#fde68a",
+    bg: "#92400e",
+  };
 }
 
+/* ── canvas marker image for Google Maps markers ─────────────────── */
+function makeMarkerImage(biz: Business, tier: Tier, owned: boolean): string {
+  const pal = bizPalette(biz.category, owned);
+  const s = tier === "primary" ? 1 : tier === "secondary" ? 0.88 : 0.72;
+  const W = Math.round(96 * s),
+    topH = Math.round(24 * s),
+    botH = Math.round(26 * s),
+    ptrH = 9;
+  const H = topH + botH + ptrH;
+  const cv = document.createElement("canvas");
+  cv.width = W;
+  cv.height = H;
+  const ctx = cv.getContext("2d")!;
+  ctx.globalAlpha = tier === "tertiary" ? 0.55 : 1;
+
+  const r = 6 * s;
+  ctx.fillStyle = pal.top;
+  ctx.beginPath();
+  ctx.moveTo(r, 0);
+  ctx.lineTo(W - r, 0);
+  ctx.arcTo(W, 0, W, r, r);
+  ctx.lineTo(W, topH);
+  ctx.lineTo(0, topH);
+  ctx.arcTo(0, 0, r, 0, r);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#fff";
+  ctx.font = `900 ${Math.round(13 * s)}px Inter,sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(owned ? `✓ ${biz.coins}` : `${biz.coins}🪙`, W / 2, topH / 2);
+
+  ctx.fillStyle = pal.bot;
+  ctx.beginPath();
+  ctx.moveTo(0, topH);
+  ctx.lineTo(W, topH);
+  ctx.lineTo(W, topH + botH - r);
+  ctx.arcTo(W, topH + botH, W - r, topH + botH, r);
+  ctx.lineTo(r, topH + botH);
+  ctx.arcTo(0, topH + botH, 0, topH + botH - r, r);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = pal.txt;
+  ctx.font = `800 ${Math.round(10 * s)}px Inter,sans-serif`;
+  ctx.fillText(
+    owned ? "✓ Owned" : biz.name.slice(0, 13),
+    W / 2,
+    topH + botH / 2,
+  );
+
+  ctx.fillStyle = pal.ptr;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 8 * s, topH + botH);
+  ctx.lineTo(W / 2, topH + botH + ptrH);
+  ctx.lineTo(W / 2 + 8 * s, topH + botH);
+  ctx.closePath();
+  ctx.fill();
+
+  return cv.toDataURL();
+}
+
+/* ── categories ─────────────────────────────────────────────────────── */
 const CATEGORIES = [
   {
     icon: "🍔",
@@ -143,7 +244,7 @@ function loadOwnedIds() {
   }
 }
 
-/* Script URL — v=beta + loading=async required for maps3d */
+/* ── Google Maps API URL ─────────────────────────────────────────── */
 const MAPS_API_URL = (key: string) =>
   `https://maps.googleapis.com/maps/api/js?key=${key}&v=beta&loading=async&libraries=maps3d,marker`;
 
@@ -152,16 +253,14 @@ const css = `
 @keyframes ffPop { from{transform:scale(0.85);opacity:0} to{transform:scale(1);opacity:1} }
 @keyframes ldGlow { from{box-shadow:0 0 28px rgba(59,130,246,0.35)} to{box-shadow:0 0 48px rgba(139,92,246,0.45)} }
 @keyframes setSlide { from{transform:translateY(-100%);opacity:0} to{transform:translateY(0);opacity:1} }
-@keyframes ff3d-pulse-rare { from{box-shadow:0 0 10px #f43f5e88} to{box-shadow:0 0 28px #f43f5eff,0 0 8px #f43f5e66} }
-@keyframes ff3d-pulse-chosen { from{box-shadow:0 0 8px #3b82f688} to{box-shadow:0 0 22px #3b82f6ff,0 0 6px #3b82f644} }
 :root{--brand:#3b82f6;--gold:#f59e0b}
 .ff3d-root{position:fixed;inset:0;background:#07080e;font-family:'Inter',sans-serif;color:rgba(255,255,255,0.92);overflow:hidden}
 #ff3d-map{position:fixed;inset:0;z-index:1}
-#ff3d-map gmp-map-3d,#ff3d-map gmp-map-3d *{width:100%;height:100%;display:block}
-#ff-overlay{position:fixed;inset:0;z-index:10;pointer-events:none;overflow:hidden}
-.ff-m-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;will-change:left,top;display:inline-flex;flex-direction:column;align-items:center;cursor:pointer;filter:drop-shadow(0 4px 14px rgba(0,0,0,0.7))}
+#ff3d-map gmp-map-3d{width:100%;height:100%;display:block}
 .ff3d-vignette{position:fixed;inset:0;z-index:3;pointer-events:none;box-shadow:inset 0 0 180px rgba(3,6,14,0.55),inset 0 0 80px rgba(3,6,14,0.35)}
 .ff3d-atmo{position:fixed;inset:0;z-index:2;pointer-events:none;background:linear-gradient(to bottom,rgba(4,8,18,0.38) 0%,rgba(4,8,18,0.0) 20%,rgba(4,8,18,0.0) 65%,rgba(4,8,18,0.38) 100%)}
+
+/* HUD */
 .ff-hud{position:fixed;top:0;left:0;right:0;z-index:80;background:rgba(7,10,20,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,0.08)}
 .ff-hud-row{display:flex;align-items:center;justify-content:space-between;padding:10px 14px}
 .ff-hud-drop{display:flex;align-items:center;gap:7px;background:#7c3d0f;padding:6px 12px;border-radius:6px;border:1px solid rgba(251,191,36,0.25)}
@@ -178,42 +277,57 @@ const css = `
 .ff-sub-bar::-webkit-scrollbar{display:none}
 .ff-ev-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:800;white-space:nowrap;letter-spacing:0.5px;flex-shrink:0}
 .ff-2d-link{margin-left:auto;flex-shrink:0;background:rgba(59,130,246,0.15);color:#60a5fa;font-size:10px;font-weight:800;padding:3px 10px;border-radius:20px;border:1px solid rgba(59,130,246,0.3);text-decoration:none;letter-spacing:0.5px}
+
+/* Set banner */
 .ff-set-banner{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:90;width:84%;max-width:320px;animation:setSlide 0.4s cubic-bezier(0.34,1.56,0.64,1)}
 .ff-set-top{background:#edf2f7;color:#16233f;font-weight:900;font-size:18px;text-align:center;padding:10px;border-radius:14px 14px 0 0;border:1px solid #d7dce5}
 .ff-set-bot{background:#16233f;color:#fff;text-align:center;padding:10px 14px 12px;border-radius:0 0 14px 14px;border:1px solid rgba(255,255,255,0.1);border-top:none}
 .ff-set-bonus{color:#ffbe3b;font-weight:900;font-size:17px;letter-spacing:1px;margin-top:3px}
-.ff-bottom{position:fixed;bottom:0;left:0;right:0;z-index:80;background:transparent;padding:0 12px 16px;display:flex;flex-direction:column;gap:10px}
-.ff-cats{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:10px 12px 8px;background:rgba(5,8,20,0.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.08);border-radius:18px;max-width:820px;margin:0 auto;width:100%;box-shadow:0 4px 24px rgba(0,0,0,0.3)}
-.ff-cat{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;opacity:0.72;transition:opacity 0.18s,transform 0.18s}
-.ff-cat:hover{opacity:0.9;transform:translateY(-1px)}
-.ff-cat.active{opacity:1;transform:translateY(-1px)}
-.ff-cat-ic{width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:center;font-size:15px;transition:background 0.18s,border-color 0.18s,box-shadow 0.18s}
-.ff-cat.active .ff-cat-ic{background:rgba(251,191,36,0.2);border-color:rgba(251,191,36,0.7);box-shadow:0 0 14px rgba(251,191,36,0.4)}
-.ff-cat-lbl{font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:rgba(255,255,255,0.62)}
-.ff-cat.active .ff-cat-lbl{color:#f59e0b}
-.ff-merchant-card{padding:16px 18px 18px;display:flex;flex-direction:column;align-items:stretch;gap:8px;background:rgba(9,12,26,0.92);border:1px solid rgba(255,255,255,0.12);border-radius:20px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);max-width:820px;margin:0 auto;width:100%;box-shadow:0 -4px 40px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.06)}
-.ff-mc-row1{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
-.ff-mc-coins{font-size:48px;font-weight:900;line-height:0.9;flex-shrink:0;letter-spacing:-1px}
-.ff-mc-coin-icon{font-size:26px;flex-shrink:0;margin-top:4px}
-.ff-mc-name{font-size:22px;font-weight:800;color:#fefefd;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1}
-.ff-badge{font-size:10px;font-weight:800;letter-spacing:1px;padding:5px 12px;border-radius:20px;flex-shrink:0;text-transform:uppercase;line-height:1.4}
-.ff-badge-rare{background:rgba(244,63,94,0.2);color:#f43f5e;border:1px solid rgba(244,63,94,0.55)}
-.ff-badge-owned{background:rgba(59,130,246,0.2);color:#60a5fa;border:1px solid rgba(59,130,246,0.55)}
-.ff-badge-bonus{background:rgba(251,191,36,0.2);color:#fbbf24;border:1px solid rgba(251,191,36,0.55)}
-.ff-mc-row2{display:flex;align-items:center;gap:8px;padding-top:2px;border-top:1px solid rgba(255,255,255,0.06)}
-.ff-mc-cat{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:rgba(254,254,253,0.55)}
-.ff-mc-row3{display:flex;align-items:center;justify-content:space-between}
-.ff-mc-reward{font-size:13px;color:rgba(255,255,255,0.45);flex:1}
-.ff-mc-dist{font-size:14px;font-weight:800;color:rgba(255,255,255,0.65)}
-.ff-set-progress{display:flex;flex-direction:column;gap:5px;padding-top:2px;border-top:1px solid rgba(255,255,255,0.06)}
-.ff-set-label{font-size:9px;color:#ffbe3b;font-weight:800;text-transform:uppercase;letter-spacing:1.5px}
-.ff-set-bars{display:flex;gap:5px}
-.ff-set-bar{height:7px;flex:1;border-radius:4px}
-.ff-go-btn{width:100%;background:linear-gradient(to bottom,#3ecf6e,#1a8f45);color:#fff;font-weight:900;font-size:18px;padding:16px 20px;border-radius:16px;border:none;border-bottom:4px solid #126630;box-shadow:0 8px 28px -6px rgba(26,143,69,0.75);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform 0.13s;font-family:inherit;text-decoration:none;white-space:nowrap;margin-top:4px}
-.ff-go-btn:active{transform:scale(0.97)}
-.ff-go-btn:disabled{opacity:0.5;cursor:not-allowed}
-.ff-bottom-pad{display:none}
-.ff-action{display:none}.ff-action-info{display:none}.ff-action-val{display:none}.ff-action-coins{display:none}.ff-action-cat{display:none}.ff-action-meta{display:none}
+
+/* ── CATEGORY RAIL — pinned to very bottom ── */
+.ff-bottom{position:fixed;bottom:0;left:0;right:0;z-index:80;}
+.ff-cats{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;padding:8px 10px 16px;
+  background:rgba(5,8,20,0.97);border-top:1px solid rgba(255,255,255,0.07);backdrop-filter:blur(12px);}
+.ff-cat{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;opacity:0.65;transition:opacity 0.18s,transform 0.18s;}
+.ff-cat:hover{opacity:0.85;transform:translateY(-1px);}
+.ff-cat.active{opacity:1;transform:translateY(-1px);}
+.ff-cat-ic{width:36px;height:36px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:14px;transition:all 0.18s;}
+.ff-cat.active .ff-cat-ic{background:rgba(251,191,36,0.2);border-color:rgba(251,191,36,0.7);box-shadow:0 0 12px rgba(251,191,36,0.35);}
+.ff-cat-lbl{font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:rgba(255,255,255,0.55);}
+.ff-cat.active .ff-cat-lbl{color:#f59e0b;}
+/* ── MERCHANT CARD — floating above cats rail ── */
+.ff-merchant-card{
+  position:fixed;bottom:80px;left:10px;right:10px;z-index:81;
+  background:rgba(13,15,26,0.96);border-radius:20px;
+  border:1px solid rgba(255,255,255,0.1);
+  padding:16px 16px 14px;
+  box-shadow:0 8px 40px rgba(0,0,0,0.6);
+  backdrop-filter:blur(20px);
+  animation:ffPop 0.25s cubic-bezier(0.34,1.56,0.64,1);
+}
+.ff-mc-row1{display:flex;align-items:center;gap:8px;margin-bottom:5px;}
+.ff-mc-coins{font-size:30px;font-weight:900;line-height:1;flex-shrink:0;}
+.ff-mc-coin-icon{font-size:20px;flex-shrink:0;}
+.ff-mc-name{font-size:20px;font-weight:800;color:#fff;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ff-mc-row2{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:rgba(255,255,255,0.5);margin-bottom:3px;}
+.ff-mc-row3{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.ff-mc-reward{font-size:13px;color:rgba(255,255,255,0.4);flex:1;}
+.ff-mc-dist{font-size:13px;font-weight:700;color:rgba(255,255,255,0.5);}
+.ff-mc-progbar{height:5px;border-radius:3px;background:rgba(255,255,255,0.08);overflow:hidden;margin-bottom:12px;}
+.ff-mc-progfill{height:100%;border-radius:3px;background:linear-gradient(90deg,#fbbf24,#f59e0b);}
+.ff-go-btn{width:100%;background:linear-gradient(to bottom,#3ecf6e,#1a8f45);color:#fff;font-weight:900;font-size:17px;padding:14px;border-radius:14px;border:none;border-bottom:4px solid #126630;box-shadow:0 6px 20px -4px rgba(26,143,69,0.7);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform 0.13s;font-family:inherit;text-decoration:none;}
+.ff-go-btn:active{transform:scale(0.97);}
+.ff-go-btn:disabled{opacity:0.5;cursor:not-allowed;}
+.ff-badge{font-size:10px;font-weight:800;letter-spacing:1px;padding:4px 10px;border-radius:8px;flex-shrink:0;text-transform:uppercase;}
+.ff-badge-rare{background:#7c3aed;color:#fff;}
+.ff-badge-owned{background:rgba(59,130,246,0.2);color:#60a5fa;border:1px solid rgba(59,130,246,0.4);}
+.ff-badge-bonus{background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.35);}
+/* keep legacy classes from breaking anything */
+.ff-action{display:none;}.ff-action-info{display:none;}.ff-action-val{display:none;}
+.ff-action-coins{display:none;}.ff-action-cat{display:none;}.ff-action-meta{display:none;}
+.ff-set-progress{display:none;}.ff-set-label{display:none;}.ff-set-bars{display:none;}.ff-set-bar{display:none;}
+
+/* Scanner / result */
 .ff-scanner-modal{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.9);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
 .ff-scanner-inner{width:100%;max-width:380px}
 .ff-scanner-label{text-align:center;font-size:14px;color:rgba(255,255,255,0.52);margin-bottom:16px}
@@ -230,6 +344,8 @@ const css = `
 .ff-reward-code{font-family:monospace;font-size:18px;font-weight:700;padding:10px 20px;border-radius:12px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.3);color:#3b82f6;margin-bottom:18px;letter-spacing:2px}
 .ff-result-coin{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:20px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:#f59e0b;font-size:18px;font-weight:800;margin-bottom:18px}
 .ff-result-ok{width:100%;padding:13px;border-radius:13px;border:none;cursor:pointer;font-family:inherit;font-size:14px;font-weight:700;color:#fff;background:linear-gradient(135deg,#3b82f6,#1d4ed8)}
+
+/* Loading */
 .ff-loading{position:fixed;inset:0;z-index:500;background:#07080e;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;text-align:center}
 .ff-ld-logo{width:72px;height:72px;border-radius:20px;background:linear-gradient(135deg,#3b82f6,#8b5cf6);display:flex;align-items:center;justify-content:center;font-size:36px;margin:0 auto 18px;animation:ldGlow 2s ease-in-out infinite alternate}
 .ff-ld-title{font-size:26px;font-weight:800;margin-bottom:4px}
@@ -237,15 +353,69 @@ const css = `
 .ff-ld-msg{font-size:13px;color:rgba(255,255,255,0.52);min-height:20px;margin-bottom:12px}
 .ff-ld-track{width:160px;height:3px;border-radius:2px;background:rgba(255,255,255,0.06);margin:0 auto 20px;overflow:hidden}
 .ff-ld-fill{height:100%;border-radius:2px;background:#3b82f6;transition:width 0.5s ease}
+
+/* Google Maps UI overrides */
+.gmnoprint,.gm-bundled-control,.gm-style-cc,.gm-svpc{display:none!important}
 `;
 
-/* ════════════════════════════════════════════════════════════════════
-   COMPONENT
-════════════════════════════════════════════════════════════════════ */
+function ensureGoogleMapsLoaded(apiKey: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (window.google?.maps?.importLibrary) {
+      resolve();
+      return;
+    }
+
+    const existing = document.getElementById("ff-gmaps-bootstrap");
+    if (existing) {
+      const check = window.setInterval(() => {
+        if (window.google?.maps?.importLibrary) {
+          window.clearInterval(check);
+          resolve();
+        }
+      }, 100);
+      setTimeout(() => {
+        window.clearInterval(check);
+        reject(new Error("Google Maps bootstrap loader timed out"));
+      }, 10000);
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.id = "ff-gmaps-bootstrap";
+    script.text = `
+      (g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;
+      b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,
+      u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));
+      e.set("libraries",[...r]+"");
+      for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);
+      e.set("callback",c+".maps."+q);
+      a.src=\`https://maps.\${c}apis.com/maps/api/js?\`+e;
+      d[q]=f;
+      a.onerror=()=>h=n(Error(p+" could not load."));
+      m.head.append(a)}));
+      d[l]?console.warn(p+" only loads once. Ignoring:",g):
+      d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})
+      ({ key: "${apiKey}", v: "beta" });
+    `;
+    document.head.appendChild(script);
+
+    const check = window.setInterval(() => {
+      if (window.google?.maps?.importLibrary) {
+        window.clearInterval(check);
+        resolve();
+      }
+    }, 100);
+    setTimeout(() => {
+      window.clearInterval(check);
+      reject(new Error("Google Maps bootstrap loader timed out"));
+    }, 10000);
+  });
+}
+
 export default function ResidentMap3D() {
   const mapDivRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<any>(null);
-  const markerElsRef = useRef<Map<string, HTMLElement>>(new Map());
+  const mapRef = useRef<any>(null); // google.maps.Map (2D with tilt)
+  const markersRef = useRef<Map<string, any>>(new Map());
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -275,13 +445,13 @@ export default function ResidentMap3D() {
   const [env] = useState(
     () => new URLSearchParams(window.location.search).get("env") || "prod",
   );
-
   const isDemo =
     env === "qa" ||
     new URLSearchParams(window.location.search).get("demo") === "1";
+
   const setSize = Math.min(3, businesses.length);
-  const setProgress = ownedIds.size % (setSize || 1);
-  const setsCompleted = Math.floor(ownedIds.size / (setSize || 1));
+  const setProgress = ownedIds.size % setSize;
+  const setsCompleted = Math.floor(ownedIds.size / setSize);
   const fmtD = (d?: number) =>
     d == null
       ? "?"
@@ -296,8 +466,13 @@ export default function ResidentMap3D() {
       ),
     [businesses],
   );
+  function getTier(biz: Business): Tier {
+    if (chosenBiz && biz.id === chosenBiz.id) return "primary";
+    const idx = sorted.findIndex((b) => b.id === biz.id);
+    return idx <= 1 ? "secondary" : "tertiary";
+  }
 
-  /* ── inject CSS ── */
+  /* inject CSS */
   useEffect(() => {
     const el = document.createElement("style");
     el.textContent = css;
@@ -309,7 +484,7 @@ export default function ResidentMap3D() {
     };
   }, []);
 
-  /* ── active events ── */
+  /* active events */
   useEffect(() => {
     fetch("/api/public/ff/events")
       .then((r) => (r.ok ? r.json() : []))
@@ -317,7 +492,7 @@ export default function ResidentMap3D() {
       .catch(() => {});
   }, []);
 
-  /* ── GPS + businesses ── */
+  /* GPS + businesses */
   useEffect(() => {
     const loadBiz = async (lat?: number, lng?: number) => {
       try {
@@ -336,7 +511,6 @@ export default function ResidentMap3D() {
 
     navigator.geolocation.getCurrentPosition(
       async ({ coords: { latitude: lat, longitude: lng } }) => {
-        console.log("[3D] userPos set", { lat, lng });
         setUserPos({ lat, lng });
         setLoadMsg("Finding businesses near you...");
         setLoadPct(45);
@@ -344,20 +518,20 @@ export default function ResidentMap3D() {
         setLoadPct(70);
       },
       async () => {
-        const lat = isDemo ? 27.854 : 27.9506;
-        const lng = isDemo ? -82.317 : -82.4572;
-        console.log("[3D] GPS denied, using fallback", { lat, lng });
+        const lat = isDemo ? 27.854 : 27.9506,
+          lng = isDemo ? -82.317 : -82.4572;
         setUserPos({ lat, lng });
-        await loadBiz(lat, lng);
+        await loadBiz();
         setLoadPct(70);
       },
       { enableHighAccuracy: true, timeout: 8000 },
     );
   }, [env, isDemo]);
 
-  /* ── load Google Maps script once userPos is known ── */
+  /* load Google Maps and init once userPos is known */
   useEffect(() => {
     if (!userPos) return;
+    console.log("[3D] userPos set", userPos);
 
     const apiKey = (import.meta as any).env?.VITE_GOOGLE_MAPS_API_KEY;
     if (!apiKey) {
@@ -372,26 +546,23 @@ export default function ResidentMap3D() {
     const timeoutId = window.setTimeout(() => {
       if (!mapRef.current) {
         setMapError(
-          "3D map timed out. Check API key and Maps JavaScript API is enabled.",
+          "3D map timed out. Check API key, Maps JavaScript API, and referrer restrictions.",
         );
         setLoading(false);
       }
-    }, 15000);
+    }, 12000);
 
     const handleLoad = async () => {
-      console.log("[3D] script loaded");
-      console.log("[3D] window.google =", !!window.google);
-      console.log("[3D] window.google.maps =", !!window.google?.maps);
+      console.log("[3D] script loaded / handleLoad fired");
+      console.log("[3D] window.google =", window.google);
+      console.log("[3D] window.google.maps =", window.google?.maps);
       console.log(
-        "[3D] window.google.maps.maps3d =",
-        !!window.google?.maps?.maps3d,
+        "[3D] typeof importLibrary =",
+        typeof window.google?.maps?.importLibrary,
       );
+      console.log("[3D] maps3d namespace =", window.google?.maps?.maps3d);
       try {
-        await buildMap();
-      } catch (e: any) {
-        console.error("[3D] buildMap error:", e);
-        setMapError(e?.message || "Failed to initialize 3D map");
-        setLoading(false);
+        await buildMap(apiKey);
       } finally {
         window.clearTimeout(timeoutId);
       }
@@ -400,23 +571,47 @@ export default function ResidentMap3D() {
     const handleError = () => {
       console.error("[3D] Google Maps script failed to load");
       setMapError(
-        "Failed to load Google Maps. Check Maps JavaScript API is enabled.",
+        "Failed to load Google Maps. Check that the Maps JavaScript API is enabled for your key.",
       );
       setLoading(false);
       window.clearTimeout(timeoutId);
     };
 
-    /* Remove any stale script and re-inject clean */
-    const old = document.getElementById("ff-gmap-script");
-    if (old) old.remove();
+    /* -- existing script check -- */
+    const existingScript = document.getElementById("ff-gmap-script");
 
-    const src = MAPS_API_URL(apiKey);
-    console.log("[3D] injecting script:", src);
+    if (existingScript) {
+      if (window.google?.maps && !window.google.maps.importLibrary) {
+        // Legacy version already loaded — remove ours and re-inject the async one
+        console.warn(
+          "[3D] Existing Maps loaded WITHOUT importLibrary — removing stale script, re-injecting async loader",
+        );
+        existingScript.remove();
+        // fall through to fresh inject below
+      } else if (window.google?.maps?.importLibrary) {
+        // Already loaded correctly
+        console.log(
+          "[3D] Maps already loaded with importLibrary — calling handleLoad directly",
+        );
+        handleLoad();
+        return () => window.clearTimeout(timeoutId);
+      } else {
+        // Script tag is in DOM but hasn't finished loading yet
+        console.log(
+          "[3D] Script in DOM but not yet loaded — attaching listeners",
+        );
+        existingScript.addEventListener("load", handleLoad, { once: true });
+        existingScript.addEventListener("error", handleError, { once: true });
+        return () => window.clearTimeout(timeoutId);
+      }
+    }
+
+    const scriptSrc = MAPS_API_URL(apiKey);
+    console.log("[3D] injecting script:", scriptSrc);
     const script = document.createElement("script");
     script.id = "ff-gmap-script";
-    script.src = src;
+    script.src = scriptSrc;
     script.defer = true;
-    script.async = true;
     script.onload = handleLoad;
     script.onerror = handleError;
     document.head.appendChild(script);
@@ -424,110 +619,186 @@ export default function ResidentMap3D() {
     return () => window.clearTimeout(timeoutId);
   }, [userPos]);
 
-  /* ── buildMap — uses gmp-map-3d HTML custom element ── */
-  async function buildMap() {
+  async function buildMap(_apiKey: string) {
     if (!mapDivRef.current || mapRef.current || !userPos) return;
     setLoadMsg("Building photorealistic 3D scene...");
     setLoadPct(88);
 
-    /* Clear container */
-    mapDivRef.current.innerHTML = "";
+    try {
+      const googleMaps = window.google?.maps;
+      let Map3DElement: any, Marker3DElement: any, AltitudeMode: any;
 
-    /* Create the map as a custom HTML element — correct approach for maps3d beta */
-    const map3d = document.createElement("gmp-map-3d") as any;
-    map3d.setAttribute("center", `${userPos.lat},${userPos.lng},0`);
-    map3d.setAttribute("range", "700");
-    map3d.setAttribute("tilt", "67.5");
-    map3d.setAttribute("heading", "15");
-    map3d.setAttribute("mode", "HYBRID");
-    map3d.style.cssText = "width:100%;height:100%;display:block;";
-
-    mapDivRef.current.appendChild(map3d);
-    mapRef.current = map3d;
-    console.log("[3D] gmp-map-3d appended");
-
-    /* Build native 3D markers */
-    syncNativeMarkers();
-    console.log("[3D] native markers built");
-
-    /* After map and markers are built, select + center on nearest business */
-    setTimeout(() => {
-      if (businesses.length > 0) {
-        const b = businesses[0];
-        setChosenBiz(b);
-        map3d.setAttribute("center", `${b.lat},${b.lng},0`);
-        map3d.setAttribute("range", "500");
-        map3d.setAttribute("tilt", "55");
-        map3d.setAttribute("heading", "0");
-        console.log("[3D] camera flew to first business", b.name);
+      if (googleMaps?.importLibrary) {
+        console.log("[3D] importing maps3d via importLibrary...");
+        ({ Map3DElement, Marker3DElement, AltitudeMode } =
+          await googleMaps.importLibrary("maps3d"));
+        console.log("[3D] maps3d imported via importLibrary");
+      } else {
+        console.warn(
+          "[3D] importLibrary not available — trying maps3d namespace directly",
+        );
+        Map3DElement = googleMaps?.maps3d?.Map3DElement;
+        Marker3DElement = googleMaps?.maps3d?.Marker3DElement;
+        AltitudeMode = googleMaps?.maps3d?.AltitudeMode;
+        console.log("[3D] maps3d namespace Map3DElement =", Map3DElement);
       }
-    }, 1200);
 
-    setLoadPct(100);
-    setTimeout(() => setLoading(false), 500);
+      if (!Map3DElement) {
+        throw new Error(
+          "maps3d.Map3DElement not available. Check v=beta, libraries=maps3d and that Maps JavaScript API is enabled in Cloud Console.",
+        );
+      }
+
+      mapDivRef.current.innerHTML = "";
+
+      const map3d = new Map3DElement();
+      map3d.mode = "HYBRID";
+      map3d.center = { lat: userPos.lat, lng: userPos.lng, altitude: 0 };
+      map3d.range = 1200;
+      map3d.tilt = 30;
+      map3d.heading = 0;
+      map3d.style.cssText = "width:100%;height:100%;display:block";
+
+      console.log("[3D] appending map to ff3d-map div");
+      mapDivRef.current.appendChild(map3d);
+      mapRef.current = map3d;
+      console.log("[3D] map appended");
+
+      console.log("[3D] building markers...");
+      await buildMarkers(
+        map3d,
+        Marker3DElement,
+        AltitudeMode,
+        businesses,
+        chosenBiz,
+        ownedIds,
+      );
+      console.log("[3D] markers built");
+
+      /* Smooth camera fly-in after loading */
+      setTimeout(() => {
+        map3d.range = 500;
+        map3d.tilt = 55;
+        map3d.heading = 0;
+      }, 1200);
+
+      setLoadPct(100);
+      setTimeout(() => setLoading(false), 400);
+    } catch (e: any) {
+      console.error("[3D] Map3D init error:", e);
+      setMapError(e?.message || "Failed to initialize 3D map");
+      setLoading(false);
+    }
   }
 
-  /* ── Native 3D markers ── */
-  function clearNativeMarkers() {
-    markerElsRef.current.forEach((marker) => {
-      try { marker.remove(); } catch {}
+  async function buildMarkers(
+    map3d: any,
+    Marker3DElement: any,
+    AltitudeMode: any,
+    bizList: Business[],
+    chosen: Business | null,
+    owned: Set<string>,
+  ) {
+    /* Remove existing markers */
+    markersRef.current.forEach((m) => {
+      try {
+        m.remove();
+      } catch {}
     });
-    markerElsRef.current.clear();
-  }
+    markersRef.current.clear();
 
-  function getVisibleBusinesses(list: Business[]) {
-    return activeCat === -1
-      ? list
-      : list.filter((biz) => catMatchesBiz(biz.category, activeCat));
-  }
+    bizList.forEach((biz) => {
+      const isOwned = owned.has(biz.id);
+      const tier: Tier =
+        chosen?.id === biz.id
+          ? "primary"
+          : sorted.findIndex((b) => b.id === biz.id) <= 1
+            ? "secondary"
+            : "tertiary";
+      const pal = bizPalette(biz.category, isOwned);
 
-  function createNativeMarker(biz: Business) {
-    const marker = document.createElement("gmp-marker-3d") as HTMLElement;
-    marker.setAttribute("position", `${biz.lat},${biz.lng}`);
-    marker.setAttribute("title", biz.name);
-    marker.setAttribute("altitude-mode", "CLAMP_TO_GROUND");
-    marker.style.pointerEvents = "auto";
+      const marker = new Marker3DElement();
+      marker.position = { lat: biz.lat, lng: biz.lng };
 
-    const onSelect = () => setChosenBiz(biz);
-    marker.addEventListener("gmp-click", onSelect as EventListener);
-    marker.addEventListener("click", onSelect as EventListener);
-    return marker;
-  }
+      /* Custom HTML pin content */
+      const wrap = document.createElement("div");
+      wrap.style.cssText = `
+        display:inline-flex;flex-direction:column;align-items:center;
+        cursor:pointer;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.55));
+        transform:scale(${tier === "primary" ? 1 : tier === "secondary" ? 0.88 : 0.72});
+        transform-origin:bottom center;
+        opacity:${tier === "tertiary" ? 0.65 : 1};
+      `;
 
-  function syncNativeMarkers() {
-    const map3d = mapRef.current;
-    if (!map3d) return;
+      const top = document.createElement("div");
+      top.style.cssText = `background:${pal.top};color:#fff;padding:3px 9px 2px;border-radius:7px 7px 0 0;font-weight:900;font-size:13px;font-family:Inter,sans-serif;min-width:72px;text-align:center`;
+      top.textContent = isOwned ? `✓ ${biz.coins}` : `${biz.coins}🪙`;
 
-    clearNativeMarkers();
+      const bot = document.createElement("div");
+      bot.style.cssText = `background:${pal.bot};color:${pal.txt};padding:3px 9px 4px;border-radius:0 0 7px 7px;font-weight:800;font-size:10px;font-family:Inter,sans-serif;min-width:72px;text-align:center;max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`;
+      bot.textContent = isOwned ? "✓ Owned" : biz.name.slice(0, 13);
 
-    getVisibleBusinesses(businesses).forEach((biz) => {
-      const marker = createNativeMarker(biz);
-      map3d.appendChild(marker);
-      markerElsRef.current.set(biz.id, marker);
+      const ptr = document.createElement("div");
+      ptr.style.cssText = `width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:8px solid ${pal.ptr};margin:0 auto`;
+
+      wrap.append(top, bot, ptr);
+      marker.append(wrap);
+
+      marker.addEventListener("gmp-click", () => setChosenBiz(biz));
+      map3d.append(marker);
+      markersRef.current.set(biz.id, marker);
     });
   }
 
-  /* ── Refresh markers when state changes after map ready ── */
+  /* Refresh markers when chosenBiz / ownedIds / businesses change after map is ready */
   useEffect(() => {
     const map3d = mapRef.current;
     if (!map3d || loading) return;
-    syncNativeMarkers();
+    const googleMaps = window.google?.maps;
+    if (!googleMaps) return;
+
+    const resolveMarker3D = (): Promise<{
+      Marker3DElement: any;
+      AltitudeMode: any;
+    }> => {
+      if (googleMaps.importLibrary) {
+        return googleMaps.importLibrary("maps3d");
+      }
+      return Promise.resolve({
+        Marker3DElement: googleMaps.maps3d?.Marker3DElement,
+        AltitudeMode: googleMaps.maps3d?.AltitudeMode,
+      });
+    };
+
+    resolveMarker3D().then(({ Marker3DElement, AltitudeMode }: any) => {
+      if (Marker3DElement) {
+        buildMarkers(
+          map3d,
+          Marker3DElement,
+          AltitudeMode,
+          businesses,
+          chosenBiz,
+          ownedIds,
+        );
+      }
+    });
+    /* Fly camera to chosen business */
     if (chosenBiz) {
-      map3d.setAttribute("center", `${chosenBiz.lat},${chosenBiz.lng},0`);
+      map3d.center = { lat: chosenBiz.lat, lng: chosenBiz.lng, altitude: 0 };
     }
   }, [chosenBiz, ownedIds, businesses, loading]);
 
-  /* ── Category filter — rebuild native markers + auto-select nearest visible ── */
+  /* Category filter — toggle marker visibility */
   useEffect(() => {
-    syncNativeMarkers();
-    const visible =
-      activeCat === -1
-        ? sorted
-        : sorted.filter((b) => catMatchesBiz(b.category, activeCat));
-    if (visible.length > 0) setChosenBiz(visible[0]);
+    markersRef.current.forEach((marker, bizId) => {
+      const biz = businesses.find((b) => b.id === bizId);
+      const visible =
+        activeCat === -1 || !biz || catMatchesBiz(biz.category, activeCat);
+      marker.style.display = visible ? "" : "none";
+    });
   }, [activeCat, businesses]);
 
-  /* ── QR scanner ── */
+  /* QR scanner */
   const stopScanner = useCallback(() => {
     if (scanLoopRef.current) {
       cancelAnimationFrame(scanLoopRef.current);
@@ -671,32 +942,33 @@ export default function ResidentMap3D() {
     }
   }
 
-  /* ── derived render values ── */
   const chosen = chosenBiz ?? sorted[0] ?? null;
-  const isRareBiz   = (chosen?.coins ?? 0) >= 40;
-  const isOwnedBiz  = chosen ? ownedIds.has(chosen.id) : false;
+  const isRareBiz = (chosen?.coins ?? 0) >= 40;
+  const isOwnedBiz = chosen ? ownedIds.has(chosen.id) : false;
   const hasBonusBiz = (chosen?.coins ?? 0) >= 25 && !isRareBiz;
-  const chosenCatIcon = CATEGORIES.find(c =>
-    c.keywords.some(k => (chosen?.category ?? "").toLowerCase().includes(k))
-  )?.icon ?? chosen?.icon ?? "🏪";
+  const chosenCatIcon =
+    CATEGORIES.find((c) =>
+      c.keywords.some((k) =>
+        (chosen?.category ?? "").toLowerCase().includes(k),
+      ),
+    )?.icon ?? "🏪";
   const isSetCompleter =
     chosen && setSize > 0 && (setProgress + 1) % setSize === 0;
   const showUI = !loading && !noKey && !mapError;
 
-  /* ════════════════════════════════════════════════════════════════
-     RENDER
-  ════════════════════════════════════════════════════════════════ */
+  /* ── SINGLE RENDER — map div is always in DOM so buildMap can attach ── */
   return (
     <div className="ff3d-root">
       <style>{css}</style>
 
-      {/* Map container — always in DOM so gmp-map-3d can attach */}
+      {/* Google Maps 3D container — always mounted */}
       <div id="ff3d-map" ref={mapDivRef} />
 
+      {/* atmospheric overlays — only once map is live */}
       {showUI && <div className="ff3d-atmo" />}
       {showUI && <div className="ff3d-vignette" />}
 
-      {/* ── NO KEY ── */}
+      {/* ── NO KEY OVERLAY ── */}
       {noKey && (
         <div className="ff-loading">
           <div className="ff-ld-logo">🗺️</div>
@@ -707,7 +979,7 @@ export default function ResidentMap3D() {
           <div className="ff-ld-msg" style={{ maxWidth: 320, lineHeight: 1.7 }}>
             Set{" "}
             <code style={{ color: "#60a5fa" }}>VITE_GOOGLE_MAPS_API_KEY</code>{" "}
-            and enable <strong>Maps JavaScript API</strong> in Google Cloud
+            and enable the <strong>Maps JavaScript API</strong> in Google Cloud
             Console.
           </div>
           <div
@@ -751,7 +1023,7 @@ export default function ResidentMap3D() {
         </div>
       )}
 
-      {/* ── LOADING ── */}
+      {/* ── LOADING OVERLAY ── */}
       {loading && !noKey && (
         <div className="ff-loading">
           <div className="ff-ld-logo">🌆</div>
@@ -777,7 +1049,7 @@ export default function ResidentMap3D() {
         </div>
       )}
 
-      {/* ── ERROR ── */}
+      {/* ── ERROR STATE — shown when loading finishes with an error ── */}
       {!loading && !noKey && mapError && (
         <div className="ff-loading">
           <div
@@ -822,6 +1094,7 @@ export default function ResidentMap3D() {
                 fontWeight: 900,
                 fontSize: 16,
                 textDecoration: "none",
+                border: "none",
                 borderBottom: "3px solid #126630",
               }}
             >
@@ -920,7 +1193,7 @@ export default function ResidentMap3D() {
         </div>
       )}
 
-      {/* ── SET BANNER ── */}
+      {/* ── SET COMPLETE BANNER ── */}
       {showUI && showSetBanner && (
         <div className="ff-set-banner">
           <div className="ff-set-top">SET COMPLETE!</div>
@@ -942,98 +1215,97 @@ export default function ResidentMap3D() {
         </div>
       )}
 
-      {/* ── BOTTOM PANEL ── */}
+      {/* ── MERCHANT CARD — floating above category rail ── */}
       {showUI && businesses.length > 0 && chosen && (
+        <div className="ff-merchant-card">
+          {/* Row 1: value + name + badge */}
+          <div className="ff-mc-row1">
+            <span
+              className="ff-mc-coins"
+              style={{
+                color: isRareBiz
+                  ? "#f43f5e"
+                  : isOwnedBiz
+                    ? "#60a5fa"
+                    : "#fbbf24",
+              }}
+            >
+              +{chosen.coins}
+            </span>
+            <span className="ff-mc-coin-icon">🪙</span>
+            <span className="ff-mc-name">{chosen.name}</span>
+            {isRareBiz && <span className="ff-badge ff-badge-rare">RARE</span>}
+            {isOwnedBiz && (
+              <span className="ff-badge ff-badge-owned">✓ Owned</span>
+            )}
+            {!isRareBiz && !isOwnedBiz && hasBonusBiz && (
+              <span className="ff-badge ff-badge-bonus">⚡ Bonus</span>
+            )}
+          </div>
+          {/* Row 2: category */}
+          <div className="ff-mc-row2">
+            <span>{chosenCatIcon}</span>
+            <span>{chosen.category || "Location"}</span>
+          </div>
+          {/* Row 3: reward + progress bar + distance */}
+          <div className="ff-mc-row3">
+            <span className="ff-mc-reward">
+              {chosen.rewardText || "Claim reward"}
+            </span>
+            <span className="ff-mc-dist">{fmtD(chosen.distanceM)}</span>
+          </div>
+          {/* Progress bar */}
+          {setSize > 0 && (
+            <div className="ff-mc-progbar">
+              <div
+                className="ff-mc-progfill"
+                style={{
+                  width: `${Math.round((setProgress / setSize) * 100)}%`,
+                }}
+              />
+            </div>
+          )}
+          {/* Go There / Simulate */}
+          {isDemo ? (
+            <button
+              className="ff-go-btn"
+              onClick={() => simulateScan(chosen)}
+              disabled={simulating}
+              data-testid="button-go-there"
+            >
+              <span>{simulating ? "⏳" : "⚡"}</span>
+              <span>{simulating ? "Scanning…" : "Simulate"}</span>
+            </button>
+          ) : (
+            <a
+              className="ff-go-btn"
+              href={`https://www.google.com/maps/dir/?api=1&destination=${chosen.lat},${chosen.lng}&travelmode=walking&dir_action=navigate`}
+              target="_blank"
+              rel="noreferrer"
+              data-testid="button-go-there"
+            >
+              <span>→</span>
+              <span>Go There</span>
+            </a>
+          )}
+        </div>
+      )}
+
+      {/* ── BOTTOM PANEL — category rail only ── */}
+      {showUI && businesses.length > 0 && (
         <div className="ff-bottom">
-          {/* Category filter rail */}
           <div className="ff-cats">
             {CATEGORIES.map((c, i) => (
               <div
                 key={c.label}
                 className={`ff-cat${activeCat === i ? " active" : ""}`}
                 onClick={() => setActiveCat(activeCat === i ? -1 : i)}
+                data-testid={`cat-${c.label.toLowerCase()}`}
               >
                 <div className="ff-cat-ic">{c.icon}</div>
                 <div className="ff-cat-lbl">{c.label}</div>
               </div>
             ))}
-          </div>
-
-          {/* Merchant card — vertical stacked hero */}
-          <div className="ff-merchant-card">
-            {/* Row 1: coins + coin icon + merchant name + badge */}
-            <div className="ff-mc-row1">
-              <span className="ff-mc-coins" style={{ color: isRareBiz ? "#f43f5e" : isOwnedBiz ? "#60a5fa" : "#fbbf24" }}>
-                +{chosen.coins}
-              </span>
-              <span className="ff-mc-coin-icon">🪙</span>
-              <span className="ff-mc-name" data-testid="text-biz-name">{chosen.name}</span>
-              {isRareBiz  && <span className="ff-badge ff-badge-rare">RARE</span>}
-              {isOwnedBiz && <span className="ff-badge ff-badge-owned">✓ Owned</span>}
-              {!isRareBiz && !isOwnedBiz && hasBonusBiz && (
-                <span className="ff-badge ff-badge-bonus">⚡ Bonus</span>
-              )}
-            </div>
-
-            {/* Row 2: category icon + label */}
-            <div className="ff-mc-row2" data-testid="text-biz-cat">
-              <div className="ff-mc-cat">
-                <span>{chosenCatIcon}</span>
-                <span>{chosen.category || "Location"}</span>
-              </div>
-            </div>
-
-            {/* Row 3: reward text + distance */}
-            <div className="ff-mc-row3">
-              <span className="ff-mc-reward">{chosen.rewardText || "Claim reward"}</span>
-              <span className="ff-mc-dist">{fmtD(chosen.distanceM)}</span>
-            </div>
-
-            {/* Row 4: set progress bar (full width) */}
-            {(isSetCompleter || setProgress > 0) && (
-              <div className="ff-set-progress">
-                {isSetCompleter && <div className="ff-set-label">Completes your set</div>}
-                <div className="ff-set-bars">
-                  {Array.from({ length: setSize }).map((_, i) => (
-                    <div
-                      key={i}
-                      className="ff-set-bar"
-                      style={{
-                        background: i < setProgress
-                          ? "#fbbf24"
-                          : i === setProgress && isSetCompleter
-                            ? "#fde68a"
-                            : "rgba(255,255,255,0.1)",
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Row 5: full-width Go There CTA */}
-            {isDemo ? (
-              <button
-                className="ff-go-btn"
-                onClick={() => simulateScan(chosen)}
-                disabled={simulating}
-                data-testid="button-go-there"
-              >
-                <span style={{ fontSize: 20 }}>{simulating ? "⏳" : "⚡"}</span>
-                <span>{simulating ? "Scanning…" : "Simulate"}</span>
-              </button>
-            ) : (
-              <a
-                className="ff-go-btn"
-                href={`https://www.google.com/maps/dir/?api=1&destination=${chosen.lat},${chosen.lng}&travelmode=walking&dir_action=navigate`}
-                target="_blank"
-                rel="noreferrer"
-                data-testid="button-go-there"
-              >
-                <span style={{ fontSize: 20 }}>→</span>
-                <span>Go There</span>
-              </a>
-            )}
           </div>
         </div>
       )}
