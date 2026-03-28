@@ -438,6 +438,12 @@ export default function ResidentMap3D() {
     buildMarkers(map3d, businesses, chosenBiz, ownedIds);
     console.log("[3D] markers built");
 
+    /* Fly camera to first business so markers are immediately visible */
+    if (businesses.length > 0) {
+      const first = businesses[0];
+      map3d.setAttribute("center", `${first.lat},${first.lng},0`);
+    }
+
     setLoadPct(100);
     setTimeout(() => setLoading(false), 500);
   }
