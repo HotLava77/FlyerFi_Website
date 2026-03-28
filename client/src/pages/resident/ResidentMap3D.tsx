@@ -213,6 +213,7 @@ export default function ResidentMap3D() {
   const [loading, setLoading] = useState(true);
   const [loadMsg, setLoadMsg] = useState("Requesting location...");
   const [loadPct, setLoadPct] = useState(10);
+  const [mapError, setMapError] = useState("");
   const [noKey, setNoKey] = useState(false);
   const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(null);
   const [businesses, setBusinesses] = useState<Business[]>([]);
@@ -282,28 +283,59 @@ export default function ResidentMap3D() {
   /* load Google Maps and init once userPos is known */
   useEffect(() => {
     if (!userPos) return;
+    console.log("[3D] userPos set", userPos);
+
     const apiKey = (import.meta as any).env?.VITE_GOOGLE_MAPS_API_KEY;
     if (!apiKey) { setNoKey(true); setLoading(false); return; }
 
     setLoadMsg("Loading Google Maps 3D...");
     setLoadPct(75);
 
+    const timeoutId = window.setTimeout(() => {
+      if (!mapRef.current) {
+        setMapError("3D map timed out. Check API key, Maps JavaScript API, and referrer restrictions.");
+        setLoading(false);
+      }
+    }, 12000);
+
     const existingScript = document.getElementById("ff-gmap-script");
+
+    const handleLoad = async () => {
+      console.log("[3D] script loaded");
+      try {
+        await buildMap(apiKey);
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+    };
+
+    const handleError = () => {
+      console.error("[3D] Google Maps script failed to load");
+      setMapError("Failed to load Google Maps. Check that the Maps JavaScript API is enabled for your key.");
+      setLoading(false);
+      window.clearTimeout(timeoutId);
+    };
+
     if (existingScript) {
-      if (window.google?.maps) { buildMap(apiKey); return; }
-      existingScript.addEventListener("load", () => buildMap(apiKey));
-      return;
+      if (window.google?.maps) {
+        handleLoad();
+        return () => window.clearTimeout(timeoutId);
+      }
+      existingScript.addEventListener("load", handleLoad, { once: true });
+      existingScript.addEventListener("error", handleError, { once: true });
+      return () => window.clearTimeout(timeoutId);
     }
 
+    console.log("[3D] injecting script");
     const script = document.createElement("script");
     script.id = "ff-gmap-script";
     script.src = MAPS_API_URL(apiKey);
     script.defer = true;
-    script.onload = () => buildMap(apiKey);
-    script.onerror = () => { setLoadMsg("Failed to load Google Maps"); };
+    script.onload = handleLoad;
+    script.onerror = handleError;
     document.head.appendChild(script);
 
-    return () => {};
+    return () => window.clearTimeout(timeoutId);
   }, [userPos]);
 
   async function buildMap(_apiKey: string) {
@@ -312,29 +344,36 @@ export default function ResidentMap3D() {
     setLoadPct(88);
 
     try {
+      console.log("[3D] importing maps3d...");
       const google = window.google;
       const { Map3DElement, Marker3DElement, AltitudeMode } =
         await google.maps.importLibrary("maps3d");
+      console.log("[3D] maps3d imported");
 
-      /* Create the Map3DElement (gmp-map-3d web component) */
+      mapDivRef.current.innerHTML = "";
+
       const map3d = new Map3DElement();
       map3d.center = { lat: userPos.lat, lng: userPos.lng, altitude: 0 };
-      map3d.range = 700;          /* meters from center */
-      map3d.tilt = 67.5;          /* max oblique tilt */
+      map3d.range = 700;
+      map3d.tilt = 67.5;
       map3d.heading = 15;
       map3d.style.cssText = "width:100%;height:100%;display:block";
 
+      console.log("[3D] appending map to ff3d-map div");
       mapDivRef.current.appendChild(map3d);
       mapRef.current = map3d;
+      console.log("[3D] map appended");
 
-      /* Place business markers as Marker3DElement */
-      (await buildMarkers(map3d, Marker3DElement, AltitudeMode, businesses, chosenBiz, ownedIds));
+      console.log("[3D] building markers...");
+      await buildMarkers(map3d, Marker3DElement, AltitudeMode, businesses, chosenBiz, ownedIds);
+      console.log("[3D] markers built");
 
       setLoadPct(100);
       setTimeout(() => setLoading(false), 400);
     } catch (e: any) {
-      console.error("Map3D init error:", e);
-      setLoadMsg(e?.message ?? "Failed to initialize 3D map");
+      console.error("[3D] Map3D init error:", e);
+      setMapError(e?.message || "Failed to initialize 3D map");
+      setLoading(false);
     }
   }
 
@@ -482,7 +521,7 @@ export default function ResidentMap3D() {
 
   const chosen = chosenBiz ?? sorted[0] ?? null;
   const isSetCompleter = chosen && setSize > 0 && ((setProgress + 1) % setSize === 0);
-  const showUI = !loading && !noKey;
+  const showUI = !loading && !noKey && !mapError;
 
   /* ── SINGLE RENDER — map div is always in DOM so buildMap can attach ── */
   return (
@@ -517,7 +556,7 @@ export default function ResidentMap3D() {
         </div>
       )}
 
-      {/* ── LOADING OVERLAY — floats over the (invisible) map div ── */}
+      {/* ── LOADING OVERLAY ── */}
       {loading && !noKey && (
         <div className="ff-loading">
           <div className="ff-ld-logo">🌆</div>
@@ -526,6 +565,28 @@ export default function ResidentMap3D() {
           <div className="ff-ld-msg">{loadMsg}</div>
           <div className="ff-ld-track"><div className="ff-ld-fill" style={{ width: `${loadPct}%` }} /></div>
           <a href="/resident" style={{ fontSize: 12, color: "rgba(255,255,255,0.28)", textDecoration: "none", marginTop: 4 }}>← Back to 2D Map</a>
+        </div>
+      )}
+
+      {/* ── ERROR STATE — shown when loading finishes with an error ── */}
+      {!loading && !noKey && mapError && (
+        <div className="ff-loading">
+          <div className="ff-ld-logo" style={{ background: "linear-gradient(135deg,#f43f5e,#b91c1c)", animation: "none" }}>⚠️</div>
+          <div className="ff-ld-title" style={{ color: "#f43f5e" }}>3D Map Error</div>
+          <div className="ff-ld-sub">Could not load photorealistic view</div>
+          <div className="ff-ld-msg" style={{ maxWidth: 320, lineHeight: 1.7, color: "rgba(255,255,255,0.65)" }}>
+            {mapError}
+          </div>
+          <div style={{ display: "flex", gap: 10, marginTop: 16, flexWrap: "wrap", justifyContent: "center" }}>
+            <a href="/resident"
+              style={{ background: "linear-gradient(to bottom,#3ecf6e,#1a8f45)", color: "#fff", padding: "12px 24px", borderRadius: 12, fontWeight: 900, fontSize: 16, textDecoration: "none", border: "none", borderBottom: "3px solid #126630" }}>
+              Open 2D Map
+            </a>
+            <a href="https://console.cloud.google.com/google/maps-apis/api-list" target="_blank" rel="noreferrer"
+              style={{ background: "rgba(59,130,246,0.15)", color: "#60a5fa", padding: "12px 20px", borderRadius: 12, fontWeight: 700, fontSize: 14, textDecoration: "none", border: "1px solid rgba(59,130,246,0.3)" }}>
+              Google Cloud ↗
+            </a>
+          </div>
         </div>
       )}
 
