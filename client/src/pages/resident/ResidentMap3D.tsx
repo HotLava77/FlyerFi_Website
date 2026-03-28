@@ -158,6 +158,8 @@ const css = `
 .ff3d-root{position:fixed;inset:0;background:#07080e;font-family:'Inter',sans-serif;color:rgba(255,255,255,0.92);overflow:hidden}
 #ff3d-map{position:fixed;inset:0;z-index:1}
 #ff3d-map gmp-map-3d,#ff3d-map gmp-map-3d *{width:100%;height:100%;display:block}
+#ff-overlay{position:fixed;inset:0;z-index:10;pointer-events:none;overflow:hidden}
+.ff-m-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;will-change:left,top;display:inline-flex;flex-direction:column;align-items:center;cursor:pointer;filter:drop-shadow(0 4px 14px rgba(0,0,0,0.7))}
 .ff3d-vignette{position:fixed;inset:0;z-index:3;pointer-events:none;box-shadow:inset 0 0 180px rgba(3,6,14,0.55),inset 0 0 80px rgba(3,6,14,0.35)}
 .ff3d-atmo{position:fixed;inset:0;z-index:2;pointer-events:none;background:linear-gradient(to bottom,rgba(4,8,18,0.38) 0%,rgba(4,8,18,0.0) 20%,rgba(4,8,18,0.0) 65%,rgba(4,8,18,0.38) 100%)}
 .ff-hud{position:fixed;top:0;left:0;right:0;z-index:80;background:rgba(7,10,20,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,0.08)}
@@ -238,6 +240,7 @@ export default function ResidentMap3D() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scanLoopRef = useRef<number | null>(null);
+  const rAFLoopRef = useRef<number | null>(null);
   const deviceId = useRef(getDeviceId());
 
   const [loading, setLoading] = useState(true);
@@ -448,14 +451,16 @@ export default function ResidentMap3D() {
     setTimeout(() => setLoading(false), 500);
   }
 
-  /* ── buildMarkers — gmp-advanced-marker with custom HTML content ── */
+  /* ── buildMarkers — transparent HTML overlay approach ── */
   function buildMarkers(
-    map3d: any,
+    _map3d: any,
     bizList: Business[],
     chosen: Business | null,
     owned: Set<string>,
   ) {
-    document.querySelectorAll(".ff-m").forEach((el) => el.remove());
+    const overlay = document.getElementById("ff-overlay");
+    if (!overlay) return;
+    overlay.innerHTML = "";
     markersRef.current.clear();
 
     const CAT_COLORS: Record<string, string> = {
@@ -467,44 +472,133 @@ export default function ResidentMap3D() {
       const isOwned  = owned.has(biz.id);
       const isChosen = chosen?.id === biz.id;
       const isRare   = biz.coins >= 40;
-      const catKey   = Object.keys(CAT_COLORS).find(k => biz.category?.toLowerCase().includes(k)) || "any";
+      const catKey   = Object.keys(CAT_COLORS).find(k =>
+        biz.category?.toLowerCase().includes(k)) || "any";
       const accent   = isRare ? "#f43f5e" : isOwned ? "#3b82f6" : CAT_COLORS[catKey];
       const bg       = isChosen ? "#f59e0b" : isOwned ? "#1e3a8a" : isRare ? "#7f1d1d" : "rgba(7,10,20,0.92)";
       const scale    = isChosen ? 1.2 : isOwned ? 0.8 : isRare ? 1.1 : 1;
       const opacity  = isOwned ? 0.6 : 1;
 
-      const marker = document.createElement("gmp-advanced-marker") as any;
-      marker.setAttribute("position", `${biz.lat},${biz.lng}`);
-      marker.className = "ff-m";
-
-      const content = document.createElement("div");
-      content.style.cssText = `
-        display:inline-flex;flex-direction:column;align-items:center;
-        cursor:pointer;transform:scale(${scale});transform-origin:bottom center;
-        opacity:${opacity};filter:drop-shadow(0 4px 12px rgba(0,0,0,0.6));
-      `;
-      content.innerHTML = `
+      const pin = document.createElement("div");
+      pin.className = "ff-m-pin";
+      pin.dataset.lat = String(biz.lat);
+      pin.dataset.lng = String(biz.lng);
+      pin.style.transform = `translate(-50%,-100%) scale(${scale})`;
+      pin.style.transformOrigin = "bottom center";
+      pin.style.opacity = String(opacity);
+      pin.innerHTML = `
         <div style="background:${bg};border:2px solid ${accent};border-radius:8px 8px 0 0;
-          padding:3px 10px;min-width:72px;text-align:center;
+          padding:4px 12px;min-width:72px;text-align:center;
           color:${isChosen ? '#000' : '#fff'};font-weight:900;font-size:14px;font-family:Inter,sans-serif;
-          box-shadow:0 0 ${isChosen || isRare ? '16px' : '6px'} ${accent}88;">
+          box-shadow:0 0 ${isChosen || isRare ? '18px' : '6px'} ${accent}99;
+          ${isChosen ? 'animation:ff3d-pulse-chosen 1.2s ease-in-out infinite alternate' :
+            isRare ? 'animation:ff3d-pulse-rare 1.2s ease-in-out infinite alternate' : ''}">
           $${biz.coins}
         </div>
         <div style="background:${accent}22;border:2px solid ${accent};border-top:none;border-radius:0 0 8px 8px;
-          padding:2px 10px 4px;min-width:72px;text-align:center;
+          padding:2px 12px 5px;min-width:72px;text-align:center;
           color:rgba(255,255,255,0.85);font-weight:700;font-size:9px;font-family:Inter,sans-serif;
-          max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-          ${isOwned ? '✓ Owned' : biz.name.slice(0, 12)}
+          max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+          ${isOwned ? "✓ Owned" : biz.name.slice(0, 13)}
         </div>
-        <div style="width:0;height:0;border-left:7px solid transparent;
-          border-right:7px solid transparent;border-top:8px solid ${accent};"></div>
+        <div style="width:0;height:0;border-left:8px solid transparent;
+          border-right:8px solid transparent;border-top:9px solid ${accent};"></div>
       `;
 
-      marker.content = content;
-      marker.addEventListener("click", () => setChosenBiz(biz));
-      map3d.appendChild(marker);
-      markersRef.current.set(biz.id, marker);
+      pin.addEventListener("click", () => setChosenBiz(biz));
+      overlay.appendChild(pin);
+      markersRef.current.set(biz.id, pin);
     });
+
+    startPositionLoop();
+  }
+
+  /* ── startPositionLoop — perspective-project lat/lng → screen px every frame ── */
+  function startPositionLoop() {
+    if (rAFLoopRef.current) cancelAnimationFrame(rAFLoopRef.current);
+
+    function frame() {
+      const map3d = mapRef.current;
+      const overlay = document.getElementById("ff-overlay");
+      if (!map3d || !overlay) { rAFLoopRef.current = requestAnimationFrame(frame); return; }
+
+      /* Read current camera attributes */
+      const centerStr = map3d.getAttribute("center") || "";
+      const parts     = centerStr.split(",").map(Number);
+      const clat      = parts[0] || 0;
+      const clng      = parts[1] || 0;
+      const range     = parseFloat(map3d.getAttribute("range") || "700");
+      const tiltDeg   = parseFloat(map3d.getAttribute("tilt")  || "67.5");
+      const headDeg   = parseFloat(map3d.getAttribute("heading") || "0");
+
+      const t = tiltDeg * Math.PI / 180;
+      const h = headDeg * Math.PI / 180;
+
+      /* Camera position in ENU (meters from map center) */
+      const camE = -range * Math.sin(t) * Math.sin(h);
+      const camN = -range * Math.sin(t) * Math.cos(h);
+      const camU =  range * Math.cos(t);
+
+      /* Camera basis vectors */
+      /* Forward = normalize(0-cam) = normalize(-cam) */
+      const fwdE = -camE / range;
+      const fwdN = -camN / range;
+      const fwdU = -camU / range;
+
+      /* Right = normalize(cross(fwd, worldUp)) where worldUp=(0,0,1) */
+      /* cross(fwd, (0,0,1)) = (fwdN*1-fwdU*0, fwdU*0-fwdE*1, fwdE*0-fwdN*0) = (fwdN, -fwdE, 0) */
+      const rLen = Math.sqrt(fwdN * fwdN + fwdE * fwdE) || 1;
+      const rE = fwdN / rLen;
+      const rN = -fwdE / rLen;
+      /* rU = 0 */
+
+      /* Up = cross(right, fwd) */
+      const uE = /* rN*fwdU - 0*fwdN */ rN * fwdU;
+      const uN = /* 0*fwdE - rE*fwdU */ -rE * fwdU;
+      const uU = /* rE*fwdN - rN*fwdE */ rE * fwdN - rN * fwdE;
+
+      const W = overlay.clientWidth  || window.innerWidth;
+      const H = overlay.clientHeight || window.innerHeight;
+
+      /* Vertical FOV ~45° for gmp-map-3d */
+      const fovFactor = Math.tan((45 * Math.PI / 180) / 2);
+
+      overlay.querySelectorAll<HTMLElement>(".ff-m-pin[data-lat]").forEach(el => {
+        const bizLat = parseFloat(el.dataset.lat || "0");
+        const bizLng = parseFloat(el.dataset.lng || "0");
+
+        /* ENU offset (meters) from center */
+        const dE = (bizLng - clng) * 111320 * Math.cos(clat * Math.PI / 180);
+        const dN = (bizLat - clat) * 110540;
+
+        /* Vector from camera to point */
+        const vE = dE - camE;
+        const vN = dN - camN;
+        const vU = 0  - camU;
+
+        /* Project onto camera basis */
+        const vRight = vE * rE + vN * rN; /* rU=0 so skip */
+        const vUp    = vE * uE + vN * uN + vU * uU;
+        const vDepth = vE * fwdE + vN * fwdN + vU * fwdU;
+
+        if (vDepth <= 0) { el.style.visibility = "hidden"; return; }
+
+        /* Perspective divide → NDC → screen */
+        const ndcX = (vRight / vDepth) / fovFactor / (W / H);
+        const ndcY = (vUp    / vDepth) / fovFactor;
+
+        const sx = (ndcX + 1) * 0.5 * W;
+        const sy = (1 - ndcY) * 0.5 * H;
+
+        el.style.visibility = "";
+        el.style.left = `${sx}px`;
+        el.style.top  = `${sy}px`;
+      });
+
+      rAFLoopRef.current = requestAnimationFrame(frame);
+    }
+
+    rAFLoopRef.current = requestAnimationFrame(frame);
   }
 
   /* ── Refresh markers when state changes after map ready ── */
@@ -526,6 +620,13 @@ export default function ResidentMap3D() {
       marker.style.display = visible ? "" : "none";
     });
   }, [activeCat, businesses]);
+
+  /* ── Cancel position loop on unmount ── */
+  useEffect(() => {
+    return () => {
+      if (rAFLoopRef.current) cancelAnimationFrame(rAFLoopRef.current);
+    };
+  }, []);
 
   /* ── QR scanner ── */
   const stopScanner = useCallback(() => {
@@ -686,6 +787,8 @@ export default function ResidentMap3D() {
 
       {/* Map container — always in DOM so gmp-map-3d can attach */}
       <div id="ff3d-map" ref={mapDivRef} />
+      {/* Transparent HTML overlay for perspective-projected marker pins */}
+      <div id="ff-overlay" />
 
       {showUI && <div className="ff3d-atmo" />}
       {showUI && <div className="ff3d-vignette" />}
