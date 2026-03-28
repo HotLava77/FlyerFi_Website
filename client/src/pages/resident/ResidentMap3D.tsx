@@ -198,7 +198,7 @@ const css = `
 `;
 
 const MAPS_API_URL = (key: string) =>
-  `https://maps.googleapis.com/maps/api/js?key=${key}&v=beta&libraries=maps3d,marker&loading=async`;
+  `https://maps.googleapis.com/maps/api/js?key=${key}&loading=async&libraries=maps3d`;
 
 export default function ResidentMap3D() {
   const mapDivRef = useRef<HTMLDivElement>(null);
