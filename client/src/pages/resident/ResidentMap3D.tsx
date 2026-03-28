@@ -1,487 +1,738 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+/**
+ * ResidentMap3D — FlyerFi Hunt Mode with Google Photorealistic 3D Tiles
+ * Identical overlay to ResidentMap but Cesium replaces Leaflet as the base map.
+ */
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import jsQR from "jsqr";
 
-declare global {
-  interface Window { Cesium: any; }
-}
+declare global { interface Window { Cesium: any } }
 
+/* ── types ─────────────────────────────────────────────────────────── */
 interface Business {
-  id: string; name: string; icon: string; lat: number; lng: number;
-  coins: number; category: string; address: string; rewardText?: string;
+  id: string; name: string; icon: string; address: string;
+  lat: number; lng: number; rewardText: string; category: string;
+  coins: number; proxRadiusM: number; distanceM?: number;
+}
+interface ScanResult {
+  success: boolean; reason?: string; message?: string;
+  earned_coins?: number; total_coins?: number;
+  reward?: { code: string; text: string; business: string; expires_at: string };
+  business?: { name: string; icon: string; address: string };
+}
+type Tier = "primary" | "secondary" | "tertiary";
+
+/* ── palette (same as 2D map) ───────────────────────────────────────── */
+function bizPalette(cat: string, owned: boolean) {
+  if (owned) return { top: "#1e3a8a", bot: "#3b82f6", txt: "#fff", ptr: "#3b82f6" };
+  const c = cat?.toLowerCase() ?? "";
+  if (c.includes("food") || c.includes("restaurant") || c.includes("cafe"))
+    return { top: "#92400e", bot: "#fbbf24", txt: "#78350f", ptr: "#fbbf24" };
+  if (c.includes("fit") || c.includes("yoga") || c.includes("gym") || c.includes("wellness"))
+    return { top: "#5b21b6", bot: "#c4b5fd", txt: "#4c1d95", ptr: "#c4b5fd" };
+  if (c.includes("entertain") || c.includes("social") || c.includes("bar") || c.includes("music"))
+    return { top: "#1e40af", bot: "#93c5fd", txt: "#1e3a8a", ptr: "#93c5fd" };
+  if (c.includes("retail") || c.includes("shop") || c.includes("style") || c.includes("fashion"))
+    return { top: "#065f46", bot: "#6ee7b7", txt: "#064e3b", ptr: "#6ee7b7" };
+  return { top: "#854d0e", bot: "#fde68a", txt: "#713f12", ptr: "#fde68a" };
 }
 
-type Status = "loading-lib" | "loading-map" | "ready" | "no-key" | "error";
-
-const CESIUM_VERSION = "1.118";
-const CESIUM_BASE = `https://cesium.com/downloads/cesiumjs/releases/${CESIUM_VERSION}/Build/Cesium`;
-
-/* ── Cesium widget CSS overrides to match FlyerFi dark theme ── */
-const CESIUM_OVERRIDES = `
-  .cesium-widget-credits, .cesium-credit-logoContainer,
-  .cesium-credit-textContainer { display:none!important }
-  .cesium-widget canvas { outline:none }
-  .cesium-viewer { background:#07080e!important }
-`;
-
-function markerCanvas(biz: Business, selected: boolean): string {
-  const W = 130, H = 72;
+/* ── canvas marker (Cesium billboard replacement for HTML divIcon) ─── */
+function makeBillboardCanvas(biz: Business, tier: Tier, owned: boolean): string {
+  const pal = bizPalette(biz.category, owned);
+  const s = tier === "primary" ? 1 : tier === "secondary" ? 0.88 : 0.72;
+  const W = Math.round(96 * s), topH = Math.round(24 * s), botH = Math.round(26 * s), ptrH = 9;
+  const H = topH + botH + ptrH;
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
   const ctx = c.getContext("2d")!;
+  ctx.globalAlpha = tier === "tertiary" ? 0.52 : tier === "secondary" ? 0.84 : 1;
 
-  const accent = selected ? "#f59e0b" : "#3b82f6";
-  const textCol = selected ? "#fbbf24" : "#93c5fd";
-
-  /* card body */
-  ctx.fillStyle = selected ? "rgba(30,20,4,0.92)" : "rgba(7,10,24,0.88)";
+  /* top bar */
+  ctx.fillStyle = pal.top;
   ctx.beginPath();
-  (ctx as any).roundRect?.(0, 0, W, H - 12, 11) ?? ctx.rect(0, 0, W, H - 12);
-  ctx.fill();
+  const r = 6 * s;
+  ctx.moveTo(r, 0); ctx.lineTo(W - r, 0); ctx.arcTo(W, 0, W, r, r);
+  ctx.lineTo(W, topH); ctx.lineTo(0, topH); ctx.arcTo(0, 0, r, 0, r);
+  ctx.closePath(); ctx.fill();
 
-  /* border glow */
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = selected ? 2.5 : 1.5;
-  ctx.shadowColor = accent;
-  ctx.shadowBlur = selected ? 14 : 6;
-  ctx.beginPath();
-  (ctx as any).roundRect?.(1, 1, W - 2, H - 13, 10) ?? ctx.rect(1, 1, W - 2, H - 13);
-  ctx.stroke();
-  ctx.shadowBlur = 0;
-
-  /* icon */
-  ctx.font = "17px sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillText(biz.icon || "📍", 10, 26);
-
-  /* name */
+  /* coin label */
+  ctx.globalAlpha = 1;
   ctx.fillStyle = "#fff";
-  ctx.font = `${selected ? "bold" : "600"} 11px Inter,sans-serif`;
-  ctx.textAlign = "left";
-  ctx.fillText(biz.name.slice(0, 15), 36, 23);
+  ctx.font = `900 ${Math.round(13 * s)}px Inter,sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const coinLabel = owned ? `✓ ${biz.coins}` : `${biz.coins}🪙`;
+  ctx.fillText(coinLabel, W / 2, topH / 2);
 
-  /* coins */
-  ctx.fillStyle = textCol;
-  ctx.font = "bold 10px Inter,sans-serif";
-  ctx.fillText(`${biz.coins}🪙  earn`, 36, 39);
-
-  /* separator line */
-  ctx.strokeStyle = `${accent}33`;
-  ctx.lineWidth = 1;
-  ctx.shadowBlur = 0;
+  /* bottom bar */
+  ctx.fillStyle = pal.bot;
   ctx.beginPath();
-  ctx.moveTo(10, 48); ctx.lineTo(W - 10, 48);
-  ctx.stroke();
+  ctx.moveTo(0, topH); ctx.lineTo(W, topH);
+  ctx.lineTo(W, topH + botH - r); ctx.arcTo(W, topH + botH, W - r, topH + botH, r);
+  ctx.lineTo(r, topH + botH); ctx.arcTo(0, topH + botH, 0, topH + botH - r, r);
+  ctx.closePath(); ctx.fill();
 
-  /* address small */
-  ctx.fillStyle = "rgba(255,255,255,0.38)";
-  ctx.font = "9px Inter,sans-serif";
-  ctx.fillText((biz.address || "").slice(0, 22), 10, 57);
+  /* name / owned */
+  ctx.fillStyle = pal.txt;
+  ctx.font = `800 ${Math.round(10 * s)}px Inter,sans-serif`;
+  const label = owned ? "✓ Owned" : biz.name.slice(0, 13);
+  ctx.fillText(label, W / 2, topH + botH / 2);
 
-  /* pointer tail */
-  ctx.fillStyle = selected ? "rgba(30,20,4,0.92)" : "rgba(7,10,24,0.88)";
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = selected ? 2.5 : 1.5;
-  ctx.shadowColor = accent;
-  ctx.shadowBlur = selected ? 10 : 4;
+  /* pointer triangle */
+  ctx.fillStyle = pal.ptr;
   ctx.beginPath();
-  ctx.moveTo(W / 2 - 9, H - 12);
-  ctx.lineTo(W / 2, H);
-  ctx.lineTo(W / 2 + 9, H - 12);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  ctx.moveTo(W / 2 - 8 * s, topH + botH);
+  ctx.lineTo(W / 2, topH + botH + ptrH);
+  ctx.lineTo(W / 2 + 8 * s, topH + botH);
+  ctx.closePath(); ctx.fill();
+
+  /* primary glow ring */
+  if (tier === "primary" && !owned) {
+    ctx.globalAlpha = 0.3;
+    ctx.strokeStyle = pal.bot;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect?.(-5, -5, W + 10, H + 10, 10) ?? ctx.rect(-5, -5, W + 10, H + 10);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
 
   return c.toDataURL();
 }
 
+/* ── categories ─────────────────────────────────────────────────────── */
+const CATEGORIES = [
+  { icon: "🍔", label: "Food",    keywords: ["food","restaurant","cafe","pizza","sushi","dining","eat"] },
+  { icon: "🚗", label: "Auto",    keywords: ["auto","car","vehicle","garage","tire","motor"] },
+  { icon: "🛒", label: "Grocery", keywords: ["grocery","market","supermarket","store","deli"] },
+  { icon: "✂️", label: "Service", keywords: ["service","salon","spa","barber","clean","repair","health","medical","dental"] },
+  { icon: "👕", label: "Style",   keywords: ["style","fashion","retail","clothing","shop","boutique"] },
+  { icon: "🎉", label: "Social",  keywords: ["social","entertainment","bar","music","club","event","fitness","gym","yoga","wellness"] },
+];
+function catMatchesBiz(cat: string, catIdx: number): boolean {
+  if (!cat || cat === "any") return true;
+  return CATEGORIES[catIdx].keywords.some(k => cat.toLowerCase().includes(k));
+}
+
+function getDeviceId() {
+  let id = localStorage.getItem("ff_device_id");
+  if (!id) { id = "dev_" + Math.random().toString(36).slice(2); localStorage.setItem("ff_device_id", id); }
+  return id;
+}
+function loadOwnedIds() { try { return new Set<string>(JSON.parse(localStorage.getItem("ff_owned") || "[]")); } catch { return new Set<string>(); } }
+
+const CESIUM_VER = "1.118";
+const CESIUM_BASE = `https://cesium.com/downloads/cesiumjs/releases/${CESIUM_VER}/Build/Cesium`;
+
+/* ── shared CSS (identical to 2D map) ──────────────────────────────── */
+const css = `
+@keyframes ptPulse { 0%{transform:scale(0.8);opacity:0.8} 100%{transform:scale(1.9);opacity:0} }
+@keyframes ffPop { from{transform:scale(0.85);opacity:0} to{transform:scale(1);opacity:1} }
+@keyframes ldGlow { from{box-shadow:0 0 28px rgba(59,130,246,0.35)} to{box-shadow:0 0 48px rgba(139,92,246,0.45)} }
+@keyframes setSlide { from{transform:translateY(-100%);opacity:0} to{transform:translateY(0);opacity:1} }
+:root { --ink:#07080e; --brand:#3b82f6; --gold:#f59e0b }
+.ff3d-root { position:fixed;inset:0;background:#07080e;font-family:'Inter','DM Sans',sans-serif;color:rgba(255,255,255,0.92);overflow:hidden }
+#ff3d-cesium { position:fixed;inset:0;z-index:1 }
+.ff3d-atmo {
+  position:fixed;inset:0;z-index:2;pointer-events:none;
+  background:
+    linear-gradient(to bottom,rgba(4,8,18,0.42) 0%,rgba(4,8,18,0.18) 18%,rgba(4,8,18,0.24) 50%,rgba(4,8,18,0.40) 100%),
+    radial-gradient(ellipse at 50% 60%,rgba(8,12,24,0.00) 32%,rgba(8,12,24,0.26) 72%,rgba(8,12,24,0.48) 100%)
+}
+.ff3d-vignette { position:fixed;inset:0;z-index:3;pointer-events:none;box-shadow:inset 0 0 180px rgba(3,6,14,0.65),inset 0 0 80px rgba(3,6,14,0.4) }
+
+/* TOP HUD */
+.ff-hud { position:fixed;top:0;left:0;right:0;z-index:80;background:rgba(7,10,20,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,0.08) }
+.ff-hud-row { display:flex;align-items:center;justify-content:space-between;padding:10px 14px 10px }
+.ff-hud-drop { display:flex;align-items:center;gap:7px;background:#7c3d0f;padding:6px 12px;border-radius:6px;border:1px solid rgba(251,191,36,0.25) }
+.ff-hud-drop-val { color:#ffd166;font-weight:900;font-size:16px;line-height:1 }
+.ff-hud-drop-timer { color:#fde68a;font-weight:700;font-size:10px;opacity:0.75 }
+.ff-hud-bal { display:flex;flex-direction:column;align-items:center }
+.ff-hud-bal-lbl { font-size:9px;color:rgba(255,255,255,0.4);font-weight:600;letter-spacing:0.8px;text-transform:uppercase }
+.ff-hud-bal-val { font-size:20px;font-weight:800;color:#fefefd;line-height:1.1 }
+.ff-hud-set { display:flex;flex-direction:column;align-items:flex-end;padding-left:14px;border-left:1px solid rgba(255,255,255,0.1) }
+.ff-hud-set-lbl { font-size:9px;color:rgba(255,255,255,0.4);font-weight:600;letter-spacing:0.8px;text-transform:uppercase }
+.ff-hud-set-val { font-size:20px;font-weight:800;color:#fefefd;line-height:1.1 }
+.ff-qa-badge { font-size:9px;padding:3px 8px;border-radius:20px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:#f59e0b;font-weight:700 }
+.ff-2d-btn { font-size:10px;font-weight:800;padding:3px 10px;border-radius:20px;background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.3);text-decoration:none;letter-spacing:0.5px }
+.ff-event-bar { display:flex;align-items:center;gap:6px;overflow-x:auto;padding:4px 14px 6px;scrollbar-width:none }
+.ff-event-bar::-webkit-scrollbar { display:none }
+.ff-event-pill { display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:800;white-space:nowrap;letter-spacing:0.5px;flex-shrink:0 }
+
+/* SET BANNER */
+.ff-set-banner { position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:90;width:84%;max-width:320px;animation:setSlide 0.4s cubic-bezier(0.34,1.56,0.64,1) }
+.ff-set-top { background:#edf2f7;color:#16233f;font-weight:900;font-size:18px;text-align:center;padding:10px;border-radius:14px 14px 0 0;border:1px solid #d7dce5 }
+.ff-set-bot { background:#16233f;color:#fff;text-align:center;padding:10px 14px 12px;border-radius:0 0 14px 14px;border:1px solid rgba(255,255,255,0.1);border-top:none }
+.ff-set-bonus { color:#ffbe3b;font-weight:900;font-size:17px;letter-spacing:1px;margin-top:3px }
+
+/* BOTTOM PANEL */
+.ff-bottom { position:fixed;bottom:0;left:0;right:0;z-index:80;background:rgba(7,10,20,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid rgba(255,255,255,0.08) }
+.ff-cats { display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:10px 12px 8px;border-bottom:1px solid rgba(255,255,255,0.07);background:rgba(5,8,20,0.96) }
+.ff-cat { display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;opacity:0.72;transition:opacity 0.18s,transform 0.18s }
+.ff-cat:hover { opacity:0.9;transform:translateY(-1px) }
+.ff-cat.active { opacity:1;transform:translateY(-1px) }
+.ff-cat-ic { width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:center;font-size:15px;transition:background 0.18s,border-color 0.18s,box-shadow 0.18s }
+.ff-cat.active .ff-cat-ic { background:rgba(251,191,36,0.2);border-color:rgba(251,191,36,0.7);box-shadow:0 0 14px rgba(251,191,36,0.4),inset 0 0 8px rgba(251,191,36,0.12) }
+.ff-cat-lbl { font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:rgba(255,255,255,0.62) }
+.ff-cat.active .ff-cat-lbl { color:#f59e0b }
+.ff-action { display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:14px 16px 26px }
+.ff-action-info { flex:1;min-width:0 }
+.ff-action-val { display:flex;align-items:baseline;gap:8px;margin-bottom:4px }
+.ff-action-coins { font-size:28px;font-weight:900;color:#fefefd;line-height:1 }
+.ff-action-cat { font-size:18px;font-weight:700;color:rgba(254,254,253,0.7);line-height:1 }
+.ff-action-meta { font-size:12px;color:rgba(255,255,255,0.4);margin-bottom:10px }
+.ff-set-progress { display:flex;flex-direction:column;gap:4px }
+.ff-set-label { font-size:9px;color:#ffbe3b;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;border-bottom:1px solid rgba(255,190,59,0.4);padding-bottom:2px;width:fit-content }
+.ff-set-bars { display:flex;gap:4px;margin-top:2px }
+.ff-set-bar { height:7px;width:32px;border-radius:3px }
+.ff-go-btn { flex-shrink:0;background:linear-gradient(to bottom,#3ecf6e,#1a8f45);color:#fff;font-weight:900;font-size:22px;padding:16px 26px;border-radius:20px;border:none;border-bottom:4px solid #126630;box-shadow:0 12px 28px -8px rgba(26,143,69,0.8);cursor:pointer;display:flex;align-items:center;gap:9px;white-space:nowrap;transition:transform 0.13s;font-family:inherit;letter-spacing:0.2px;text-decoration:none }
+.ff-go-btn:active { transform:scale(0.95) }
+.ff-go-btn:disabled { opacity:0.5;cursor:not-allowed }
+
+/* Scanner / result */
+.ff-scanner-modal { position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.9);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px }
+.ff-scanner-inner { width:100%;max-width:380px }
+.ff-scanner-label { text-align:center;font-size:14px;color:rgba(255,255,255,0.52);margin-bottom:16px }
+.ff-video-wrap { position:relative;border-radius:20px;overflow:hidden;border:2px solid rgba(59,130,246,0.4) }
+.ff-video-wrap video { width:100%;display:block }
+.ff-scan-overlay { position:absolute;inset:0;display:flex;align-items:center;justify-content:center }
+.ff-scan-box { width:200px;height:200px;border:3px solid rgba(59,130,246,0.7);border-radius:16px;box-shadow:0 0 0 9999px rgba(0,0,0,0.4) }
+.ff-scan-cancel { margin-top:16px;width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.52);font-family:inherit;font-size:14px;cursor:pointer }
+.ff-result-overlay { position:fixed;inset:0;z-index:400;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(8px) }
+.ff-result-card { background:#0d0f1a;border-radius:24px;padding:28px 22px;width:100%;max-width:340px;text-align:center;animation:ffPop 0.4s cubic-bezier(0.34,1.56,0.64,1) }
+.ff-result-emoji { font-size:56px;margin-bottom:10px }
+.ff-result-title { font-size:22px;font-weight:800;margin-bottom:6px }
+.ff-result-sub { font-size:13px;color:rgba(255,255,255,0.52);margin-bottom:18px;line-height:1.6 }
+.ff-reward-code { font-family:monospace;font-size:18px;font-weight:700;padding:10px 20px;border-radius:12px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.3);color:#3b82f6;margin-bottom:18px;letter-spacing:2px }
+.ff-result-coin { display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:20px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:#f59e0b;font-size:18px;font-weight:800;margin-bottom:18px }
+.ff-result-ok { width:100%;padding:13px;border-radius:13px;border:none;cursor:pointer;font-family:inherit;font-size:14px;font-weight:700;color:#fff;background:linear-gradient(135deg,#3b82f6,#1d4ed8) }
+
+/* Loading */
+.ff-loading { position:fixed;inset:0;z-index:500;background:#07080e;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;text-align:center }
+.ff-ld-logo { width:72px;height:72px;border-radius:20px;background:linear-gradient(135deg,#3b82f6,#8b5cf6);display:flex;align-items:center;justify-content:center;font-size:36px;margin:0 auto 18px;animation:ldGlow 2s ease-in-out infinite alternate }
+.ff-ld-title { font-size:26px;font-weight:800;margin-bottom:4px }
+.ff-ld-sub { font-size:11px;color:rgba(255,255,255,0.26);letter-spacing:3px;text-transform:uppercase;margin-bottom:24px }
+.ff-ld-msg { font-size:13px;color:rgba(255,255,255,0.52);min-height:20px;margin-bottom:12px }
+.ff-ld-track { width:160px;height:3px;border-radius:2px;background:rgba(255,255,255,0.06);margin:0 auto 20px;overflow:hidden }
+.ff-ld-fill { height:100%;border-radius:2px;background:#3b82f6;transition:width 0.5s ease }
+/* Cesium widget resets */
+.cesium-widget-credits,.cesium-credit-logoContainer,.cesium-credit-textContainer { display:none!important }
+.cesium-widget canvas { outline:none }
+`;
+
 export default function ResidentMap3D() {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const cesiumDivRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<any>(null);
   const entityMapRef = useRef<Map<string, any>>(new Map());
-  const [status, setStatus] = useState<Status>("loading-lib");
-  const [businesses, setBusinesses] = useState<Business[]>([]);
-  const [selected, setSelected] = useState<Business | null>(null);
-  const [coins] = useState(() => parseInt(localStorage.getItem("ff_coins") || "0"));
-  const [loadMsg, setLoadMsg] = useState("Loading 3D engine...");
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const scanLoopRef = useRef<number | null>(null);
+  const deviceId = useRef(getDeviceId());
+
+  const [loading, setLoading] = useState(true);
+  const [loadMsg, setLoadMsg] = useState("Requesting location...");
   const [loadPct, setLoadPct] = useState(10);
+  const [cesiumReady, setCesiumReady] = useState(false);
+  const [noKey, setNoKey] = useState(false);
+  const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(null);
+  const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [scanning, setScanning] = useState(false);
+  const [simulating, setSimulating] = useState(false);
+  const [scanResult, setScanResult] = useState<ScanResult | null>(null);
+  const [chosenBiz, setChosenBiz] = useState<Business | null>(null);
+  const [coins, setCoins] = useState(() => parseInt(localStorage.getItem("ff_coins") || "0"));
+  const [ownedIds, setOwnedIds] = useState<Set<string>>(loadOwnedIds);
+  const [activeCat, setActiveCat] = useState(-1);
+  const [showSetBanner, setShowSetBanner] = useState(false);
+  const [activeEvents, setActiveEvents] = useState<Array<{ id: string; type: string; name: string; config: Record<string, number> }>>([]);
+  const [env] = useState(() => new URLSearchParams(window.location.search).get("env") || "prod");
+  const isDemo = env === "qa" || new URLSearchParams(window.location.search).get("demo") === "1";
 
+  const setSize = Math.min(3, businesses.length);
+  const ownedCount = ownedIds.size;
+  const setProgress = ownedCount % setSize;
+  const setsCompleted = Math.floor(ownedCount / setSize);
+  const fmtD = (d?: number) => d == null ? "?" : d < 1000 ? `${Math.round(d)}m` : `${(d / 1000).toFixed(1)}km`;
+
+  const sorted = useMemo(
+    () => [...businesses].sort((a, b) => (a.distanceM ?? 9999) - (b.distanceM ?? 9999)),
+    [businesses]
+  );
+
+  function getTier(biz: Business, chosen: Business | null): Tier {
+    if (chosen && biz.id === chosen.id) return "primary";
+    const idx = sorted.findIndex(b => b.id === biz.id);
+    return idx <= 1 ? "secondary" : "tertiary";
+  }
+
+  /* ── inject CSS ── */
   useEffect(() => {
-    const styleEl = document.createElement("style");
-    styleEl.textContent = CESIUM_OVERRIDES;
-    document.head.appendChild(styleEl);
+    const el = document.createElement("style"); el.textContent = css;
+    document.head.appendChild(el);
+    return () => document.head.removeChild(el);
+  }, []);
 
+  /* ── load active events ── */
+  useEffect(() => {
+    fetch("/api/public/ff/events").then(r => r.ok ? r.json() : []).then(setActiveEvents).catch(() => {});
+  }, []);
+
+  /* ── load Cesium from CDN ── */
+  useEffect(() => {
     const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = `${CESIUM_BASE}/Widgets/widgets.css`;
+    link.rel = "stylesheet"; link.href = `${CESIUM_BASE}/Widgets/widgets.css`;
     document.head.appendChild(link);
-
     const script = document.createElement("script");
     script.src = `${CESIUM_BASE}/Cesium.js`;
-    script.onload = () => initMap();
-    script.onerror = () => { setStatus("error"); setLoadMsg("Failed to load 3D engine"); };
+    script.onload = () => setCesiumReady(true);
+    script.onerror = () => { setLoadMsg("Failed to load 3D engine"); };
     document.head.appendChild(script);
-
     return () => {
-      try { document.head.removeChild(styleEl); document.head.removeChild(link); document.head.removeChild(script); } catch {}
+      try { document.head.removeChild(link); document.head.removeChild(script); } catch {}
       viewerRef.current?.destroy?.();
       viewerRef.current = null;
     };
   }, []);
 
-  async function initMap() {
-    setLoadPct(30);
-    const env = new URLSearchParams(window.location.search).get("env") || "prod";
-    setLoadMsg("Finding participating merchants...");
-    let bizData: Business[] = [];
-    try {
-      const r = await fetch(`/api/businesses?env=${env}`);
-      if (r.ok) bizData = await r.json();
-      setBusinesses(bizData);
-    } catch { /* continue */ }
-    setLoadPct(50);
+  /* ── get GPS + load businesses ── */
+  useEffect(() => {
+    const loadBusinesses = async (lat?: number, lng?: number) => {
+      try {
+        const url = lat != null && lng != null
+          ? `/api/businesses?lat=${lat}&lng=${lng}&radius=50000&env=${env}`
+          : `/api/businesses?env=${env}`;
+        const r = await fetch(url);
+        const data: Business[] = await r.json();
+        setBusinesses(data);
+        return data;
+      } catch { return []; }
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const { latitude: lat, longitude: lng } = pos.coords;
+        setUserPos({ lat, lng });
+        setLoadMsg("Finding businesses near you...");
+        setLoadPct(45);
+        await loadBusinesses(lat, lng);
+        setLoadPct(70);
+      },
+      async () => {
+        const lat = isDemo ? 27.854 : 27.9506;
+        const lng = isDemo ? -82.317 : -82.4572;
+        setUserPos({ lat, lng });
+        await loadBusinesses();
+        setLoadPct(70);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  }, [env, isDemo]);
+
+  /* ── init Cesium once both GPS data and Cesium script are ready ── */
+  useEffect(() => {
+    if (!cesiumReady || !userPos || !cesiumDivRef.current || viewerRef.current) return;
 
     const apiKey = (import.meta as any).env?.VITE_GOOGLE_MAPS_API_KEY;
-    if (!apiKey) { setStatus("no-key"); return; }
+    if (!apiKey) { setNoKey(true); setLoading(false); return; }
 
-    setStatus("loading-map");
-    setLoadMsg("Building photorealistic scene...");
-    setLoadPct(65);
+    setLoadMsg("Building 3D city...");
+    setLoadPct(78);
 
-    try {
-      const Cesium = window.Cesium;
-      Cesium.GoogleMaps.defaultApiKey = apiKey;
+    const Cesium = window.Cesium;
+    Cesium.GoogleMaps.defaultApiKey = apiKey;
 
-      const viewer = new Cesium.Viewer(containerRef.current, {
-        timeline: false, animation: false, baseLayerPicker: false,
-        geocoder: false, homeButton: false, sceneModePicker: false,
-        navigationHelpButton: false, fullscreenButton: false,
-        infoBox: false, selectionIndicator: false,
-        requestRenderMode: false,
-        creditContainer: document.createElement("div"), /* hide credits div */
-      });
+    const creditDiv = document.createElement("div");
+    const viewer = new Cesium.Viewer(cesiumDivRef.current, {
+      timeline: false, animation: false, baseLayerPicker: false,
+      geocoder: false, homeButton: false, sceneModePicker: false,
+      navigationHelpButton: false, fullscreenButton: false,
+      infoBox: false, selectionIndicator: false,
+      requestRenderMode: false,
+      creditContainer: creditDiv,
+    });
 
-      /* Remove all default imagery */
-      viewer.scene.globe.show = false;
-      viewer.scene.skyAtmosphere.show = false;
-      viewer.scene.skyBox.show = false;
-      viewer.scene.backgroundColor = new Cesium.Color(0.027, 0.039, 0.078, 1);
+    viewer.scene.globe.show = false;
+    viewer.scene.skyAtmosphere.show = false;
+    viewer.scene.skyBox.show = false;
+    viewer.scene.backgroundColor = new Cesium.Color(0.027, 0.039, 0.078, 1);
 
-      /* Lock camera — this is a discovery effect, not a globe explorer */
-      const ctrl = viewer.scene.screenSpaceCameraController;
-      ctrl.enableRotate = false;
-      ctrl.enableTranslate = false;
-      ctrl.enableZoom = false;
-      ctrl.enableTilt = false;
-      ctrl.enableLook = false;
-      ctrl.enableInputs = false;
-
-      setLoadMsg("Loading Google Photorealistic 3D Tiles...");
-      setLoadPct(78);
-      const tileset = await Cesium.createGooglePhotorealistic3DTileset();
+    Cesium.createGooglePhotorealistic3DTileset().then((tileset: any) => {
       viewer.scene.primitives.add(tileset);
 
-      /* Center: average of business locations, fallback to downtown Tampa */
-      const center = bizData.length > 0
-        ? {
-            lat: bizData.reduce((s, b) => s + b.lat, 0) / bizData.length,
-            lng: bizData.reduce((s, b) => s + b.lng, 0) / bizData.length,
-          }
-        : { lat: 27.9472, lng: -82.4586 };
-
-      setLoadMsg("Flying in...");
-      setLoadPct(90);
-
-      /* Cinematic intro fly-in: start high, settle at street-level discovery altitude */
-      await viewer.camera.flyTo({
-        destination: Cesium.Cartesian3.fromDegrees(center.lng, center.lat, 220),
+      /* Fly to user's GPS location at street-level discovery altitude */
+      viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(userPos.lng, userPos.lat, 200),
         orientation: {
-          heading: Cesium.Math.toRadians(15),
-          pitch: Cesium.Math.toRadians(-48),
+          heading: Cesium.Math.toRadians(10),
+          pitch: Cesium.Math.toRadians(-50),
           roll: 0,
         },
-        duration: 3.0,
+        duration: 2.5,
         easingFunction: Cesium.EasingFunction.CUBIC_OUT,
       });
 
-      /* Place business markers */
-      bizData.forEach(biz => {
-        const entity = viewer.entities.add({
-          position: Cesium.Cartesian3.fromDegrees(biz.lng, biz.lat, 8),
-          billboard: {
-            image: markerCanvas(biz, false),
-            width: 130, height: 72,
-            verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-            heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
-            disableDepthTestDistance: Number.POSITIVE_INFINITY,
-            scaleByDistance: new Cesium.NearFarScalar(80, 1.0, 600, 0.55),
-          },
-        });
-        entityMapRef.current.set(biz.id, entity);
-      });
+      /* Click handler — tap a 3D marker to select that business */
+      viewer.screenSpaceEventHandler.setInputAction((click: any) => {
+        const picked = viewer.scene.pick(click.position);
+        if (Cesium.defined(picked) && picked.id?._bizId) {
+          const biz = businesses.find(b => b.id === picked.id._bizId);
+          if (biz) setChosenBiz(biz);
+        }
+      }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
       viewerRef.current = viewer;
       setLoadPct(100);
-      setStatus("ready");
-    } catch (e: any) {
-      console.error("3D map error:", e);
-      setStatus("error");
-      setLoadMsg(e?.message ?? "Failed to initialise 3D city");
+      setTimeout(() => setLoading(false), 400);
+    }).catch((e: any) => {
+      console.error("Cesium tileset error:", e);
+      setLoadMsg(e?.message ?? "Failed to load 3D tiles");
+    });
+  }, [cesiumReady, userPos]);
+
+  /* ── place / refresh business markers on the 3D map ── */
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || loading || businesses.length === 0) return;
+    const Cesium = window.Cesium;
+
+    /* Remove old entities */
+    entityMapRef.current.forEach(e => viewer.entities.remove(e));
+    entityMapRef.current.clear();
+
+    businesses.forEach(biz => {
+      const owned = ownedIds.has(biz.id);
+      const tier = getTier(biz, chosenBiz);
+      const entity = viewer.entities.add({
+        position: Cesium.Cartesian3.fromDegrees(biz.lng, biz.lat, 12),
+        billboard: {
+          image: makeBillboardCanvas(biz, tier, owned),
+          verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+          heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          scaleByDistance: new Cesium.NearFarScalar(60, 1.0, 800, 0.45),
+        },
+      });
+      (entity as any)._bizId = biz.id;
+      entityMapRef.current.set(biz.id, entity);
+    });
+
+    /* Fly to chosen biz when selected */
+    if (chosenBiz) {
+      viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(chosenBiz.lng, chosenBiz.lat, 180),
+        orientation: {
+          heading: Cesium.Math.toRadians(15),
+          pitch: Cesium.Math.toRadians(-50),
+          roll: 0,
+        },
+        duration: 1.6,
+        easingFunction: Cesium.EasingFunction.SINUSOIDAL_IN_OUT,
+      });
+    }
+  }, [loading, businesses, chosenBiz, ownedIds]);
+
+  /* ── category filter — toggle Cesium entity visibility ── */
+  useEffect(() => {
+    entityMapRef.current.forEach((entity, bizId) => {
+      const biz = businesses.find(b => b.id === bizId);
+      const visible = activeCat === -1 || !biz || catMatchesBiz(biz.category, activeCat);
+      entity.show = visible;
+    });
+  }, [activeCat, businesses]);
+
+  /* ── QR scanner helpers ── */
+  const stopScanner = useCallback(() => {
+    if (scanLoopRef.current) { cancelAnimationFrame(scanLoopRef.current); scanLoopRef.current = null; }
+    if (streamRef.current) { streamRef.current.getTracks().forEach(t => t.stop()); streamRef.current = null; }
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setScanning(false);
+  }, []);
+
+  const startScanner = useCallback(async () => {
+    setScanning(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
+      });
+      streamRef.current = stream;
+      setTimeout(() => {
+        if (!videoRef.current) return;
+        videoRef.current.srcObject = stream; videoRef.current.play();
+        const cv = canvasRef.current!; const ctx = cv.getContext("2d")!;
+        const scan = () => {
+          const v = videoRef.current;
+          if (!v || v.readyState < 2) { scanLoopRef.current = requestAnimationFrame(scan); return; }
+          cv.width = v.videoWidth; cv.height = v.videoHeight;
+          ctx.drawImage(v, 0, 0);
+          const code = jsQR(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+          if (code?.data) { stopScanner(); handleQRCode(code.data); }
+          else scanLoopRef.current = requestAnimationFrame(scan);
+        };
+        scanLoopRef.current = requestAnimationFrame(scan);
+      }, 300);
+    } catch { stopScanner(); alert("Camera access denied."); }
+  }, [stopScanner]);
+
+  const handleQRCode = useCallback(async (data: string) => {
+    let nonce = data;
+    const match = data.match(/\/scan\/[^/]+\/([^/?#]+)/);
+    if (match) nonce = match[1];
+    try {
+      const body: Record<string, unknown> = { nonce, device_id: deviceId.current, env };
+      if (userPos) { body.lat = userPos.lat; body.lng = userPos.lng; }
+      const r = await fetch("/api/scan/validate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      handleScanResult(await r.json(), chosenBiz?.id);
+    } catch { setScanResult({ success: false, reason: "network", message: "Network error. Try again." }); }
+  }, [userPos, env, chosenBiz]);
+
+  const simulateScan = useCallback(async (biz: Business) => {
+    setSimulating(true);
+    try {
+      const body: Record<string, unknown> = { businessId: biz.id, device_id: deviceId.current };
+      if (userPos) { body.lat = userPos.lat; body.lng = userPos.lng; }
+      const r = await fetch("/api/scan/demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      handleScanResult(await r.json(), biz.id);
+    } catch { setScanResult({ success: false, reason: "network", message: "Network error." }); }
+    finally { setSimulating(false); }
+  }, [userPos]);
+
+  function handleScanResult(result: ScanResult, bizId?: string) {
+    setScanResult(result);
+    if (result.success) {
+      if (result.total_coins !== undefined) {
+        setCoins(result.total_coins);
+        localStorage.setItem("ff_coins", String(result.total_coins));
+      }
+      if (bizId) {
+        setOwnedIds(prev => {
+          const next = new Set(prev); next.add(bizId);
+          localStorage.setItem("ff_owned", JSON.stringify([...next]));
+          const newCount = next.size;
+          const sz = Math.min(3, businesses.length);
+          if (sz > 0 && newCount > 0 && newCount % sz === 0) {
+            setShowSetBanner(true); setTimeout(() => setShowSetBanner(false), 4000);
+          }
+          return next;
+        });
+      }
     }
   }
 
-  const selectBusiness = useCallback((biz: Business) => {
-    setSelected(biz);
-    const Cesium = window.Cesium;
-    const viewer = viewerRef.current;
-    if (!viewer || !Cesium) return;
+  const chosen = chosenBiz ?? sorted[0] ?? null;
+  const isSetCompleter = chosen && setSize > 0 && ((setProgress + 1) % setSize === 0);
 
-    /* Refresh all marker images: selected vs unselected */
-    entityMapRef.current.forEach((entity, id) => {
-      const b = businesses.find(x => x.id === id);
-      if (b) entity.billboard.image = markerCanvas(b, id === biz.id);
-    });
+  /* ── no API key screen ── */
+  if (noKey) return (
+    <div className="ff-loading">
+      <div className="ff-ld-logo">🗺️</div>
+      <div className="ff-ld-title" style={{ color: "#f59e0b" }}>API Key Required</div>
+      <div className="ff-ld-sub">Google Maps Platform</div>
+      <div className="ff-ld-msg" style={{ maxWidth: 320, lineHeight: 1.6 }}>
+        Set <code style={{ color: "#60a5fa" }}>VITE_GOOGLE_MAPS_API_KEY</code> with the Map Tiles API enabled.
+      </div>
+      <div style={{ display: "flex", gap: 10, marginTop: 8 }}>
+        <a href="https://console.cloud.google.com/google/maps-apis/api-list" target="_blank" rel="noreferrer"
+          style={{ background: "#3b82f6", color: "#fff", padding: "10px 20px", borderRadius: 10, fontWeight: 700, textDecoration: "none" }}>Open Google Cloud ↗</a>
+        <a href="/resident" style={{ background: "rgba(255,255,255,0.08)", color: "#fff", padding: "10px 20px", borderRadius: 10, fontWeight: 700, textDecoration: "none" }}>← 2D Map</a>
+      </div>
+    </div>
+  );
 
-    /* Smooth camera move to selected business */
-    viewer.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(biz.lng, biz.lat, 180),
-      orientation: {
-        heading: Cesium.Math.toRadians(20),
-        pitch: Cesium.Math.toRadians(-52),
-        roll: 0,
-      },
-      duration: 1.8,
-      easingFunction: Cesium.EasingFunction.SINUSOIDAL_IN_OUT,
-    });
-  }, [businesses]);
+  /* ── loading screen ── */
+  if (loading) return (
+    <div className="ff-loading">
+      <div className="ff-ld-logo">🌆</div>
+      <div className="ff-ld-title">FLYER<span style={{ color: "#3b82f6" }}>FI</span></div>
+      <div className="ff-ld-sub">3D Hunt Mode</div>
+      <div className="ff-ld-msg">{loadMsg}</div>
+      <div className="ff-ld-track"><div className="ff-ld-fill" style={{ width: `${loadPct}%` }} /></div>
+      <a href="/resident" style={{ fontSize: 12, color: "rgba(255,255,255,0.28)", textDecoration: "none", marginTop: 4 }}>← Back to 2D Map</a>
+    </div>
+  );
 
-  const googleMapsUrl = selected
-    ? `https://www.google.com/maps/dir/?api=1&destination=${selected.lat},${selected.lng}`
-    : null;
-
+  /* ── main view ── */
   return (
-    <div style={{ position: "fixed", inset: 0, background: "#07080e", fontFamily: "Inter,system-ui,sans-serif", color: "#fff", overflow: "hidden" }}>
+    <div className="ff3d-root">
+      <style>{css}</style>
 
-      {/* ── Cesium 3D canvas (background layer) ── */}
-      <div ref={containerRef} style={{
-        position: "absolute", inset: 0,
-        opacity: status === "ready" ? 1 : 0,
-        transition: "opacity 1.2s",
-        pointerEvents: status === "ready" ? "none" : "none", /* camera is locked — all events to overlay */
-      }} />
+      {/* Cesium 3D canvas — background */}
+      <div id="ff3d-cesium" ref={cesiumDivRef} />
 
-      {/* ── Atmosphere / vignette layers (same as 2D map) ── */}
-      {status === "ready" && <>
-        <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "none",
-          background: "linear-gradient(180deg,rgba(3,6,18,0.38) 0%,rgba(3,6,18,0.00) 35%,rgba(3,6,18,0.00) 60%,rgba(3,6,18,0.55) 100%)" }} />
-        <div style={{ position: "absolute", inset: 0, zIndex: 3, pointerEvents: "none",
-          boxShadow: "inset 0 0 160px rgba(3,6,14,0.65), inset 0 0 60px rgba(3,6,14,0.35)" }} />
-      </>}
+      {/* atmosphere + vignette layers */}
+      <div className="ff3d-atmo" />
+      <div className="ff3d-vignette" />
 
       {/* ── TOP HUD ── */}
-      {status === "ready" && (
-        <div style={{
-          position: "absolute", top: 0, left: 0, right: 0, zIndex: 90,
-          background: "rgba(7,10,20,0.78)", backdropFilter: "blur(14px)",
-          WebkitBackdropFilter: "blur(14px)",
-          borderBottom: "1px solid rgba(255,255,255,0.08)",
-          padding: "11px 16px", display: "flex", alignItems: "center", justifyContent: "space-between",
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ fontWeight: 900, fontSize: 20, letterSpacing: 1 }}>
-              FLYER<span style={{ color: "#3b82f6" }}>FI</span>
-            </span>
-            <span style={{
-              background: "rgba(59,130,246,0.14)", color: "#60a5fa",
-              fontSize: 9, fontWeight: 800, padding: "3px 9px", borderRadius: 4,
-              letterSpacing: 2, border: "1px solid rgba(59,130,246,0.28)",
-            }}>3D HUNT</span>
+      <div className="ff-hud">
+        <div className="ff-hud-row">
+          <div className="ff-hud-drop">
+            <div>
+              <div className="ff-hud-drop-val">{chosen ? `${chosen.coins}🪙 DROP` : "HUNT MODE"}</div>
+              <div className="ff-hud-drop-timer">{chosen?.name ?? "Find a business"}</div>
+            </div>
           </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 6,
-            background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.25)",
-            borderRadius: 8, padding: "4px 10px" }}>
-            <span style={{ fontSize: 13 }}>🪙</span>
-            <span style={{ fontWeight: 900, fontSize: 15, color: "#ffd166" }}>{coins}</span>
-            <span style={{ fontSize: 10, color: "rgba(255,255,255,0.4)" }}>bal</span>
+          <div className="ff-hud-bal">
+            <div className="ff-hud-bal-lbl">Balance</div>
+            <div className="ff-hud-bal-val">{coins}🪙</div>
           </div>
+          <div className="ff-hud-set">
+            <div className="ff-hud-set-lbl">Set</div>
+            <div className="ff-hud-set-val" style={{ color: setsCompleted > 0 ? "#fbbf24" : "#fefefd" }}>
+              {setProgress}/{setSize}
+            </div>
+          </div>
+          {env === "qa" && <div className="ff-qa-badge" style={{ marginLeft: 6 }}>QA</div>}
+        </div>
+        <div className="ff-event-bar">
+          {activeEvents.map(ev => {
+            const icon = ev.type === "bonus_multiplier" ? "⚡" : ev.type === "lucky_scan" ? "🎲" : ev.type === "streak_bonus" ? "🔥" : "🎁";
+            const color = ev.type === "bonus_multiplier" ? "#f59e0b" : ev.type === "lucky_scan" ? "#8b5cf6" : ev.type === "streak_bonus" ? "#ef4444" : "#10b981";
+            return (
+              <div key={ev.id} className="ff-event-pill" style={{ background: `${color}18`, color, border: `1px solid ${color}35` }}>
+                {icon} {ev.name}
+              </div>
+            );
+          })}
+          <a href="/resident" className="ff-2d-btn" style={{ marginLeft: "auto" }}>← 2D Map</a>
+        </div>
+      </div>
 
-          <a href="/resident" style={{
-            fontSize: 12, color: "rgba(255,255,255,0.5)", textDecoration: "none",
-            display: "flex", alignItems: "center", gap: 4,
-            background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)",
-            padding: "5px 12px", borderRadius: 8,
-          }}>← 2D Map</a>
+      {/* ── SET COMPLETE BANNER ── */}
+      {showSetBanner && (
+        <div className="ff-set-banner">
+          <div className="ff-set-top">SET COMPLETE!</div>
+          <div className="ff-set-bot">
+            <div style={{ fontSize: 13, color: "rgba(255,255,255,0.8)", fontWeight: 600 }}>
+              Community Set: <strong>{setSize}/{setSize}</strong>
+            </div>
+            <div className="ff-set-bonus">+BONUS COINS</div>
+          </div>
         </div>
       )}
 
-      {/* ── SELECTED BUSINESS DETAIL CARD ── */}
-      {status === "ready" && selected && (
-        <div style={{
-          position: "absolute", top: 72, left: "50%", transform: "translateX(-50%)",
-          zIndex: 90, width: "min(360px, calc(100vw - 32px))",
-          background: "rgba(7,10,24,0.88)", backdropFilter: "blur(18px)",
-          WebkitBackdropFilter: "blur(18px)",
-          border: "1px solid rgba(245,158,11,0.35)",
-          borderRadius: 16, padding: "14px 16px",
-          boxShadow: "0 0 40px rgba(245,158,11,0.15), 0 8px 32px rgba(0,0,0,0.5)",
-          animation: "ff3dSlideIn 0.25s ease-out",
-        }}>
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-            <div style={{ fontSize: 28, lineHeight: 1 }}>{selected.icon}</div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 900, fontSize: 16, color: "#fff" }}>{selected.name}</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,0.45)", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{selected.address}</div>
-              <div style={{ marginTop: 6, display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ background: "rgba(245,158,11,0.18)", color: "#fbbf24", fontSize: 11, fontWeight: 800, padding: "2px 9px", borderRadius: 20, border: "1px solid rgba(245,158,11,0.3)" }}>
-                  {selected.coins}🪙 reward
-                </span>
-                <span style={{ fontSize: 11, color: "rgba(255,255,255,0.35)" }}>{selected.category}</span>
+      {/* ── BOTTOM PANEL ── */}
+      {businesses.length > 0 && chosen && (
+        <div className="ff-bottom">
+          <div className="ff-cats">
+            {CATEGORIES.map((c, i) => (
+              <div key={c.label} className={`ff-cat${activeCat === i ? " active" : ""}`}
+                onClick={() => setActiveCat(activeCat === i ? -1 : i)}
+                data-testid={`cat-${c.label.toLowerCase()}`}>
+                <div className="ff-cat-ic">{c.icon}</div>
+                <div className="ff-cat-lbl">{c.label}</div>
               </div>
-              {selected.rewardText && (
-                <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)", marginTop: 6, fontStyle: "italic" }}>"{selected.rewardText}"</div>
+            ))}
+          </div>
+
+          <div className="ff-action">
+            <div className="ff-action-info">
+              <div className="ff-action-val">
+                <span className="ff-action-coins">+{chosen.coins}🪙</span>
+                <span style={{ color: "rgba(255,255,255,0.3)", fontSize: 22 }}>•</span>
+                <span className="ff-action-cat">{chosen.category || "Location"}</span>
+              </div>
+              <div className="ff-action-meta">
+                {fmtD(chosen.distanceM)}
+                {chosen.rewardText && ` · ${chosen.rewardText}`}
+              </div>
+              {isSetCompleter && (
+                <div className="ff-set-progress">
+                  <div className="ff-set-label">Completes Your Set</div>
+                  <div className="ff-set-bars">
+                    {Array.from({ length: setSize }).map((_, i) => (
+                      <div key={i} className="ff-set-bar"
+                        style={{ background: i < setProgress ? "#fbbf24" : i === setProgress ? "#fde68a" : "rgba(255,255,255,0.1)" }} />
+                    ))}
+                  </div>
+                </div>
+              )}
+              {!isSetCompleter && setProgress > 0 && (
+                <div className="ff-set-progress">
+                  <div className="ff-set-bars">
+                    {Array.from({ length: setSize }).map((_, i) => (
+                      <div key={i} className="ff-set-bar"
+                        style={{ background: i < setProgress ? "#fbbf24" : "rgba(255,255,255,0.1)" }} />
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
-            <button onClick={() => {
-              setSelected(null);
-              /* reset all markers to unselected */
-              entityMapRef.current.forEach((entity, id) => {
-                const b = businesses.find(x => x.id === id);
-                if (b) entity.billboard.image = markerCanvas(b, false);
-              });
-            }} style={{
-              background: "rgba(255,255,255,0.08)", border: "none", color: "rgba(255,255,255,0.5)",
-              borderRadius: 6, width: 28, height: 28, cursor: "pointer", fontSize: 14,
-              display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
-            }}>✕</button>
-          </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-            <a href={googleMapsUrl!} target="_blank" rel="noreferrer" style={{
-              flex: 1, textAlign: "center", background: "#22c55e", color: "#fff",
-              fontWeight: 800, fontSize: 13, padding: "10px 0", borderRadius: 10,
-              textDecoration: "none", letterSpacing: 0.3,
-            }}>🧭 Go There</a>
-            <div style={{
-              flex: 1, textAlign: "center", background: "rgba(59,130,246,0.15)",
-              color: "#60a5fa", fontWeight: 800, fontSize: 13, padding: "10px 0",
-              borderRadius: 10, border: "1px solid rgba(59,130,246,0.3)",
-              cursor: "default",
-            }}>📱 Scan on Arrival</div>
+
+            {isDemo ? (
+              <button className="ff-go-btn" onClick={() => simulateScan(chosen)} disabled={simulating}
+                data-testid="button-go-there">
+                <span style={{ fontSize: 18 }}>{simulating ? "⏳" : "⚡"}</span>
+                <span>{simulating ? "Scanning…" : "Simulate"}</span>
+              </button>
+            ) : (
+              <a className="ff-go-btn"
+                href={`https://www.google.com/maps/dir/?api=1&destination=${chosen.lat},${chosen.lng}`}
+                target="_blank" rel="noreferrer" data-testid="button-go-there">
+                <span style={{ fontSize: 18 }}>→</span>
+                <span>Go There</span>
+              </a>
+            )}
           </div>
         </div>
       )}
 
-      {/* ── BOTTOM BUSINESS CARDS STRIP ── */}
-      {status === "ready" && businesses.length > 0 && (
-        <div style={{
-          position: "absolute", bottom: 0, left: 0, right: 0, zIndex: 90,
-          background: "linear-gradient(to top, rgba(7,10,20,0.92) 0%, rgba(7,10,20,0.70) 80%, transparent 100%)",
-          paddingBottom: 16, paddingTop: 32,
-        }}>
-          <div style={{
-            display: "flex", gap: 10, overflowX: "auto", padding: "0 14px",
-            scrollbarWidth: "none",
-          }}>
-            {businesses.map(biz => {
-              const isSel = selected?.id === biz.id;
-              return (
-                <button key={biz.id} onClick={() => selectBusiness(biz)} style={{
-                  flexShrink: 0, width: 155,
-                  background: isSel ? "rgba(30,20,4,0.92)" : "rgba(14,18,38,0.85)",
-                  border: `1.5px solid ${isSel ? "rgba(245,158,11,0.6)" : "rgba(59,130,246,0.25)"}`,
-                  borderRadius: 14, padding: "10px 12px",
-                  cursor: "pointer", textAlign: "left", color: "#fff",
-                  backdropFilter: "blur(12px)",
-                  boxShadow: isSel ? "0 0 24px rgba(245,158,11,0.25)" : "none",
-                  transition: "all 0.2s",
-                }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 5 }}>
-                    <span style={{ fontSize: 18 }}>{biz.icon}</span>
-                    <span style={{ fontWeight: 800, fontSize: 12, color: isSel ? "#fbbf24" : "#fff", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{biz.name}</span>
-                  </div>
-                  <div style={{ fontSize: 10, color: "rgba(255,255,255,0.4)", marginBottom: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{biz.address}</div>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                    <span style={{ background: isSel ? "rgba(245,158,11,0.2)" : "rgba(59,130,246,0.15)", color: isSel ? "#fbbf24" : "#60a5fa", fontSize: 10, fontWeight: 800, padding: "2px 7px", borderRadius: 20 }}>
-                      {biz.coins}🪙
-                    </span>
-                    <span style={{ fontSize: 9, color: "rgba(255,255,255,0.3)", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>{biz.category?.slice(0, 8)}</span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-          <div style={{ textAlign: "center", marginTop: 8, fontSize: 10, color: "rgba(255,255,255,0.2)", letterSpacing: 1, textTransform: "uppercase" }}>
-            {businesses.length} participating merchant{businesses.length !== 1 ? "s" : ""} nearby · tap to explore
+      {businesses.length === 0 && (
+        <div className="ff-bottom" style={{ padding: "18px 16px 28px", textAlign: "center" }}>
+          <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 13 }}>
+            No stops near you.{" "}
+            {env !== "qa" && <a href="?env=qa" style={{ color: "#3b82f6" }}>Try QA mode</a>}
           </div>
         </div>
       )}
 
-      {/* ── ATTRIBUTION (required by Google) ── */}
-      {status === "ready" && (
-        <div style={{
-          position: "absolute", bottom: businesses.length > 0 ? 140 : 12, right: 12, zIndex: 91,
-          background: "rgba(7,10,20,0.7)", backdropFilter: "blur(6px)",
-          borderRadius: 8, padding: "5px 10px",
-          fontSize: 10, color: "rgba(255,255,255,0.35)", lineHeight: 1.5,
-        }}>
-          Powered by Google Photorealistic 3D Tiles · © Google · © Cesium
-        </div>
-      )}
-
-      {/* ── LOADING STATE ── */}
-      {(status === "loading-lib" || status === "loading-map") && (
-        <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 22, zIndex: 200 }}>
-          <div style={{ position: "relative" }}>
-            <div style={{ fontSize: 56, filter: "drop-shadow(0 0 24px #3b82f6)" }}>🌆</div>
-          </div>
-          <div style={{ fontWeight: 900, fontSize: 26, letterSpacing: 1.5 }}>
-            FLYER<span style={{ color: "#3b82f6" }}>FI</span>
-            <span style={{ fontSize: 12, letterSpacing: 2, color: "rgba(255,255,255,0.4)", fontWeight: 700, marginLeft: 10 }}>3D HUNT</span>
-          </div>
-          <div style={{ color: "rgba(255,255,255,0.45)", fontSize: 13 }}>{loadMsg}</div>
-          <div style={{ width: 240, height: 3, background: "rgba(255,255,255,0.07)", borderRadius: 2, overflow: "hidden" }}>
-            <div style={{
-              height: "100%", background: "linear-gradient(90deg,#3b82f6,#8b5cf6)",
-              borderRadius: 2, width: `${loadPct}%`, transition: "width 0.6s ease",
-            }} />
-          </div>
-          <a href="/resident" style={{ marginTop: 4, fontSize: 12, color: "rgba(255,255,255,0.28)", textDecoration: "none" }}>← Back to 2D Map</a>
-        </div>
-      )}
-
-      {/* ── NO KEY STATE ── */}
-      {status === "no-key" && (
-        <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20, padding: 32, textAlign: "center", zIndex: 200 }}>
-          <div style={{ fontSize: 52 }}>🗺️</div>
-          <div style={{ fontWeight: 900, fontSize: 26, color: "#f59e0b" }}>API Key Required</div>
-          <div style={{ color: "rgba(255,255,255,0.6)", maxWidth: 420, lineHeight: 1.7, fontSize: 14 }}>
-            Set <code style={{ background: "rgba(59,130,246,0.15)", color: "#60a5fa", padding: "2px 6px", borderRadius: 4 }}>VITE_GOOGLE_MAPS_API_KEY</code> in your environment variables
-            with the <strong>Map Tiles API</strong> enabled in Google Cloud Console.
-          </div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
-            <a href="https://console.cloud.google.com/google/maps-apis/api-list" target="_blank" rel="noreferrer"
-              style={{ background: "#3b82f6", color: "#fff", padding: "12px 22px", borderRadius: 12, fontWeight: 700, textDecoration: "none", fontSize: 14 }}>
-              Open Google Cloud ↗
-            </a>
-            <a href="/resident" style={{ background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.7)", padding: "12px 22px", borderRadius: 12, fontWeight: 700, textDecoration: "none", fontSize: 14 }}>
-              ← 2D Map
-            </a>
+      {/* ── QR SCANNER ── */}
+      {scanning && (
+        <div className="ff-scanner-modal">
+          <canvas ref={canvasRef} style={{ display: "none" }} />
+          <div className="ff-scanner-inner">
+            <div className="ff-scanner-label">Point your camera at the QR code on the flyer</div>
+            <div className="ff-video-wrap">
+              <video ref={videoRef} autoPlay playsInline muted style={{ borderRadius: 18 }} />
+              <div className="ff-scan-overlay"><div className="ff-scan-box" /></div>
+            </div>
+            <button className="ff-scan-cancel" onClick={stopScanner}>Cancel</button>
           </div>
         </div>
       )}
 
-      {/* ── ERROR STATE ── */}
-      {status === "error" && (
-        <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, zIndex: 200 }}>
-          <div style={{ fontSize: 40 }}>⚠️</div>
-          <div style={{ fontWeight: 700, fontSize: 18 }}>3D scene failed to load</div>
-          <div style={{ color: "rgba(255,255,255,0.45)", fontSize: 13, maxWidth: 340, textAlign: "center" }}>{loadMsg}</div>
-          <a href="/resident" style={{ background: "#3b82f6", color: "#fff", padding: "10px 24px", borderRadius: 10, fontWeight: 700, textDecoration: "none" }}>← Back to 2D Map</a>
+      {/* ── SCAN RESULT ── */}
+      {scanResult && (
+        <div className="ff-result-overlay">
+          <div className="ff-result-card"
+            style={{ border: scanResult.success ? "1px solid rgba(16,185,129,0.3)" : "1px solid rgba(244,63,94,0.3)" }}>
+            <div className="ff-result-emoji">
+              {scanResult.success ? "🎉" : scanResult.reason === "daily_limit" ? "⏳" : scanResult.reason === "proximity" ? "📍" : "❌"}
+            </div>
+            <div className="ff-result-title" style={{ color: scanResult.success ? "#10b981" : "#f43f5e" }}>
+              {scanResult.success ? "Reward Unlocked!" : "Not Validated"}
+            </div>
+            <div className="ff-result-sub">
+              {scanResult.success ? `You're at ${scanResult.business?.name || chosen?.name}` : scanResult.message}
+            </div>
+            {scanResult.success && scanResult.earned_coins != null && (
+              <div className="ff-result-coin">🪙 +{scanResult.earned_coins} coins</div>
+            )}
+            {scanResult.reward && (
+              <>
+                <div style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", marginBottom: 6 }}>Your reward code</div>
+                <div className="ff-reward-code">{scanResult.reward.code}</div>
+                <div style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginBottom: 18 }}>
+                  Show this at {scanResult.reward.business} · Expires in 24h
+                </div>
+              </>
+            )}
+            <button className="ff-result-ok" onClick={() => setScanResult(null)}>
+              {scanResult.success ? "Awesome!" : "Got it"}
+            </button>
+          </div>
         </div>
       )}
-
-      <style>{`
-        @keyframes ff3dSlideIn { from { opacity:0; transform:translateX(-50%) translateY(-10px) } to { opacity:1; transform:translateX(-50%) translateY(0) } }
-        div[style*="overflowX: auto"]::-webkit-scrollbar { display:none }
-      `}</style>
     </div>
   );
 }
