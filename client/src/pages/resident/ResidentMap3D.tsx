@@ -179,8 +179,8 @@ const css = `
 .ff-card-prog{height:6px;border-radius:9999px;background:rgba(255,255,255,0.1);overflow:hidden;display:flex;gap:2px;margin-bottom:16px;}
 .ff-card-prog-seg{flex:1;background:#ffb800;height:100%;}
 .ff-card-prog-seg-empty{flex:1;background:rgba(255,255,255,0.2);height:100%;}
-.ff-go-btn{width:100%;background:linear-gradient(180deg,#6fd382,#38a14d);color:#fff;font-weight:800;font-size:28px;padding:15px 18px;border-radius:18px;border:1px solid rgba(255,255,255,0.3);box-shadow:0 4px 20px rgba(56,161,77,0.5);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:14px;transition:transform 0.13s;font-family:inherit;text-decoration:none;}
-.ff-go-btn:active{transform:scale(0.97);}
+.ff-go-btn{width:100%;background:linear-gradient(180deg,#6fd382,#38a14d);color:#fff;font-weight:800;font-size:28px;padding:15px 18px;border-radius:18px;border:1px solid rgba(255,255,255,0.3);box-shadow:0 4px 20px rgba(56,161,77,0.5);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:14px;transition:transform 0.13s,box-shadow 0.15s;font-family:inherit;text-decoration:none;}
+.ff-go-btn:active{transform:scale(0.97);box-shadow:0 0 32px rgba(111,211,130,0.75),0 0 64px rgba(56,161,77,0.45),0 4px 20px rgba(56,161,77,0.5);}
 .ff-go-btn:disabled{opacity:0.5;cursor:not-allowed;}
 .ff-go-btn-arrow{font-size:18px;line-height:1}
 .ff-go-btn-maps{width:32px;height:32px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.25);object-fit:cover}
