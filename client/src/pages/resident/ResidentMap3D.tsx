@@ -244,11 +244,10 @@ function loadOwnedIds() {
   }
 }
 
-/* ── Google Maps API URL ─────────────────────────────────────────── */
+/* ── CSS ─────────────────────────────────────────────────────────── */
 const MAPS_API_URL = (key: string) =>
   `https://maps.googleapis.com/maps/api/js?key=${key}&v=beta&loading=async&libraries=maps3d,marker`;
 
-/* ── CSS ─────────────────────────────────────────────────────────── */
 const css = `
 @keyframes ffPop { from{transform:scale(0.85);opacity:0} to{transform:scale(1);opacity:1} }
 @keyframes ldGlow { from{box-shadow:0 0 28px rgba(59,130,246,0.35)} to{box-shadow:0 0 48px rgba(139,92,246,0.45)} }
@@ -284,44 +283,33 @@ const css = `
 .ff-set-bot{background:#16233f;color:#fff;text-align:center;padding:10px 14px 12px;border-radius:0 0 14px 14px;border:1px solid rgba(255,255,255,0.1);border-top:none}
 .ff-set-bonus{color:#ffbe3b;font-weight:900;font-size:17px;letter-spacing:1px;margin-top:3px}
 
-/* ── CATEGORY RAIL — pinned to very bottom ── */
 .ff-bottom{position:fixed;bottom:0;left:0;right:0;z-index:80;}
-.ff-cats{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;padding:8px 10px 16px;
-  background:rgba(5,8,20,0.97);border-top:1px solid rgba(255,255,255,0.07);backdrop-filter:blur(12px);}
-.ff-cat{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;opacity:0.65;transition:opacity 0.18s,transform 0.18s;}
-.ff-cat:hover{opacity:0.85;transform:translateY(-1px);}
-.ff-cat.active{opacity:1;transform:translateY(-1px);}
-.ff-cat-ic{width:36px;height:36px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:14px;transition:all 0.18s;}
-.ff-cat.active .ff-cat-ic{background:rgba(251,191,36,0.2);border-color:rgba(251,191,36,0.7);box-shadow:0 0 12px rgba(251,191,36,0.35);}
-.ff-cat-lbl{font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:rgba(255,255,255,0.55);}
-.ff-cat.active .ff-cat-lbl{color:#f59e0b;}
-/* ── MERCHANT CARD — floating above cats rail ── */
-.ff-merchant-card{
-  position:fixed;bottom:80px;left:10px;right:10px;z-index:81;
-  background:rgba(13,15,26,0.96);border-radius:20px;
-  border:1px solid rgba(255,255,255,0.1);
-  padding:16px 16px 14px;
-  box-shadow:0 8px 40px rgba(0,0,0,0.6);
-  backdrop-filter:blur(20px);
-  animation:ffPop 0.25s cubic-bezier(0.34,1.56,0.64,1);
-}
-.ff-mc-row1{display:flex;align-items:center;gap:8px;margin-bottom:5px;}
-.ff-mc-coins{font-size:30px;font-weight:900;line-height:1;flex-shrink:0;}
-.ff-mc-coin-icon{font-size:20px;flex-shrink:0;}
-.ff-mc-name{font-size:20px;font-weight:800;color:#fff;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.ff-mc-row2{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:rgba(255,255,255,0.5);margin-bottom:3px;}
-.ff-mc-row3{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
-.ff-mc-reward{font-size:13px;color:rgba(255,255,255,0.4);flex:1;}
-.ff-mc-dist{font-size:13px;font-weight:700;color:rgba(255,255,255,0.5);}
-.ff-mc-progbar{height:5px;border-radius:3px;background:rgba(255,255,255,0.08);overflow:hidden;margin-bottom:12px;}
-.ff-mc-progfill{height:100%;border-radius:3px;background:linear-gradient(90deg,#fbbf24,#f59e0b);}
-.ff-go-btn{width:100%;background:linear-gradient(to bottom,#3ecf6e,#1a8f45);color:#fff;font-weight:900;font-size:17px;padding:14px;border-radius:14px;border:none;border-bottom:4px solid #126630;box-shadow:0 6px 20px -4px rgba(26,143,69,0.7);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform 0.13s;font-family:inherit;text-decoration:none;}
+.ff-cats{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:8px 10px 14px;background:rgba(5,8,20,0.97);border-top:1px solid rgba(255,255,255,0.07);backdrop-filter:blur(12px);}
+.ff-cat{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;opacity:0.65;transition:opacity 0.18s,transform 0.18s}
+.ff-cat:hover{opacity:0.85;transform:translateY(-1px)}
+.ff-cat.active{opacity:1;transform:translateY(-1px)}
+.ff-cat-ic{width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:center;font-size:15px;transition:all 0.18s}
+.ff-cat.active .ff-cat-ic{background:rgba(251,191,36,0.2);border-color:rgba(251,191,36,0.7);box-shadow:0 0 14px rgba(251,191,36,0.4)}
+.ff-cat-lbl{font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:rgba(255,255,255,0.62)}
+.ff-cat.active .ff-cat-lbl{color:#f59e0b}
+.ff-card{position:fixed;bottom:78px;left:10px;right:10px;z-index:81;background:rgba(18,18,24,0.92);border-radius:32px;border:1px solid rgba(255,255,255,0.1);padding:20px;box-shadow:0 8px 40px rgba(0,0,0,0.7);backdrop-filter:blur(20px);animation:ffPop 0.25s cubic-bezier(0.34,1.56,0.64,1);}
+.ff-card-r1{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
+.ff-card-coins{font-size:36px;font-weight:800;line-height:1;flex-shrink:0;}
+.ff-card-coin-img{width:36px;height:36px;flex-shrink:0;}
+.ff-card-name{font-size:22px;font-weight:700;color:#fff;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ff-card-badge{font-size:11px;font-weight:700;padding:5px 12px;border-radius:8px;flex-shrink:0;text-transform:uppercase;background:linear-gradient(135deg,#4c1d95,#6d28d9);color:#fff;box-shadow:0 0 10px rgba(109,40,217,0.4);}
+.ff-badge-owned{background:rgba(59,130,246,0.2);color:#60a5fa;border:1px solid rgba(59,130,246,0.4);box-shadow:none;}
+.ff-badge-bonus{background:rgba(100,70,20,0.5);color:#ffb800;border:1px solid rgba(255,184,0,0.3);box-shadow:none;}
+.ff-card-r2{display:flex;align-items:center;gap:6px;font-size:14px;color:rgba(255,255,255,0.5);margin-bottom:6px;}
+.ff-card-r3{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.ff-card-reward{font-size:14px;color:rgba(255,255,255,0.5);}
+.ff-card-dist{font-size:14px;font-weight:600;color:rgba(255,255,255,0.5);}
+.ff-card-prog{height:6px;border-radius:9999px;background:rgba(255,255,255,0.1);overflow:hidden;display:flex;gap:2px;margin-bottom:16px;}
+.ff-card-prog-seg{flex:1;background:#ffb800;height:100%;}
+.ff-card-prog-seg-empty{flex:1;background:rgba(255,255,255,0.2);height:100%;}
+.ff-go-btn{width:100%;background:linear-gradient(180deg,#6fd382,#38a14d);color:#fff;font-weight:800;font-size:20px;padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,0.3);box-shadow:0 4px 20px rgba(56,161,77,0.5);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;transition:transform 0.13s;font-family:inherit;text-decoration:none;}
 .ff-go-btn:active{transform:scale(0.97);}
 .ff-go-btn:disabled{opacity:0.5;cursor:not-allowed;}
-.ff-badge{font-size:10px;font-weight:800;letter-spacing:1px;padding:4px 10px;border-radius:8px;flex-shrink:0;text-transform:uppercase;}
-.ff-badge-rare{background:#7c3aed;color:#fff;}
-.ff-badge-owned{background:rgba(59,130,246,0.2);color:#60a5fa;border:1px solid rgba(59,130,246,0.4);}
-.ff-badge-bonus{background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.35);}
 /* keep legacy classes from breaking anything */
 .ff-action{display:none;}.ff-action-info{display:none;}.ff-action-val{display:none;}
 .ff-action-coins{display:none;}.ff-action-cat{display:none;}.ff-action-meta{display:none;}
@@ -654,9 +642,9 @@ export default function ResidentMap3D() {
       const map3d = new Map3DElement();
       map3d.mode = "HYBRID";
       map3d.center = { lat: userPos.lat, lng: userPos.lng, altitude: 0 };
-      map3d.range = 1200;
-      map3d.tilt = 30;
-      map3d.heading = 0;
+      map3d.range = 700;
+      map3d.tilt = 67.5;
+      map3d.heading = 15;
       map3d.style.cssText = "width:100%;height:100%;display:block";
 
       console.log("[3D] appending map to ff3d-map div");
@@ -674,13 +662,6 @@ export default function ResidentMap3D() {
         ownedIds,
       );
       console.log("[3D] markers built");
-
-      /* Smooth camera fly-in after loading */
-      setTimeout(() => {
-        map3d.range = 500;
-        map3d.tilt = 55;
-        map3d.heading = 0;
-      }, 1200);
 
       setLoadPct(100);
       setTimeout(() => setLoading(false), 400);
@@ -718,7 +699,8 @@ export default function ResidentMap3D() {
       const pal = bizPalette(biz.category, isOwned);
 
       const marker = new Marker3DElement();
-      marker.position = { lat: biz.lat, lng: biz.lng };
+      marker.position = { lat: biz.lat, lng: biz.lng, altitude: 30 };
+      marker.altitudeMode = AltitudeMode.RELATIVE_TO_GROUND;
 
       /* Custom HTML pin content */
       const wrap = document.createElement("div");
@@ -1217,52 +1199,56 @@ export default function ResidentMap3D() {
 
       {/* ── MERCHANT CARD — floating above category rail ── */}
       {showUI && businesses.length > 0 && chosen && (
-        <div className="ff-merchant-card">
-          {/* Row 1: value + name + badge */}
-          <div className="ff-mc-row1">
+        <div className="ff-card">
+          {/* Row 1: coins + coin icon + name + badge */}
+          <div className="ff-card-r1">
             <span
-              className="ff-mc-coins"
+              className="ff-card-coins"
               style={{
                 color: isRareBiz
                   ? "#f43f5e"
                   : isOwnedBiz
                     ? "#60a5fa"
-                    : "#fbbf24",
+                    : "#ffb800",
               }}
             >
               +{chosen.coins}
             </span>
-            <span className="ff-mc-coin-icon">🪙</span>
-            <span className="ff-mc-name">{chosen.name}</span>
-            {isRareBiz && <span className="ff-badge ff-badge-rare">RARE</span>}
+            <span className="ff-card-coin-img">🪙</span>
+            <span className="ff-card-name">{chosen.name}</span>
+            {isRareBiz && <span className="ff-card-badge">RARE</span>}
             {isOwnedBiz && (
-              <span className="ff-badge ff-badge-owned">✓ Owned</span>
+              <span className="ff-badge-owned">✓ Owned</span>
             )}
             {!isRareBiz && !isOwnedBiz && hasBonusBiz && (
-              <span className="ff-badge ff-badge-bonus">⚡ Bonus</span>
+              <span className="ff-badge-bonus">⚡ Bonus</span>
             )}
           </div>
           {/* Row 2: category */}
-          <div className="ff-mc-row2">
+          <div className="ff-card-r2">
             <span>{chosenCatIcon}</span>
             <span>{chosen.category || "Location"}</span>
           </div>
-          {/* Row 3: reward + progress bar + distance */}
-          <div className="ff-mc-row3">
-            <span className="ff-mc-reward">
+          {/* Row 3: reward text + distance */}
+          <div className="ff-card-r3">
+            <span className="ff-card-reward">
               {chosen.rewardText || "Claim reward"}
             </span>
-            <span className="ff-mc-dist">{fmtD(chosen.distanceM)}</span>
+            <span className="ff-card-dist">{fmtD(chosen.distanceM)}</span>
           </div>
-          {/* Progress bar */}
+          {/* Segmented progress bar */}
           {setSize > 0 && (
-            <div className="ff-mc-progbar">
-              <div
-                className="ff-mc-progfill"
-                style={{
-                  width: `${Math.round((setProgress / setSize) * 100)}%`,
-                }}
-              />
+            <div className="ff-card-prog">
+              {Array.from({ length: setSize }, (_, i) => (
+                <div
+                  key={i}
+                  className={
+                    i < setProgress
+                      ? "ff-card-prog-seg"
+                      : "ff-card-prog-seg-empty"
+                  }
+                />
+              ))}
             </div>
           )}
           {/* Go There / Simulate */}
