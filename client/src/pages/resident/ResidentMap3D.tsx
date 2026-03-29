@@ -93,6 +93,16 @@ const CATEGORIES = [
   { icon: "👕", label: "Style",   keywords: ["style","fashion","retail","clothing","shop","boutique"] },
   { icon: "🎉", label: "Social",  keywords: ["social","entertainment","bar","music","club","event","fitness","gym","yoga","wellness"] },
 ];
+
+function getCategoryTheme(label: string) {
+  const key = label.toLowerCase();
+  if (key === "food")    return { tint: "#fb923c", bg: "rgba(249,115,22,0.18)", activeBg: "rgba(249,115,22,0.24)", glow: "0 0 15px rgba(249,115,22,0.28)" };
+  if (key === "auto")    return { tint: "#60a5fa", bg: "rgba(59,130,246,0.18)", activeBg: "rgba(59,130,246,0.24)", glow: "0 0 15px rgba(59,130,246,0.28)" };
+  if (key === "grocery") return { tint: "#4ade80", bg: "rgba(34,197,94,0.18)", activeBg: "rgba(34,197,94,0.24)", glow: "0 0 15px rgba(34,197,94,0.30)" };
+  if (key === "service") return { tint: "#c084fc", bg: "rgba(168,85,247,0.18)", activeBg: "rgba(168,85,247,0.24)", glow: "0 0 15px rgba(168,85,247,0.28)" };
+  if (key === "style")   return { tint: "#34d399", bg: "rgba(16,185,129,0.18)", activeBg: "rgba(16,185,129,0.24)", glow: "0 0 15px rgba(16,185,129,0.28)" };
+  return { tint: "#f472b6", bg: "rgba(236,72,153,0.18)", activeBg: "rgba(236,72,153,0.24)", glow: "0 0 15px rgba(236,72,153,0.28)" };
+}
 function catMatchesBiz(cat: string, idx: number) {
   if (!cat || cat === "any") return true;
   return CATEGORIES[idx].keywords.some(k => cat.toLowerCase().includes(k));
@@ -148,31 +158,32 @@ const css = `
 
 /* Bottom panel */
 .ff-bottom{position:fixed;bottom:0;left:0;right:0;z-index:80;}
-.ff-cats{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:8px 10px 14px;background:rgba(5,8,20,0.97);border-top:1px solid rgba(255,255,255,0.07);backdrop-filter:blur(12px);}
-.ff-cat{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;opacity:0.65;transition:opacity 0.18s,transform 0.18s}
-.ff-cat:hover{opacity:0.85;transform:translateY(-1px)}
+.ff-cats{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:rgba(18,18,24,0.78);border-top:1px solid rgba(255,255,255,0.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);}
+.ff-cat{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 4px;border-radius:14px;cursor:pointer;opacity:0.72;transition:all 0.2s ease}
+.ff-cat:hover{opacity:0.92;transform:translateY(-1px)}
 .ff-cat.active{opacity:1;transform:translateY(-1px)}
-.ff-cat-ic{width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:center;font-size:15px;transition:all 0.18s}
-.ff-cat.active .ff-cat-ic{background:rgba(251,191,36,0.2);border-color:rgba(251,191,36,0.7);box-shadow:0 0 14px rgba(251,191,36,0.4)}
-.ff-cat-lbl{font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:rgba(255,255,255,0.62)}
-.ff-cat.active .ff-cat-lbl{color:#f59e0b}
-.ff-card{position:fixed;bottom:78px;left:10px;right:10px;z-index:81;background:rgba(18,18,24,0.92);border-radius:32px;border:1px solid rgba(255,255,255,0.1);padding:20px;box-shadow:0 8px 40px rgba(0,0,0,0.7);backdrop-filter:blur(20px);animation:ffPop 0.25s cubic-bezier(0.34,1.56,0.64,1);}
-.ff-card-r1{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
+.ff-cat.active::after{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:14px;height:3px;border-radius:999px;background:currentColor;box-shadow:0 0 8px currentColor}
+.ff-cat-ic{width:34px;height:34px;border-radius:999px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:15px;transition:all 0.18s}
+.ff-cat-lbl{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:rgba(255,255,255,0.62);line-height:1}
+.ff-card{position:fixed;bottom:92px;left:10px;right:10px;z-index:81;max-width:540px;margin:0 auto;background:rgba(18,18,24,0.78);border-radius:32px;border:1px solid rgba(255,255,255,0.1);padding:24px;box-shadow:0 8px 40px rgba(0,0,0,0.7);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);animation:ffPop 0.25s cubic-bezier(0.34,1.56,0.64,1);}
+.ff-card-r1{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px;}
 .ff-card-coins{font-size:36px;font-weight:800;line-height:1;flex-shrink:0;}
-.ff-card-name{font-size:22px;font-weight:700;color:#fff;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ff-card-name{font-size:28px;font-weight:800;color:#fff;line-height:1.05;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .ff-card-badge{font-size:11px;font-weight:700;padding:5px 12px;border-radius:8px;flex-shrink:0;text-transform:uppercase;background:linear-gradient(135deg,#4c1d95,#6d28d9);color:#fff;box-shadow:0 0 10px rgba(109,40,217,0.4);}
 .ff-badge-owned{background:rgba(59,130,246,0.2)!important;color:#60a5fa!important;border:1px solid rgba(59,130,246,0.4)!important;box-shadow:none!important;}
 .ff-badge-bonus{background:rgba(100,70,20,0.5)!important;color:#ffb800!important;border:1px solid rgba(255,184,0,0.3)!important;box-shadow:none!important;}
-.ff-card-r2{display:flex;align-items:center;gap:6px;font-size:14px;color:rgba(255,255,255,0.5);margin-bottom:6px;}
-.ff-card-r3{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.ff-card-r2{display:flex;align-items:center;gap:8px;font-size:14px;color:rgba(255,255,255,0.5);margin-bottom:12px;}
+.ff-card-r3{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
 .ff-card-reward{font-size:14px;color:rgba(255,255,255,0.5);}
 .ff-card-dist{font-size:14px;font-weight:600;color:rgba(255,255,255,0.5);}
 .ff-card-prog{height:6px;border-radius:9999px;background:rgba(255,255,255,0.1);overflow:hidden;display:flex;gap:2px;margin-bottom:16px;}
 .ff-card-prog-seg{flex:1;background:#ffb800;height:100%;}
 .ff-card-prog-seg-empty{flex:1;background:rgba(255,255,255,0.2);height:100%;}
-.ff-go-btn{width:100%;background:linear-gradient(180deg,#6fd382,#38a14d);color:#fff;font-weight:800;font-size:20px;padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,0.3);box-shadow:0 4px 20px rgba(56,161,77,0.5);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;transition:transform 0.13s;font-family:inherit;text-decoration:none;}
+.ff-go-btn{width:100%;background:linear-gradient(180deg,#6fd382,#38a14d);color:#fff;font-weight:800;font-size:28px;padding:15px 18px;border-radius:18px;border:1px solid rgba(255,255,255,0.3);box-shadow:0 4px 20px rgba(56,161,77,0.5);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:14px;transition:transform 0.13s;font-family:inherit;text-decoration:none;}
 .ff-go-btn:active{transform:scale(0.97);}
 .ff-go-btn:disabled{opacity:0.5;cursor:not-allowed;}
+.ff-go-btn-arrow{font-size:18px;line-height:1}
+.ff-go-btn-maps{width:32px;height:32px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.25);object-fit:cover}
 
 /* Scanner / result */
 .ff-scanner-modal{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.9);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
@@ -620,7 +631,7 @@ export default function ResidentMap3D() {
         </div>
       )}
 
-      {/* ── ERROR STATE — shown when loading finishes with an error ── */}
+      {/* ── ERROR STATE ── */}
       {!loading && !noKey && mapError && (
         <div className="ff-loading">
           <div className="ff-ld-logo" style={{ background: "linear-gradient(135deg,#f43f5e,#b91c1c)", animation: "none" }}>⚠️</div>
@@ -698,16 +709,22 @@ export default function ResidentMap3D() {
         return (
           <div className="ff-card">
             <div className="ff-card-r1">
-              <span className="ff-card-coins" style={{ color: coinColor }}>+{chosen.coins}</span>
-              <span style={{ fontSize: 28 }}>🪙</span>
-              <span className="ff-card-name">{chosen.name}</span>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 12, minWidth: 0, flex: 1 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+                  <span className="ff-card-coins" style={{ color: coinColor }}>+{chosen.coins}</span>
+                  <span style={{ fontSize: 34, lineHeight: 1 }}>🪙</span>
+                </div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="ff-card-name">{chosen.name}</div>
+                  <div className="ff-card-r2" style={{ marginBottom: 0, marginTop: 6 }}>
+                    <span style={{ fontSize: 16 }}>{catIcon}</span>
+                    <span>{chosen.category || "Location"}</span>
+                  </div>
+                </div>
+              </div>
               {isRare  && <span className="ff-card-badge">RARE</span>}
               {isOwned && <span className="ff-card-badge ff-badge-owned">✓ Owned</span>}
               {!isRare && !isOwned && isBonus && <span className="ff-card-badge ff-badge-bonus">⚡ Bonus</span>}
-            </div>
-            <div className="ff-card-r2">
-              <span>{catIcon}</span>
-              <span>{chosen.category || "Location"}</span>
             </div>
             <div className="ff-card-r3">
               <span className="ff-card-reward">{chosen.rewardText || "Claim reward"}</span>
@@ -722,14 +739,15 @@ export default function ResidentMap3D() {
             )}
             {isDemo ? (
               <button className="ff-go-btn" onClick={() => simulateScan(chosen)} disabled={simulating} data-testid="button-go-there">
-                <span>{simulating ? "⏳" : "⚡"}</span>
+                <span className="ff-go-btn-arrow">{simulating ? "⏳" : "⚡"}</span>
                 <span>{simulating ? "Scanning…" : "Simulate"}</span>
               </button>
             ) : (
               <a className="ff-go-btn"
                 href={`https://www.google.com/maps/dir/?api=1&destination=${chosen.lat},${chosen.lng}&travelmode=walking&dir_action=navigate`}
                 target="_blank" rel="noreferrer" data-testid="button-go-there">
-                <span>→</span>
+                <span className="ff-go-btn-arrow">→</span>
+                <img className="ff-go-btn-maps" src="https://www.gstatic.com/images/branding/product/2x/maps_96dp.png" alt="Maps" />
                 <span>Go There</span>
               </a>
             )}
@@ -741,14 +759,37 @@ export default function ResidentMap3D() {
       {showUI && businesses.length > 0 && (
         <div className="ff-bottom">
           <div className="ff-cats">
-            {CATEGORIES.map((c, i) => (
-              <div key={c.label} className={`ff-cat${activeCat === i ? " active" : ""}`}
-                onClick={() => setActiveCat(activeCat === i ? -1 : i)}
-                data-testid={`cat-${c.label.toLowerCase()}`}>
-                <div className="ff-cat-ic">{c.icon}</div>
-                <div className="ff-cat-lbl">{c.label}</div>
-              </div>
-            ))}
+            {CATEGORIES.map((c, i) => {
+              const isActive = activeCat === i;
+              const theme = getCategoryTheme(c.label);
+              return (
+                <div
+                  key={c.label}
+                  className={`ff-cat${isActive ? " active" : ""}`}
+                  onClick={() => setActiveCat(isActive ? -1 : i)}
+                  data-testid={`cat-${c.label.toLowerCase()}`}
+                  style={{
+                    color: isActive ? theme.tint : undefined,
+                    background: isActive ? "rgba(255,255,255,0.04)" : "transparent",
+                    border: isActive ? `1px solid ${theme.tint}4d` : "1px solid transparent",
+                    boxShadow: isActive ? `inset 0 0 10px ${theme.tint}22` : "none",
+                  }}
+                >
+                  <div
+                    className="ff-cat-ic"
+                    style={{
+                      color: theme.tint,
+                      background: isActive ? theme.activeBg : theme.bg,
+                      borderColor: isActive ? `${theme.tint}88` : "rgba(255,255,255,0.14)",
+                      boxShadow: isActive ? theme.glow : "none",
+                    }}
+                  >
+                    {c.icon}
+                  </div>
+                  <div className="ff-cat-lbl" style={{ color: isActive ? theme.tint : undefined }}>{c.label}</div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
