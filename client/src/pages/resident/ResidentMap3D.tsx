@@ -15,24 +15,13 @@ declare global {
 
 /* ── types ─────────────────────────────────────────────────────────── */
 interface Business {
-  id: string;
-  name: string;
-  icon: string;
-  address: string;
-  lat: number;
-  lng: number;
-  rewardText: string;
-  category: string;
-  coins: number;
-  proxRadiusM: number;
-  distanceM?: number;
+  id: string; name: string; icon: string; address: string;
+  lat: number; lng: number; rewardText: string; category: string;
+  coins: number; proxRadiusM: number; distanceM?: number;
 }
 interface ScanResult {
-  success: boolean;
-  reason?: string;
-  message?: string;
-  earned_coins?: number;
-  total_coins?: number;
+  success: boolean; reason?: string; message?: string;
+  earned_coins?: number; total_coins?: number;
   reward?: { code: string; text: string; business: string; expires_at: string };
   business?: { name: string; icon: string; address: string };
 }
@@ -40,214 +29,88 @@ type Tier = "primary" | "secondary" | "tertiary";
 
 /* ── palette ─────────────────────────────────────────────────────── */
 function bizPalette(cat: string, owned: boolean) {
-  if (owned)
-    return {
-      top: "#1e3a8a",
-      bot: "#3b82f6",
-      txt: "#fff",
-      ptr: "#3b82f6",
-      bg: "#1e40af",
-    };
+  if (owned) return { top: "#1e3a8a", bot: "#3b82f6", txt: "#fff", ptr: "#3b82f6", bg: "#1e40af" };
   const c = cat?.toLowerCase() ?? "";
   if (c.includes("food") || c.includes("restaurant") || c.includes("cafe"))
-    return {
-      top: "#92400e",
-      bot: "#fbbf24",
-      txt: "#78350f",
-      ptr: "#fbbf24",
-      bg: "#92400e",
-    };
-  if (
-    c.includes("fit") ||
-    c.includes("yoga") ||
-    c.includes("gym") ||
-    c.includes("wellness")
-  )
-    return {
-      top: "#5b21b6",
-      bot: "#c4b5fd",
-      txt: "#4c1d95",
-      ptr: "#c4b5fd",
-      bg: "#5b21b6",
-    };
-  if (
-    c.includes("entertain") ||
-    c.includes("social") ||
-    c.includes("bar") ||
-    c.includes("music")
-  )
-    return {
-      top: "#1e40af",
-      bot: "#93c5fd",
-      txt: "#1e3a8a",
-      ptr: "#93c5fd",
-      bg: "#1e40af",
-    };
-  if (
-    c.includes("retail") ||
-    c.includes("shop") ||
-    c.includes("style") ||
-    c.includes("fashion")
-  )
-    return {
-      top: "#065f46",
-      bot: "#6ee7b7",
-      txt: "#064e3b",
-      ptr: "#6ee7b7",
-      bg: "#065f46",
-    };
-  return {
-    top: "#854d0e",
-    bot: "#fde68a",
-    txt: "#713f12",
-    ptr: "#fde68a",
-    bg: "#92400e",
-  };
+    return { top: "#92400e", bot: "#fbbf24", txt: "#78350f", ptr: "#fbbf24", bg: "#92400e" };
+  if (c.includes("fit") || c.includes("yoga") || c.includes("gym") || c.includes("wellness"))
+    return { top: "#5b21b6", bot: "#c4b5fd", txt: "#4c1d95", ptr: "#c4b5fd", bg: "#5b21b6" };
+  if (c.includes("entertain") || c.includes("social") || c.includes("bar") || c.includes("music"))
+    return { top: "#1e40af", bot: "#93c5fd", txt: "#1e3a8a", ptr: "#93c5fd", bg: "#1e40af" };
+  if (c.includes("retail") || c.includes("shop") || c.includes("style") || c.includes("fashion"))
+    return { top: "#065f46", bot: "#6ee7b7", txt: "#064e3b", ptr: "#6ee7b7", bg: "#065f46" };
+  return { top: "#854d0e", bot: "#fde68a", txt: "#713f12", ptr: "#fde68a", bg: "#92400e" };
 }
 
 /* ── canvas marker image for Google Maps markers ─────────────────── */
 function makeMarkerImage(biz: Business, tier: Tier, owned: boolean): string {
   const pal = bizPalette(biz.category, owned);
   const s = tier === "primary" ? 1 : tier === "secondary" ? 0.88 : 0.72;
-  const W = Math.round(96 * s),
-    topH = Math.round(24 * s),
-    botH = Math.round(26 * s),
-    ptrH = 9;
+  const W = Math.round(96 * s), topH = Math.round(24 * s), botH = Math.round(26 * s), ptrH = 9;
   const H = topH + botH + ptrH;
   const cv = document.createElement("canvas");
-  cv.width = W;
-  cv.height = H;
+  cv.width = W; cv.height = H;
   const ctx = cv.getContext("2d")!;
   ctx.globalAlpha = tier === "tertiary" ? 0.55 : 1;
 
   const r = 6 * s;
   ctx.fillStyle = pal.top;
   ctx.beginPath();
-  ctx.moveTo(r, 0);
-  ctx.lineTo(W - r, 0);
-  ctx.arcTo(W, 0, W, r, r);
-  ctx.lineTo(W, topH);
-  ctx.lineTo(0, topH);
-  ctx.arcTo(0, 0, r, 0, r);
-  ctx.closePath();
-  ctx.fill();
+  ctx.moveTo(r, 0); ctx.lineTo(W - r, 0); ctx.arcTo(W, 0, W, r, r);
+  ctx.lineTo(W, topH); ctx.lineTo(0, topH); ctx.arcTo(0, 0, r, 0, r); ctx.closePath(); ctx.fill();
 
   ctx.fillStyle = "#fff";
   ctx.font = `900 ${Math.round(13 * s)}px Inter,sans-serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.fillText(owned ? `✓ ${biz.coins}` : `${biz.coins}🪙`, W / 2, topH / 2);
 
   ctx.fillStyle = pal.bot;
   ctx.beginPath();
-  ctx.moveTo(0, topH);
-  ctx.lineTo(W, topH);
-  ctx.lineTo(W, topH + botH - r);
-  ctx.arcTo(W, topH + botH, W - r, topH + botH, r);
-  ctx.lineTo(r, topH + botH);
-  ctx.arcTo(0, topH + botH, 0, topH + botH - r, r);
-  ctx.closePath();
-  ctx.fill();
+  ctx.moveTo(0, topH); ctx.lineTo(W, topH);
+  ctx.lineTo(W, topH + botH - r); ctx.arcTo(W, topH + botH, W - r, topH + botH, r);
+  ctx.lineTo(r, topH + botH); ctx.arcTo(0, topH + botH, 0, topH + botH - r, r); ctx.closePath(); ctx.fill();
 
   ctx.fillStyle = pal.txt;
   ctx.font = `800 ${Math.round(10 * s)}px Inter,sans-serif`;
-  ctx.fillText(
-    owned ? "✓ Owned" : biz.name.slice(0, 13),
-    W / 2,
-    topH + botH / 2,
-  );
+  ctx.fillText(owned ? "✓ Owned" : biz.name.slice(0, 13), W / 2, topH + botH / 2);
 
   ctx.fillStyle = pal.ptr;
   ctx.beginPath();
   ctx.moveTo(W / 2 - 8 * s, topH + botH);
   ctx.lineTo(W / 2, topH + botH + ptrH);
   ctx.lineTo(W / 2 + 8 * s, topH + botH);
-  ctx.closePath();
-  ctx.fill();
+  ctx.closePath(); ctx.fill();
 
   return cv.toDataURL();
 }
 
 /* ── categories ─────────────────────────────────────────────────────── */
 const CATEGORIES = [
-  {
-    icon: "🍔",
-    label: "Food",
-    keywords: ["food", "restaurant", "cafe", "pizza", "sushi", "dining", "eat"],
-  },
-  {
-    icon: "🚗",
-    label: "Auto",
-    keywords: ["auto", "car", "vehicle", "garage", "tire", "motor"],
-  },
-  {
-    icon: "🛒",
-    label: "Grocery",
-    keywords: ["grocery", "market", "supermarket", "store", "deli"],
-  },
-  {
-    icon: "✂️",
-    label: "Service",
-    keywords: [
-      "service",
-      "salon",
-      "spa",
-      "barber",
-      "clean",
-      "repair",
-      "health",
-      "medical",
-      "dental",
-    ],
-  },
-  {
-    icon: "👕",
-    label: "Style",
-    keywords: ["style", "fashion", "retail", "clothing", "shop", "boutique"],
-  },
-  {
-    icon: "🎉",
-    label: "Social",
-    keywords: [
-      "social",
-      "entertainment",
-      "bar",
-      "music",
-      "club",
-      "event",
-      "fitness",
-      "gym",
-      "yoga",
-      "wellness",
-    ],
-  },
+  { icon: "🍔", label: "Food",    keywords: ["food","restaurant","cafe","pizza","sushi","dining","eat"] },
+  { icon: "🚗", label: "Auto",    keywords: ["auto","car","vehicle","garage","tire","motor"] },
+  { icon: "🛒", label: "Grocery", keywords: ["grocery","market","supermarket","store","deli"] },
+  { icon: "✂️", label: "Service", keywords: ["service","salon","spa","barber","clean","repair","health","medical","dental"] },
+  { icon: "👕", label: "Style",   keywords: ["style","fashion","retail","clothing","shop","boutique"] },
+  { icon: "🎉", label: "Social",  keywords: ["social","entertainment","bar","music","club","event","fitness","gym","yoga","wellness"] },
 ];
 function catMatchesBiz(cat: string, idx: number) {
   if (!cat || cat === "any") return true;
-  return CATEGORIES[idx].keywords.some((k) => cat.toLowerCase().includes(k));
+  return CATEGORIES[idx].keywords.some(k => cat.toLowerCase().includes(k));
 }
 function getDeviceId() {
   let id = localStorage.getItem("ff_device_id");
-  if (!id) {
-    id = "dev_" + Math.random().toString(36).slice(2);
-    localStorage.setItem("ff_device_id", id);
-  }
+  if (!id) { id = "dev_" + Math.random().toString(36).slice(2); localStorage.setItem("ff_device_id", id); }
   return id;
 }
 function loadOwnedIds() {
-  try {
-    return new Set<string>(
-      JSON.parse(localStorage.getItem("ff_owned") || "[]"),
-    );
-  } catch {
-    return new Set<string>();
-  }
+  try { return new Set<string>(JSON.parse(localStorage.getItem("ff_owned") || "[]")); } catch { return new Set<string>(); }
 }
 
-/* ── CSS ─────────────────────────────────────────────────────────── */
+/* ── Google Maps API URL ─────────────────────────────────────────── */
 const MAPS_API_URL = (key: string) =>
   `https://maps.googleapis.com/maps/api/js?key=${key}&v=beta&loading=async&libraries=maps3d,marker`;
 
+/* ── CSS ─────────────────────────────────────────────────────────── */
 const css = `
 @keyframes ffPop { from{transform:scale(0.85);opacity:0} to{transform:scale(1);opacity:1} }
 @keyframes ldGlow { from{box-shadow:0 0 28px rgba(59,130,246,0.35)} to{box-shadow:0 0 48px rgba(139,92,246,0.45)} }
@@ -283,6 +146,7 @@ const css = `
 .ff-set-bot{background:#16233f;color:#fff;text-align:center;padding:10px 14px 12px;border-radius:0 0 14px 14px;border:1px solid rgba(255,255,255,0.1);border-top:none}
 .ff-set-bonus{color:#ffbe3b;font-weight:900;font-size:17px;letter-spacing:1px;margin-top:3px}
 
+/* Bottom panel */
 .ff-bottom{position:fixed;bottom:0;left:0;right:0;z-index:80;}
 .ff-cats{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:8px 10px 14px;background:rgba(5,8,20,0.97);border-top:1px solid rgba(255,255,255,0.07);backdrop-filter:blur(12px);}
 .ff-cat{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;opacity:0.65;transition:opacity 0.18s,transform 0.18s}
@@ -295,11 +159,10 @@ const css = `
 .ff-card{position:fixed;bottom:78px;left:10px;right:10px;z-index:81;background:rgba(18,18,24,0.92);border-radius:32px;border:1px solid rgba(255,255,255,0.1);padding:20px;box-shadow:0 8px 40px rgba(0,0,0,0.7);backdrop-filter:blur(20px);animation:ffPop 0.25s cubic-bezier(0.34,1.56,0.64,1);}
 .ff-card-r1{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
 .ff-card-coins{font-size:36px;font-weight:800;line-height:1;flex-shrink:0;}
-.ff-card-coin-img{width:36px;height:36px;flex-shrink:0;}
 .ff-card-name{font-size:22px;font-weight:700;color:#fff;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .ff-card-badge{font-size:11px;font-weight:700;padding:5px 12px;border-radius:8px;flex-shrink:0;text-transform:uppercase;background:linear-gradient(135deg,#4c1d95,#6d28d9);color:#fff;box-shadow:0 0 10px rgba(109,40,217,0.4);}
-.ff-badge-owned{background:rgba(59,130,246,0.2);color:#60a5fa;border:1px solid rgba(59,130,246,0.4);box-shadow:none;}
-.ff-badge-bonus{background:rgba(100,70,20,0.5);color:#ffb800;border:1px solid rgba(255,184,0,0.3);box-shadow:none;}
+.ff-badge-owned{background:rgba(59,130,246,0.2)!important;color:#60a5fa!important;border:1px solid rgba(59,130,246,0.4)!important;box-shadow:none!important;}
+.ff-badge-bonus{background:rgba(100,70,20,0.5)!important;color:#ffb800!important;border:1px solid rgba(255,184,0,0.3)!important;box-shadow:none!important;}
 .ff-card-r2{display:flex;align-items:center;gap:6px;font-size:14px;color:rgba(255,255,255,0.5);margin-bottom:6px;}
 .ff-card-r3{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
 .ff-card-reward{font-size:14px;color:rgba(255,255,255,0.5);}
@@ -310,10 +173,6 @@ const css = `
 .ff-go-btn{width:100%;background:linear-gradient(180deg,#6fd382,#38a14d);color:#fff;font-weight:800;font-size:20px;padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,0.3);box-shadow:0 4px 20px rgba(56,161,77,0.5);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;transition:transform 0.13s;font-family:inherit;text-decoration:none;}
 .ff-go-btn:active{transform:scale(0.97);}
 .ff-go-btn:disabled{opacity:0.5;cursor:not-allowed;}
-/* keep legacy classes from breaking anything */
-.ff-action{display:none;}.ff-action-info{display:none;}.ff-action-val{display:none;}
-.ff-action-coins{display:none;}.ff-action-cat{display:none;}.ff-action-meta{display:none;}
-.ff-set-progress{display:none;}.ff-set-label{display:none;}.ff-set-bars{display:none;}.ff-set-bar{display:none;}
 
 /* Scanner / result */
 .ff-scanner-modal{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.9);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
@@ -402,7 +261,7 @@ function ensureGoogleMapsLoaded(apiKey: string): Promise<void> {
 
 export default function ResidentMap3D() {
   const mapDivRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<any>(null); // google.maps.Map (2D with tilt)
+  const mapRef = useRef<any>(null);
   const markersRef = useRef<Map<string, any>>(new Map());
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -415,104 +274,68 @@ export default function ResidentMap3D() {
   const [loadPct, setLoadPct] = useState(10);
   const [mapError, setMapError] = useState("");
   const [noKey, setNoKey] = useState(false);
-  const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(
-    null,
-  );
+  const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(null);
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [scanning, setScanning] = useState(false);
   const [simulating, setSimulating] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const [chosenBiz, setChosenBiz] = useState<Business | null>(null);
-  const [coins, setCoins] = useState(() =>
-    parseInt(localStorage.getItem("ff_coins") || "0"),
-  );
+  const [coins, setCoins] = useState(() => parseInt(localStorage.getItem("ff_coins") || "0"));
   const [ownedIds, setOwnedIds] = useState<Set<string>>(loadOwnedIds);
   const [activeCat, setActiveCat] = useState(-1);
   const [showSetBanner, setShowSetBanner] = useState(false);
   const [activeEvents, setActiveEvents] = useState<any[]>([]);
-  const [env] = useState(
-    () => new URLSearchParams(window.location.search).get("env") || "prod",
-  );
-  const isDemo =
-    env === "qa" ||
-    new URLSearchParams(window.location.search).get("demo") === "1";
+  const [env] = useState(() => new URLSearchParams(window.location.search).get("env") || "prod");
+  const isDemo = env === "qa" || new URLSearchParams(window.location.search).get("demo") === "1";
 
   const setSize = Math.min(3, businesses.length);
   const setProgress = ownedIds.size % setSize;
   const setsCompleted = Math.floor(ownedIds.size / setSize);
-  const fmtD = (d?: number) =>
-    d == null
-      ? "?"
-      : d < 1000
-        ? `${Math.round(d)}m`
-        : `${(d / 1000).toFixed(1)}km`;
+  const fmtD = (d?: number) => d == null ? "?" : d < 1000 ? `${Math.round(d)}m` : `${(d / 1000).toFixed(1)}km`;
 
   const sorted = useMemo(
-    () =>
-      [...businesses].sort(
-        (a, b) => (a.distanceM ?? 9999) - (b.distanceM ?? 9999),
-      ),
-    [businesses],
+    () => [...businesses].sort((a, b) => (a.distanceM ?? 9999) - (b.distanceM ?? 9999)),
+    [businesses]
   );
   function getTier(biz: Business): Tier {
     if (chosenBiz && biz.id === chosenBiz.id) return "primary";
-    const idx = sorted.findIndex((b) => b.id === biz.id);
+    const idx = sorted.findIndex(b => b.id === biz.id);
     return idx <= 1 ? "secondary" : "tertiary";
   }
 
   /* inject CSS */
   useEffect(() => {
-    const el = document.createElement("style");
-    el.textContent = css;
+    const el = document.createElement("style"); el.textContent = css;
     document.head.appendChild(el);
-    return () => {
-      try {
-        document.head.removeChild(el);
-      } catch {}
-    };
+    return () => { try { document.head.removeChild(el); } catch {} };
   }, []);
 
   /* active events */
   useEffect(() => {
-    fetch("/api/public/ff/events")
-      .then((r) => (r.ok ? r.json() : []))
-      .then(setActiveEvents)
-      .catch(() => {});
+    fetch("/api/public/ff/events").then(r => r.ok ? r.json() : []).then(setActiveEvents).catch(() => {});
   }, []);
 
   /* GPS + businesses */
   useEffect(() => {
     const loadBiz = async (lat?: number, lng?: number) => {
       try {
-        const url =
-          lat != null
-            ? `/api/businesses?lat=${lat}&lng=${lng}&radius=50000&env=${env}`
-            : `/api/businesses?env=${env}`;
+        const url = lat != null ? `/api/businesses?lat=${lat}&lng=${lng}&radius=50000&env=${env}` : `/api/businesses?env=${env}`;
         const r = await fetch(url);
         const data: Business[] = await r.json();
-        setBusinesses(data);
-        return data;
-      } catch {
-        return [];
-      }
+        setBusinesses(data); return data;
+      } catch { return []; }
     };
 
     navigator.geolocation.getCurrentPosition(
       async ({ coords: { latitude: lat, longitude: lng } }) => {
-        setUserPos({ lat, lng });
-        setLoadMsg("Finding businesses near you...");
-        setLoadPct(45);
-        await loadBiz(lat, lng);
-        setLoadPct(70);
+        setUserPos({ lat, lng }); setLoadMsg("Finding businesses near you..."); setLoadPct(45);
+        await loadBiz(lat, lng); setLoadPct(70);
       },
       async () => {
-        const lat = isDemo ? 27.854 : 27.9506,
-          lng = isDemo ? -82.317 : -82.4572;
-        setUserPos({ lat, lng });
-        await loadBiz();
-        setLoadPct(70);
+        const lat = isDemo ? 27.854 : 27.9506, lng = isDemo ? -82.317 : -82.4572;
+        setUserPos({ lat, lng }); await loadBiz(); setLoadPct(70);
       },
-      { enableHighAccuracy: true, timeout: 8000 },
+      { enableHighAccuracy: true, timeout: 8000 }
     );
   }, [env, isDemo]);
 
@@ -522,20 +345,14 @@ export default function ResidentMap3D() {
     console.log("[3D] userPos set", userPos);
 
     const apiKey = (import.meta as any).env?.VITE_GOOGLE_MAPS_API_KEY;
-    if (!apiKey) {
-      setNoKey(true);
-      setLoading(false);
-      return;
-    }
+    if (!apiKey) { setNoKey(true); setLoading(false); return; }
 
     setLoadMsg("Loading Google Maps 3D...");
     setLoadPct(75);
 
     const timeoutId = window.setTimeout(() => {
       if (!mapRef.current) {
-        setMapError(
-          "3D map timed out. Check API key, Maps JavaScript API, and referrer restrictions.",
-        );
+        setMapError("3D map timed out. Check API key, Maps JavaScript API, and referrer restrictions.");
         setLoading(false);
       }
     }, 12000);
@@ -544,10 +361,7 @@ export default function ResidentMap3D() {
       console.log("[3D] script loaded / handleLoad fired");
       console.log("[3D] window.google =", window.google);
       console.log("[3D] window.google.maps =", window.google?.maps);
-      console.log(
-        "[3D] typeof importLibrary =",
-        typeof window.google?.maps?.importLibrary,
-      );
+      console.log("[3D] typeof importLibrary =", typeof window.google?.maps?.importLibrary);
       console.log("[3D] maps3d namespace =", window.google?.maps?.maps3d);
       try {
         await buildMap(apiKey);
@@ -558,9 +372,7 @@ export default function ResidentMap3D() {
 
     const handleError = () => {
       console.error("[3D] Google Maps script failed to load");
-      setMapError(
-        "Failed to load Google Maps. Check that the Maps JavaScript API is enabled for your key.",
-      );
+      setMapError("Failed to load Google Maps. Check that the Maps JavaScript API is enabled for your key.");
       setLoading(false);
       window.clearTimeout(timeoutId);
     };
@@ -570,24 +382,14 @@ export default function ResidentMap3D() {
 
     if (existingScript) {
       if (window.google?.maps && !window.google.maps.importLibrary) {
-        // Legacy version already loaded — remove ours and re-inject the async one
-        console.warn(
-          "[3D] Existing Maps loaded WITHOUT importLibrary — removing stale script, re-injecting async loader",
-        );
+        console.warn("[3D] Existing Maps loaded WITHOUT importLibrary — removing stale script, re-injecting async loader");
         existingScript.remove();
-        // fall through to fresh inject below
       } else if (window.google?.maps?.importLibrary) {
-        // Already loaded correctly
-        console.log(
-          "[3D] Maps already loaded with importLibrary — calling handleLoad directly",
-        );
+        console.log("[3D] Maps already loaded with importLibrary — calling handleLoad directly");
         handleLoad();
         return () => window.clearTimeout(timeoutId);
       } else {
-        // Script tag is in DOM but hasn't finished loading yet
-        console.log(
-          "[3D] Script in DOM but not yet loaded — attaching listeners",
-        );
+        console.log("[3D] Script in DOM but not yet loaded — attaching listeners");
         existingScript.addEventListener("load", handleLoad, { once: true });
         existingScript.addEventListener("error", handleError, { once: true });
         return () => window.clearTimeout(timeoutId);
@@ -611,185 +413,97 @@ export default function ResidentMap3D() {
     if (!mapDivRef.current || mapRef.current || !userPos) return;
     setLoadMsg("Building photorealistic 3D scene...");
     setLoadPct(88);
-
     try {
-      const googleMaps = window.google?.maps;
-      let Map3DElement: any, Marker3DElement: any, AltitudeMode: any;
-
-      if (googleMaps?.importLibrary) {
-        console.log("[3D] importing maps3d via importLibrary...");
-        ({ Map3DElement, Marker3DElement, AltitudeMode } =
-          await googleMaps.importLibrary("maps3d"));
-        console.log("[3D] maps3d imported via importLibrary");
-      } else {
-        console.warn(
-          "[3D] importLibrary not available — trying maps3d namespace directly",
-        );
-        Map3DElement = googleMaps?.maps3d?.Map3DElement;
-        Marker3DElement = googleMaps?.maps3d?.Marker3DElement;
-        AltitudeMode = googleMaps?.maps3d?.AltitudeMode;
-        console.log("[3D] maps3d namespace Map3DElement =", Map3DElement);
-      }
-
-      if (!Map3DElement) {
-        throw new Error(
-          "maps3d.Map3DElement not available. Check v=beta, libraries=maps3d and that Maps JavaScript API is enabled in Cloud Console.",
-        );
-      }
-
       mapDivRef.current.innerHTML = "";
-
-      const map3d = new Map3DElement();
-      map3d.mode = "HYBRID";
-      map3d.center = { lat: userPos.lat, lng: userPos.lng, altitude: 0 };
-      map3d.range = 700;
-      map3d.tilt = 67.5;
-      map3d.heading = 15;
-      map3d.style.cssText = "width:100%;height:100%;display:block";
-
-      console.log("[3D] appending map to ff3d-map div");
+      const map3d = document.createElement("gmp-map-3d") as any;
+      map3d.setAttribute("center", `${userPos.lat},${userPos.lng},0`);
+      map3d.setAttribute("range", "700");
+      map3d.setAttribute("tilt", "67.5");
+      map3d.setAttribute("heading", "15");
+      map3d.setAttribute("mode", "HYBRID");
+      map3d.style.cssText = "width:100%;height:100%;display:block;";
       mapDivRef.current.appendChild(map3d);
       mapRef.current = map3d;
       console.log("[3D] map appended");
-
-      console.log("[3D] building markers...");
-      await buildMarkers(
-        map3d,
-        Marker3DElement,
-        AltitudeMode,
-        businesses,
-        chosenBiz,
-        ownedIds,
-      );
-      console.log("[3D] markers built");
-
+      buildNativeMarkers(map3d, businesses, chosenBiz, ownedIds);
+      setTimeout(() => {
+        if (businesses.length > 0) {
+          const b = businesses[0];
+          setChosenBiz(b);
+          map3d.setAttribute("center", `${b.lat},${b.lng},0`);
+          map3d.setAttribute("range", "500");
+          map3d.setAttribute("tilt", "55");
+        }
+      }, 800);
       setLoadPct(100);
-      setTimeout(() => setLoading(false), 400);
+      setTimeout(() => setLoading(false), 500);
     } catch (e: any) {
-      console.error("[3D] Map3D init error:", e);
+      console.error("[3D] buildMap error:", e);
       setMapError(e?.message || "Failed to initialize 3D map");
       setLoading(false);
     }
   }
 
-  async function buildMarkers(
-    map3d: any,
-    Marker3DElement: any,
-    AltitudeMode: any,
-    bizList: Business[],
-    chosen: Business | null,
-    owned: Set<string>,
-  ) {
-    /* Remove existing markers */
-    markersRef.current.forEach((m) => {
-      try {
-        m.remove();
-      } catch {}
-    });
+  function buildNativeMarkers(map3d: any, bizList: Business[], chosen: Business | null, owned: Set<string>) {
+    markersRef.current.forEach(m => { try { m.remove(); } catch {} });
     markersRef.current.clear();
-
-    bizList.forEach((biz) => {
-      const isOwned = owned.has(biz.id);
-      const tier: Tier =
-        chosen?.id === biz.id
-          ? "primary"
-          : sorted.findIndex((b) => b.id === biz.id) <= 1
-            ? "secondary"
-            : "tertiary";
-      const pal = bizPalette(biz.category, isOwned);
-
-      const marker = new Marker3DElement();
-      marker.position = { lat: biz.lat, lng: biz.lng, altitude: 30 };
-      marker.altitudeMode = AltitudeMode.RELATIVE_TO_GROUND;
-
-      /* Custom HTML pin content */
-      const wrap = document.createElement("div");
-      wrap.style.cssText = `
-        display:inline-flex;flex-direction:column;align-items:center;
-        cursor:pointer;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.55));
-        transform:scale(${tier === "primary" ? 1 : tier === "secondary" ? 0.88 : 0.72});
-        transform-origin:bottom center;
-        opacity:${tier === "tertiary" ? 0.65 : 1};
-      `;
-
-      const top = document.createElement("div");
-      top.style.cssText = `background:${pal.top};color:#fff;padding:3px 9px 2px;border-radius:7px 7px 0 0;font-weight:900;font-size:13px;font-family:Inter,sans-serif;min-width:72px;text-align:center`;
-      top.textContent = isOwned ? `✓ ${biz.coins}` : `${biz.coins}🪙`;
-
-      const bot = document.createElement("div");
-      bot.style.cssText = `background:${pal.bot};color:${pal.txt};padding:3px 9px 4px;border-radius:0 0 7px 7px;font-weight:800;font-size:10px;font-family:Inter,sans-serif;min-width:72px;text-align:center;max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`;
-      bot.textContent = isOwned ? "✓ Owned" : biz.name.slice(0, 13);
-
-      const ptr = document.createElement("div");
-      ptr.style.cssText = `width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:8px solid ${pal.ptr};margin:0 auto`;
-
-      wrap.append(top, bot, ptr);
-      marker.append(wrap);
-
-      marker.addEventListener("gmp-click", () => setChosenBiz(biz));
-      map3d.append(marker);
+    const pinColor = (cat: string) => {
+      const c = cat?.toLowerCase() ?? "";
+      if (c.includes("food") || c.includes("cafe") || c.includes("restaurant")) return "#f59e0b";
+      if (c.includes("auto") || c.includes("car")) return "#3b82f6";
+      if (c.includes("grocery") || c.includes("market") || c.includes("store")) return "#10b981";
+      if (c.includes("service") || c.includes("salon") || c.includes("repair")) return "#8b5cf6";
+      if (c.includes("style") || c.includes("fashion") || c.includes("retail")) return "#ec4899";
+      if (c.includes("social") || c.includes("bar") || c.includes("event")) return "#f43f5e";
+      return "#708bfc";
+    };
+    bizList.forEach(biz => {
+      const isOwned  = owned.has(biz.id);
+      const isChosen = chosen?.id === biz.id;
+      const isRare   = biz.coins >= 40;
+      const bg    = isChosen ? "#f59e0b" : isOwned ? "#3b82f6" : isRare ? "#f43f5e" : pinColor(biz.category);
+      const scale = isChosen ? "1.5" : isRare ? "1.25" : isOwned ? "0.85" : "1.0";
+      const marker = document.createElement("gmp-marker-3d") as any;
+      marker.setAttribute("position", `${biz.lat},${biz.lng},0`);
+      marker.setAttribute("altitude-mode", "clamp-to-ground");
+      marker.setAttribute("title", biz.name);
+      const pin = document.createElement("gmp-pin-element");
+      pin.setAttribute("background", bg);
+      pin.setAttribute("border-color", bg);
+      pin.setAttribute("glyph", `$${biz.coins}`);
+      pin.setAttribute("glyph-color", "#ffffff");
+      pin.setAttribute("scale", scale);
+      pin.setAttribute("slot", "default");
+      marker.appendChild(pin);
+      marker.addEventListener("click", () => setChosenBiz(biz));
+      map3d.appendChild(marker);
       markersRef.current.set(biz.id, marker);
     });
   }
 
-  /* Refresh markers when chosenBiz / ownedIds / businesses change after map is ready */
+  /* Refresh markers when state changes after map ready */
   useEffect(() => {
     const map3d = mapRef.current;
     if (!map3d || loading) return;
-    const googleMaps = window.google?.maps;
-    if (!googleMaps) return;
-
-    const resolveMarker3D = (): Promise<{
-      Marker3DElement: any;
-      AltitudeMode: any;
-    }> => {
-      if (googleMaps.importLibrary) {
-        return googleMaps.importLibrary("maps3d");
-      }
-      return Promise.resolve({
-        Marker3DElement: googleMaps.maps3d?.Marker3DElement,
-        AltitudeMode: googleMaps.maps3d?.AltitudeMode,
-      });
-    };
-
-    resolveMarker3D().then(({ Marker3DElement, AltitudeMode }: any) => {
-      if (Marker3DElement) {
-        buildMarkers(
-          map3d,
-          Marker3DElement,
-          AltitudeMode,
-          businesses,
-          chosenBiz,
-          ownedIds,
-        );
-      }
-    });
-    /* Fly camera to chosen business */
-    if (chosenBiz) {
-      map3d.center = { lat: chosenBiz.lat, lng: chosenBiz.lng, altitude: 0 };
-    }
+    buildNativeMarkers(map3d, businesses, chosenBiz, ownedIds);
+    if (chosenBiz) map3d.setAttribute("center", `${chosenBiz.lat},${chosenBiz.lng},0`);
   }, [chosenBiz, ownedIds, businesses, loading]);
 
-  /* Category filter — toggle marker visibility */
+  /* Category filter — hide markers + auto-select nearest visible */
   useEffect(() => {
     markersRef.current.forEach((marker, bizId) => {
-      const biz = businesses.find((b) => b.id === bizId);
-      const visible =
-        activeCat === -1 || !biz || catMatchesBiz(biz.category, activeCat);
-      marker.style.display = visible ? "" : "none";
+      const biz = businesses.find(b => b.id === bizId);
+      const visible = activeCat === -1 || !biz || catMatchesBiz(biz.category, activeCat);
+      marker.hidden = !visible;
     });
+    const visible = activeCat === -1 ? sorted : sorted.filter(b => catMatchesBiz(b.category, activeCat));
+    if (visible.length > 0) setChosenBiz(visible[0]);
   }, [activeCat, businesses]);
 
   /* QR scanner */
   const stopScanner = useCallback(() => {
-    if (scanLoopRef.current) {
-      cancelAnimationFrame(scanLoopRef.current);
-      scanLoopRef.current = null;
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
+    if (scanLoopRef.current) { cancelAnimationFrame(scanLoopRef.current); scanLoopRef.current = null; }
+    if (streamRef.current) { streamRef.current.getTracks().forEach(t => t.stop()); streamRef.current = null; }
     if (videoRef.current) videoRef.current.srcObject = null;
     setScanning(false);
   }, []);
@@ -798,126 +512,59 @@ export default function ResidentMap3D() {
     setScanning(true);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: "environment",
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-        },
+        video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
       });
       streamRef.current = stream;
       setTimeout(() => {
         if (!videoRef.current) return;
-        videoRef.current.srcObject = stream;
-        videoRef.current.play();
-        const cv = canvasRef.current!;
-        const ctx = cv.getContext("2d")!;
+        videoRef.current.srcObject = stream; videoRef.current.play();
+        const cv = canvasRef.current!; const ctx = cv.getContext("2d")!;
         const scan = () => {
           const v = videoRef.current;
-          if (!v || v.readyState < 2) {
-            scanLoopRef.current = requestAnimationFrame(scan);
-            return;
-          }
-          cv.width = v.videoWidth;
-          cv.height = v.videoHeight;
-          ctx.drawImage(v, 0, 0);
-          const code = jsQR(
-            ctx.getImageData(0, 0, cv.width, cv.height).data,
-            cv.width,
-            cv.height,
-          );
-          if (code?.data) {
-            stopScanner();
-            handleQRCode(code.data);
-          } else scanLoopRef.current = requestAnimationFrame(scan);
+          if (!v || v.readyState < 2) { scanLoopRef.current = requestAnimationFrame(scan); return; }
+          cv.width = v.videoWidth; cv.height = v.videoHeight; ctx.drawImage(v, 0, 0);
+          const code = jsQR(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+          if (code?.data) { stopScanner(); handleQRCode(code.data); }
+          else scanLoopRef.current = requestAnimationFrame(scan);
         };
         scanLoopRef.current = requestAnimationFrame(scan);
       }, 300);
-    } catch {
-      stopScanner();
-      alert("Camera access denied.");
-    }
+    } catch { stopScanner(); alert("Camera access denied."); }
   }, [stopScanner]);
 
-  const handleQRCode = useCallback(
-    async (data: string) => {
-      let nonce = data;
-      const match = data.match(/\/scan\/[^/]+\/([^/?#]+)/);
-      if (match) nonce = match[1];
-      try {
-        const body: Record<string, unknown> = {
-          nonce,
-          device_id: deviceId.current,
-          env,
-        };
-        if (userPos) {
-          body.lat = userPos.lat;
-          body.lng = userPos.lng;
-        }
-        const r = await fetch("/api/scan/validate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-        handleScanResult(await r.json(), chosenBiz?.id);
-      } catch {
-        setScanResult({
-          success: false,
-          reason: "network",
-          message: "Network error. Try again.",
-        });
-      }
-    },
-    [userPos, env, chosenBiz],
-  );
+  const handleQRCode = useCallback(async (data: string) => {
+    let nonce = data;
+    const match = data.match(/\/scan\/[^/]+\/([^/?#]+)/);
+    if (match) nonce = match[1];
+    try {
+      const body: Record<string, unknown> = { nonce, device_id: deviceId.current, env };
+      if (userPos) { body.lat = userPos.lat; body.lng = userPos.lng; }
+      const r = await fetch("/api/scan/validate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      handleScanResult(await r.json(), chosenBiz?.id);
+    } catch { setScanResult({ success: false, reason: "network", message: "Network error. Try again." }); }
+  }, [userPos, env, chosenBiz]);
 
-  const simulateScan = useCallback(
-    async (biz: Business) => {
-      setSimulating(true);
-      try {
-        const body: Record<string, unknown> = {
-          businessId: biz.id,
-          device_id: deviceId.current,
-        };
-        if (userPos) {
-          body.lat = userPos.lat;
-          body.lng = userPos.lng;
-        }
-        const r = await fetch("/api/scan/demo", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-        handleScanResult(await r.json(), biz.id);
-      } catch {
-        setScanResult({
-          success: false,
-          reason: "network",
-          message: "Network error.",
-        });
-      } finally {
-        setSimulating(false);
-      }
-    },
-    [userPos],
-  );
+  const simulateScan = useCallback(async (biz: Business) => {
+    setSimulating(true);
+    try {
+      const body: Record<string, unknown> = { businessId: biz.id, device_id: deviceId.current };
+      if (userPos) { body.lat = userPos.lat; body.lng = userPos.lng; }
+      const r = await fetch("/api/scan/demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      handleScanResult(await r.json(), biz.id);
+    } catch { setScanResult({ success: false, reason: "network", message: "Network error." }); }
+    finally { setSimulating(false); }
+  }, [userPos]);
 
   function handleScanResult(result: ScanResult, bizId?: string) {
     setScanResult(result);
     if (result.success) {
-      if (result.total_coins !== undefined) {
-        setCoins(result.total_coins);
-        localStorage.setItem("ff_coins", String(result.total_coins));
-      }
+      if (result.total_coins !== undefined) { setCoins(result.total_coins); localStorage.setItem("ff_coins", String(result.total_coins)); }
       if (bizId) {
-        setOwnedIds((prev) => {
-          const next = new Set(prev);
-          next.add(bizId);
+        setOwnedIds(prev => {
+          const next = new Set(prev); next.add(bizId);
           localStorage.setItem("ff_owned", JSON.stringify([...next]));
           const sz = Math.min(3, businesses.length);
-          if (sz > 0 && next.size % sz === 0) {
-            setShowSetBanner(true);
-            setTimeout(() => setShowSetBanner(false), 4000);
-          }
+          if (sz > 0 && next.size % sz === 0) { setShowSetBanner(true); setTimeout(() => setShowSetBanner(false), 4000); }
           return next;
         });
       }
@@ -925,17 +572,7 @@ export default function ResidentMap3D() {
   }
 
   const chosen = chosenBiz ?? sorted[0] ?? null;
-  const isRareBiz = (chosen?.coins ?? 0) >= 40;
-  const isOwnedBiz = chosen ? ownedIds.has(chosen.id) : false;
-  const hasBonusBiz = (chosen?.coins ?? 0) >= 25 && !isRareBiz;
-  const chosenCatIcon =
-    CATEGORIES.find((c) =>
-      c.keywords.some((k) =>
-        (chosen?.category ?? "").toLowerCase().includes(k),
-      ),
-    )?.icon ?? "🏪";
-  const isSetCompleter =
-    chosen && setSize > 0 && (setProgress + 1) % setSize === 0;
+  const isSetCompleter = chosen && setSize > 0 && ((setProgress + 1) % setSize === 0);
   const showUI = !loading && !noKey && !mapError;
 
   /* ── SINGLE RENDER — map div is always in DOM so buildMap can attach ── */
@@ -954,51 +591,17 @@ export default function ResidentMap3D() {
       {noKey && (
         <div className="ff-loading">
           <div className="ff-ld-logo">🗺️</div>
-          <div className="ff-ld-title" style={{ color: "#f59e0b" }}>
-            API Key Required
-          </div>
+          <div className="ff-ld-title" style={{ color: "#f59e0b" }}>API Key Required</div>
           <div className="ff-ld-sub">Google Maps Platform</div>
           <div className="ff-ld-msg" style={{ maxWidth: 320, lineHeight: 1.7 }}>
-            Set{" "}
-            <code style={{ color: "#60a5fa" }}>VITE_GOOGLE_MAPS_API_KEY</code>{" "}
-            and enable the <strong>Maps JavaScript API</strong> in Google Cloud
-            Console.
+            Set <code style={{ color: "#60a5fa" }}>VITE_GOOGLE_MAPS_API_KEY</code> and enable the <strong>Maps JavaScript API</strong> in Google Cloud Console.
           </div>
-          <div
-            style={{
-              display: "flex",
-              gap: 10,
-              marginTop: 8,
-              flexWrap: "wrap",
-              justifyContent: "center",
-            }}
-          >
-            <a
-              href="https://console.cloud.google.com/google/maps-apis/api-list"
-              target="_blank"
-              rel="noreferrer"
-              style={{
-                background: "#3b82f6",
-                color: "#fff",
-                padding: "10px 20px",
-                borderRadius: 10,
-                fontWeight: 700,
-                textDecoration: "none",
-              }}
-            >
+          <div style={{ display: "flex", gap: 10, marginTop: 8, flexWrap: "wrap", justifyContent: "center" }}>
+            <a href="https://console.cloud.google.com/google/maps-apis/api-list" target="_blank" rel="noreferrer"
+              style={{ background: "#3b82f6", color: "#fff", padding: "10px 20px", borderRadius: 10, fontWeight: 700, textDecoration: "none" }}>
               Open Google Cloud ↗
             </a>
-            <a
-              href="/resident"
-              style={{
-                background: "rgba(255,255,255,0.08)",
-                color: "#fff",
-                padding: "10px 20px",
-                borderRadius: 10,
-                fontWeight: 700,
-                textDecoration: "none",
-              }}
-            >
+            <a href="/resident" style={{ background: "rgba(255,255,255,0.08)", color: "#fff", padding: "10px 20px", borderRadius: 10, fontWeight: 700, textDecoration: "none" }}>
               ← 2D Map
             </a>
           </div>
@@ -1009,94 +612,30 @@ export default function ResidentMap3D() {
       {loading && !noKey && (
         <div className="ff-loading">
           <div className="ff-ld-logo">🌆</div>
-          <div className="ff-ld-title">
-            FLYER<span style={{ color: "#3b82f6" }}>FI</span>
-          </div>
+          <div className="ff-ld-title">FLYER<span style={{ color: "#3b82f6" }}>FI</span></div>
           <div className="ff-ld-sub">3D Hunt Mode</div>
           <div className="ff-ld-msg">{loadMsg}</div>
-          <div className="ff-ld-track">
-            <div className="ff-ld-fill" style={{ width: `${loadPct}%` }} />
-          </div>
-          <a
-            href="/resident"
-            style={{
-              fontSize: 12,
-              color: "rgba(255,255,255,0.28)",
-              textDecoration: "none",
-              marginTop: 4,
-            }}
-          >
-            ← Back to 2D Map
-          </a>
+          <div className="ff-ld-track"><div className="ff-ld-fill" style={{ width: `${loadPct}%` }} /></div>
+          <a href="/resident" style={{ fontSize: 12, color: "rgba(255,255,255,0.28)", textDecoration: "none", marginTop: 4 }}>← Back to 2D Map</a>
         </div>
       )}
 
       {/* ── ERROR STATE — shown when loading finishes with an error ── */}
       {!loading && !noKey && mapError && (
         <div className="ff-loading">
-          <div
-            className="ff-ld-logo"
-            style={{
-              background: "linear-gradient(135deg,#f43f5e,#b91c1c)",
-              animation: "none",
-            }}
-          >
-            ⚠️
-          </div>
-          <div className="ff-ld-title" style={{ color: "#f43f5e" }}>
-            3D Map Error
-          </div>
+          <div className="ff-ld-logo" style={{ background: "linear-gradient(135deg,#f43f5e,#b91c1c)", animation: "none" }}>⚠️</div>
+          <div className="ff-ld-title" style={{ color: "#f43f5e" }}>3D Map Error</div>
           <div className="ff-ld-sub">Could not load photorealistic view</div>
-          <div
-            className="ff-ld-msg"
-            style={{
-              maxWidth: 320,
-              lineHeight: 1.7,
-              color: "rgba(255,255,255,0.65)",
-            }}
-          >
+          <div className="ff-ld-msg" style={{ maxWidth: 320, lineHeight: 1.7, color: "rgba(255,255,255,0.65)" }}>
             {mapError}
           </div>
-          <div
-            style={{
-              display: "flex",
-              gap: 10,
-              marginTop: 16,
-              flexWrap: "wrap",
-              justifyContent: "center",
-            }}
-          >
-            <a
-              href="/resident"
-              style={{
-                background: "linear-gradient(to bottom,#3ecf6e,#1a8f45)",
-                color: "#fff",
-                padding: "12px 24px",
-                borderRadius: 12,
-                fontWeight: 900,
-                fontSize: 16,
-                textDecoration: "none",
-                border: "none",
-                borderBottom: "3px solid #126630",
-              }}
-            >
+          <div style={{ display: "flex", gap: 10, marginTop: 16, flexWrap: "wrap", justifyContent: "center" }}>
+            <a href="/resident"
+              style={{ background: "linear-gradient(to bottom,#3ecf6e,#1a8f45)", color: "#fff", padding: "12px 24px", borderRadius: 12, fontWeight: 900, fontSize: 16, textDecoration: "none", border: "none", borderBottom: "3px solid #126630" }}>
               Open 2D Map
             </a>
-            <a
-              href="https://console.cloud.google.com/google/maps-apis/api-list"
-              target="_blank"
-              rel="noreferrer"
-              style={{
-                background: "rgba(59,130,246,0.15)",
-                color: "#60a5fa",
-                padding: "12px 20px",
-                borderRadius: 12,
-                fontWeight: 700,
-                fontSize: 14,
-                textDecoration: "none",
-                border: "1px solid rgba(59,130,246,0.3)",
-              }}
-            >
+            <a href="https://console.cloud.google.com/google/maps-apis/api-list" target="_blank" rel="noreferrer"
+              style={{ background: "rgba(59,130,246,0.15)", color: "#60a5fa", padding: "12px 20px", borderRadius: 12, fontWeight: 700, fontSize: 14, textDecoration: "none", border: "1px solid rgba(59,130,246,0.3)" }}>
               Google Cloud ↗
             </a>
           </div>
@@ -1104,190 +643,108 @@ export default function ResidentMap3D() {
       )}
 
       {/* ── TOP HUD ── */}
-      {showUI && (
-        <div className="ff-hud">
-          <div className="ff-hud-row">
-            <div className="ff-hud-drop">
-              <div>
-                <div className="ff-hud-drop-val">
-                  {chosen ? `${chosen.coins}🪙 DROP` : "HUNT MODE"}
-                </div>
-                <div className="ff-hud-drop-timer">
-                  {chosen?.name ?? "Find a business"}
-                </div>
-              </div>
+      {showUI && <div className="ff-hud">
+        <div className="ff-hud-row">
+          <div className="ff-hud-drop">
+            <div>
+              <div className="ff-hud-drop-val">{chosen ? `${chosen.coins}🪙 DROP` : "HUNT MODE"}</div>
+              <div className="ff-hud-drop-timer">{chosen?.name ?? "Find a business"}</div>
             </div>
-            <div className="ff-hud-bal">
-              <div className="ff-hud-bal-lbl">Balance</div>
-              <div className="ff-hud-bal-val">{coins}🪙</div>
-            </div>
-            <div className="ff-hud-set">
-              <div className="ff-hud-set-lbl">Set</div>
-              <div
-                className="ff-hud-set-val"
-                style={{ color: setsCompleted > 0 ? "#fbbf24" : "#fefefd" }}
-              >
-                {setProgress}/{setSize}
-              </div>
-            </div>
-            {env === "qa" && (
-              <div className="ff-qa-badge" style={{ marginLeft: 6 }}>
-                QA
-              </div>
-            )}
           </div>
-          <div className="ff-sub-bar">
-            {activeEvents.map((ev) => {
-              const icon =
-                ev.type === "bonus_multiplier"
-                  ? "⚡"
-                  : ev.type === "lucky_scan"
-                    ? "🎲"
-                    : ev.type === "streak_bonus"
-                      ? "🔥"
-                      : "🎁";
-              const color =
-                ev.type === "bonus_multiplier"
-                  ? "#f59e0b"
-                  : ev.type === "lucky_scan"
-                    ? "#8b5cf6"
-                    : ev.type === "streak_bonus"
-                      ? "#ef4444"
-                      : "#10b981";
-              return (
-                <div
-                  key={ev.id}
-                  className="ff-ev-pill"
-                  style={{
-                    background: `${color}18`,
-                    color,
-                    border: `1px solid ${color}35`,
-                  }}
-                >
-                  {icon} {ev.name}
-                </div>
-              );
-            })}
-            <a href="/resident" className="ff-2d-link">
-              ← 2D Map
-            </a>
+          <div className="ff-hud-bal">
+            <div className="ff-hud-bal-lbl">Balance</div>
+            <div className="ff-hud-bal-val">{coins}🪙</div>
           </div>
+          <div className="ff-hud-set">
+            <div className="ff-hud-set-lbl">Set</div>
+            <div className="ff-hud-set-val" style={{ color: setsCompleted > 0 ? "#fbbf24" : "#fefefd" }}>
+              {setProgress}/{setSize}
+            </div>
+          </div>
+          {env === "qa" && <div className="ff-qa-badge" style={{ marginLeft: 6 }}>QA</div>}
         </div>
-      )}
+        <div className="ff-sub-bar">
+          {activeEvents.map(ev => {
+            const icon = ev.type === "bonus_multiplier" ? "⚡" : ev.type === "lucky_scan" ? "🎲" : ev.type === "streak_bonus" ? "🔥" : "🎁";
+            const color = ev.type === "bonus_multiplier" ? "#f59e0b" : ev.type === "lucky_scan" ? "#8b5cf6" : ev.type === "streak_bonus" ? "#ef4444" : "#10b981";
+            return (
+              <div key={ev.id} className="ff-ev-pill" style={{ background: `${color}18`, color, border: `1px solid ${color}35` }}>
+                {icon} {ev.name}
+              </div>
+            );
+          })}
+          <a href="/resident" className="ff-2d-link">← 2D Map</a>
+        </div>
+      </div>}
 
       {/* ── SET COMPLETE BANNER ── */}
       {showUI && showSetBanner && (
         <div className="ff-set-banner">
           <div className="ff-set-top">SET COMPLETE!</div>
           <div className="ff-set-bot">
-            <div
-              style={{
-                fontSize: 13,
-                color: "rgba(255,255,255,0.8)",
-                fontWeight: 600,
-              }}
-            >
-              Community Set:{" "}
-              <strong>
-                {setSize}/{setSize}
-              </strong>
-            </div>
+            <div style={{ fontSize: 13, color: "rgba(255,255,255,0.8)", fontWeight: 600 }}>Community Set: <strong>{setSize}/{setSize}</strong></div>
             <div className="ff-set-bonus">+BONUS COINS</div>
           </div>
         </div>
       )}
 
-      {/* ── MERCHANT CARD — floating above category rail ── */}
-      {showUI && businesses.length > 0 && chosen && (
-        <div className="ff-card">
-          {/* Row 1: coins + coin icon + name + badge */}
-          <div className="ff-card-r1">
-            <span
-              className="ff-card-coins"
-              style={{
-                color: isRareBiz
-                  ? "#f43f5e"
-                  : isOwnedBiz
-                    ? "#60a5fa"
-                    : "#ffb800",
-              }}
-            >
-              +{chosen.coins}
-            </span>
-            <span className="ff-card-coin-img">🪙</span>
-            <span className="ff-card-name">{chosen.name}</span>
-            {isRareBiz && <span className="ff-card-badge">RARE</span>}
-            {isOwnedBiz && (
-              <span className="ff-badge-owned">✓ Owned</span>
-            )}
-            {!isRareBiz && !isOwnedBiz && hasBonusBiz && (
-              <span className="ff-badge-bonus">⚡ Bonus</span>
-            )}
-          </div>
-          {/* Row 2: category */}
-          <div className="ff-card-r2">
-            <span>{chosenCatIcon}</span>
-            <span>{chosen.category || "Location"}</span>
-          </div>
-          {/* Row 3: reward text + distance */}
-          <div className="ff-card-r3">
-            <span className="ff-card-reward">
-              {chosen.rewardText || "Claim reward"}
-            </span>
-            <span className="ff-card-dist">{fmtD(chosen.distanceM)}</span>
-          </div>
-          {/* Segmented progress bar */}
-          {setSize > 0 && (
-            <div className="ff-card-prog">
-              {Array.from({ length: setSize }, (_, i) => (
-                <div
-                  key={i}
-                  className={
-                    i < setProgress
-                      ? "ff-card-prog-seg"
-                      : "ff-card-prog-seg-empty"
-                  }
-                />
-              ))}
+      {/* ── MERCHANT CARD — floats above category rail ── */}
+      {showUI && businesses.length > 0 && chosen && (() => {
+        const isRare  = chosen.coins >= 40;
+        const isOwned = ownedIds.has(chosen.id);
+        const isBonus = chosen.coins >= 25 && !isRare;
+        const catIcon = CATEGORIES.find(c => c.keywords.some(k => (chosen.category ?? "").toLowerCase().includes(k)))?.icon ?? "🏪";
+        const coinColor = isRare ? "#f43f5e" : isOwned ? "#60a5fa" : "#ffb800";
+        return (
+          <div className="ff-card">
+            <div className="ff-card-r1">
+              <span className="ff-card-coins" style={{ color: coinColor }}>+{chosen.coins}</span>
+              <span style={{ fontSize: 28 }}>🪙</span>
+              <span className="ff-card-name">{chosen.name}</span>
+              {isRare  && <span className="ff-card-badge">RARE</span>}
+              {isOwned && <span className="ff-card-badge ff-badge-owned">✓ Owned</span>}
+              {!isRare && !isOwned && isBonus && <span className="ff-card-badge ff-badge-bonus">⚡ Bonus</span>}
             </div>
-          )}
-          {/* Go There / Simulate */}
-          {isDemo ? (
-            <button
-              className="ff-go-btn"
-              onClick={() => simulateScan(chosen)}
-              disabled={simulating}
-              data-testid="button-go-there"
-            >
-              <span>{simulating ? "⏳" : "⚡"}</span>
-              <span>{simulating ? "Scanning…" : "Simulate"}</span>
-            </button>
-          ) : (
-            <a
-              className="ff-go-btn"
-              href={`https://www.google.com/maps/dir/?api=1&destination=${chosen.lat},${chosen.lng}&travelmode=walking&dir_action=navigate`}
-              target="_blank"
-              rel="noreferrer"
-              data-testid="button-go-there"
-            >
-              <span>→</span>
-              <span>Go There</span>
-            </a>
-          )}
-        </div>
-      )}
+            <div className="ff-card-r2">
+              <span>{catIcon}</span>
+              <span>{chosen.category || "Location"}</span>
+            </div>
+            <div className="ff-card-r3">
+              <span className="ff-card-reward">{chosen.rewardText || "Claim reward"}</span>
+              <span className="ff-card-dist">{fmtD(chosen.distanceM)}</span>
+            </div>
+            {setSize > 0 && (
+              <div className="ff-card-prog">
+                {Array.from({ length: setSize }, (_, i) => (
+                  <div key={i} className={i < setProgress ? "ff-card-prog-seg" : "ff-card-prog-seg-empty"} />
+                ))}
+              </div>
+            )}
+            {isDemo ? (
+              <button className="ff-go-btn" onClick={() => simulateScan(chosen)} disabled={simulating} data-testid="button-go-there">
+                <span>{simulating ? "⏳" : "⚡"}</span>
+                <span>{simulating ? "Scanning…" : "Simulate"}</span>
+              </button>
+            ) : (
+              <a className="ff-go-btn"
+                href={`https://www.google.com/maps/dir/?api=1&destination=${chosen.lat},${chosen.lng}&travelmode=walking&dir_action=navigate`}
+                target="_blank" rel="noreferrer" data-testid="button-go-there">
+                <span>→</span>
+                <span>Go There</span>
+              </a>
+            )}
+          </div>
+        );
+      })()}
 
-      {/* ── BOTTOM PANEL — category rail only ── */}
+      {/* ── CATEGORY RAIL — pinned to bottom ── */}
       {showUI && businesses.length > 0 && (
         <div className="ff-bottom">
           <div className="ff-cats">
             {CATEGORIES.map((c, i) => (
-              <div
-                key={c.label}
-                className={`ff-cat${activeCat === i ? " active" : ""}`}
+              <div key={c.label} className={`ff-cat${activeCat === i ? " active" : ""}`}
                 onClick={() => setActiveCat(activeCat === i ? -1 : i)}
-                data-testid={`cat-${c.label.toLowerCase()}`}
-              >
+                data-testid={`cat-${c.label.toLowerCase()}`}>
                 <div className="ff-cat-ic">{c.icon}</div>
                 <div className="ff-cat-lbl">{c.label}</div>
               </div>
@@ -1297,17 +754,10 @@ export default function ResidentMap3D() {
       )}
 
       {showUI && businesses.length === 0 && (
-        <div
-          className="ff-bottom"
-          style={{ padding: "18px 16px 28px", textAlign: "center" }}
-        >
+        <div className="ff-bottom" style={{ padding: "18px 16px 28px", textAlign: "center" }}>
           <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 13 }}>
             No stops near you.{" "}
-            {env !== "qa" && (
-              <a href="?env=qa" style={{ color: "#3b82f6" }}>
-                Try QA mode
-              </a>
-            )}
+            {env !== "qa" && <a href="?env=qa" style={{ color: "#3b82f6" }}>Try QA mode</a>}
           </div>
         </div>
       )}
@@ -1317,24 +767,12 @@ export default function ResidentMap3D() {
         <div className="ff-scanner-modal">
           <canvas ref={canvasRef} style={{ display: "none" }} />
           <div className="ff-scanner-inner">
-            <div className="ff-scanner-label">
-              Point camera at the QR code on the flyer
-            </div>
+            <div className="ff-scanner-label">Point camera at the QR code on the flyer</div>
             <div className="ff-video-wrap">
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                style={{ borderRadius: 18 }}
-              />
-              <div className="ff-scan-overlay">
-                <div className="ff-scan-box" />
-              </div>
+              <video ref={videoRef} autoPlay playsInline muted style={{ borderRadius: 18 }} />
+              <div className="ff-scan-overlay"><div className="ff-scan-box" /></div>
             </div>
-            <button className="ff-scan-cancel" onClick={stopScanner}>
-              Cancel
-            </button>
+            <button className="ff-scan-cancel" onClick={stopScanner}>Cancel</button>
           </div>
         </div>
       )}
@@ -1342,66 +780,30 @@ export default function ResidentMap3D() {
       {/* ── SCAN RESULT ── */}
       {scanResult && (
         <div className="ff-result-overlay">
-          <div
-            className="ff-result-card"
-            style={{
-              border: scanResult.success
-                ? "1px solid rgba(16,185,129,0.3)"
-                : "1px solid rgba(244,63,94,0.3)",
-            }}
-          >
+          <div className="ff-result-card"
+            style={{ border: scanResult.success ? "1px solid rgba(16,185,129,0.3)" : "1px solid rgba(244,63,94,0.3)" }}>
             <div className="ff-result-emoji">
-              {scanResult.success
-                ? "🎉"
-                : scanResult.reason === "daily_limit"
-                  ? "⏳"
-                  : scanResult.reason === "proximity"
-                    ? "📍"
-                    : "❌"}
+              {scanResult.success ? "🎉" : scanResult.reason === "daily_limit" ? "⏳" : scanResult.reason === "proximity" ? "📍" : "❌"}
             </div>
-            <div
-              className="ff-result-title"
-              style={{ color: scanResult.success ? "#10b981" : "#f43f5e" }}
-            >
+            <div className="ff-result-title" style={{ color: scanResult.success ? "#10b981" : "#f43f5e" }}>
               {scanResult.success ? "Reward Unlocked!" : "Not Validated"}
             </div>
             <div className="ff-result-sub">
-              {scanResult.success
-                ? `You're at ${scanResult.business?.name || chosen?.name}`
-                : scanResult.message}
+              {scanResult.success ? `You're at ${scanResult.business?.name || chosen?.name}` : scanResult.message}
             </div>
             {scanResult.success && scanResult.earned_coins != null && (
-              <div className="ff-result-coin">
-                🪙 +{scanResult.earned_coins} coins
-              </div>
+              <div className="ff-result-coin">🪙 +{scanResult.earned_coins} coins</div>
             )}
             {scanResult.reward && (
               <>
-                <div
-                  style={{
-                    fontSize: 12,
-                    color: "rgba(255,255,255,0.5)",
-                    marginBottom: 6,
-                  }}
-                >
-                  Your reward code
-                </div>
+                <div style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", marginBottom: 6 }}>Your reward code</div>
                 <div className="ff-reward-code">{scanResult.reward.code}</div>
-                <div
-                  style={{
-                    fontSize: 12,
-                    color: "rgba(255,255,255,0.45)",
-                    marginBottom: 18,
-                  }}
-                >
+                <div style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginBottom: 18 }}>
                   Show at {scanResult.reward.business} · Expires in 24h
                 </div>
               </>
             )}
-            <button
-              className="ff-result-ok"
-              onClick={() => setScanResult(null)}
-            >
+            <button className="ff-result-ok" onClick={() => setScanResult(null)}>
               {scanResult.success ? "Awesome!" : "Got it"}
             </button>
           </div>
