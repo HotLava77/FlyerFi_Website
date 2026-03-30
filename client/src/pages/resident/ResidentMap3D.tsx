@@ -308,9 +308,9 @@ const css = `
 /* HUD */
 .ff-hud{position:fixed;top:0;left:0;right:0;z-index:80;background:rgba(7,10,20,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,0.08)}
 .ff-hud-row{display:flex;align-items:center;justify-content:space-between;padding:10px 14px}
-.ff-hud-drop{display:flex;align-items:center;gap:8px;background:rgba(18,18,24,0.75);padding:8px 14px;border-radius:14px;border:1px solid rgba(255,184,0,0.25);backdrop-filter:blur(12px);}
-.ff-hud-drop-val{color:#ffb800;font-weight:900;font-size:18px;line-height:1}
-.ff-hud-drop-timer{color:rgba(255,255,255,0.5);font-weight:600;font-size:10px;margin-top:1px}
+.ff-hud-drop{display:flex;align-items:center;gap:7px;background:#7c3d0f;padding:6px 12px;border-radius:6px;border:1px solid rgba(251,191,36,0.25)}
+.ff-hud-drop-val{color:#ffd166;font-weight:900;font-size:16px;line-height:1}
+.ff-hud-drop-timer{color:#fde68a;font-weight:700;font-size:10px;opacity:0.75}
 .ff-hud-bal{display:flex;flex-direction:column;align-items:center}
 .ff-hud-bal-lbl{font-size:9px;color:rgba(255,255,255,0.4);font-weight:600;letter-spacing:0.8px;text-transform:uppercase}
 .ff-hud-bal-val{font-size:20px;font-weight:800;color:#fefefd;line-height:1.1}
@@ -329,39 +329,39 @@ const css = `
 .ff-set-bot{background:#16233f;color:#fff;text-align:center;padding:10px 14px 12px;border-radius:0 0 14px 14px;border:1px solid rgba(255,255,255,0.1);border-top:none}
 .ff-set-bonus{color:#ffbe3b;font-weight:900;font-size:17px;letter-spacing:1px;margin-top:3px}
 
-/* Bottom panel */
-.ff-bottom{position:fixed;bottom:0;left:0;right:0;z-index:80;}
-.ff-cats{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(18,18,24,0.78);border-top:1px solid rgba(255,255,255,0.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);}
 /* Overlay marker layer */
 #ff-overlay{position:fixed;inset:0;z-index:10;pointer-events:none;overflow:hidden;}
 .ff-m-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;display:inline-flex;flex-direction:column;align-items:center;cursor:pointer;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.65));will-change:left,top;}
+
+/* Bottom panel */
+.ff-bottom{position:fixed;bottom:0;left:0;right:0;z-index:80;}
+.ff-cats{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:rgba(18,18,24,0.78);border-top:1px solid rgba(255,255,255,0.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);}
 .ff-cat{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 4px;border-radius:14px;cursor:pointer;opacity:0.72;transition:all 0.2s ease}
 .ff-cat:hover{opacity:0.92;transform:translateY(-1px)}
 .ff-cat.active{opacity:1;transform:translateY(-1px)}
 .ff-cat.active::after{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:14px;height:3px;border-radius:999px;background:currentColor;box-shadow:0 0 8px currentColor}
 .ff-cat-ic{width:34px;height:34px;border-radius:999px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:15px;transition:all 0.18s}
 .ff-cat-lbl{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:rgba(255,255,255,0.62);line-height:1}
-.ff-card{position:fixed;bottom:68px;left:50%;transform:translateX(-50%);width:88%;max-width:420px;z-index:81;background:rgba(12,14,22,0.58);border-radius:24px;border:1px solid rgba(255,255,255,0.12);padding:14px 16px 12px;box-shadow:0 -2px 24px rgba(0,0,0,0.4);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);animation:ffPop 0.2s cubic-bezier(0.34,1.56,0.64,1);}
-.ff-card-r1{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;}
-.ff-card-coins{font-size:28px;font-weight:800;line-height:1;flex-shrink:0;}
-.ff-card-name{font-size:20px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;}
-.ff-card-badge{font-size:11px;font-weight:700;padding:4px 10px;border-radius:8px;flex-shrink:0;text-transform:uppercase;background:linear-gradient(135deg,#4c1d95,#6d28d9);color:#fff;box-shadow:0 0 10px rgba(109,40,217,0.4);}
+.ff-card{position:fixed;bottom:68px;left:50%;transform:translateX(-50%);width:82%;max-width:420px;z-index:81;background:rgba(12,14,22,0.62);border-radius:24px;border:1px solid rgba(255,255,255,0.12);padding:14px 16px 12px;box-shadow:0 -2px 24px rgba(0,0,0,0.4);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);animation:ffPop 0.2s cubic-bezier(0.34,1.56,0.64,1);transition:left 0.3s cubic-bezier(0.34,1.56,0.64,1);}
+.ff-card-r1{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px;}
+.ff-card-coins{font-size:36px;font-weight:800;line-height:1;flex-shrink:0;}
+.ff-card-name{font-size:28px;font-weight:800;color:#fff;line-height:1.05;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ff-card-badge{font-size:11px;font-weight:700;padding:5px 12px;border-radius:8px;flex-shrink:0;text-transform:uppercase;background:linear-gradient(135deg,#4c1d95,#6d28d9);color:#fff;box-shadow:0 0 10px rgba(109,40,217,0.4);}
 .ff-badge-owned{background:rgba(59,130,246,0.2)!important;color:#60a5fa!important;border:1px solid rgba(59,130,246,0.4)!important;box-shadow:none!important;}
 .ff-badge-bonus{background:rgba(100,70,20,0.5)!important;color:#ffb800!important;border:1px solid rgba(255,184,0,0.3)!important;box-shadow:none!important;}
-.ff-card-r2{display:flex;align-items:center;gap:6px;font-size:13px;color:rgba(255,255,255,0.5);margin-bottom:6px;}
-.ff-card-r3{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
-.ff-card-reward{font-size:13px;color:rgba(255,255,255,0.5);}
-.ff-card-dist{font-size:13px;font-weight:600;color:rgba(255,255,255,0.5);}
-.ff-card-prog{height:6px;border-radius:9999px;background:rgba(255,255,255,0.1);overflow:hidden;display:flex;gap:2px;margin-bottom:12px;}
+.ff-card-r2{display:flex;align-items:center;gap:8px;font-size:14px;color:rgba(255,255,255,0.5);margin-bottom:12px;}
+.ff-card-r3{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.ff-card-reward{font-size:14px;color:rgba(255,255,255,0.5);}
+.ff-card-dist{font-size:14px;font-weight:600;color:rgba(255,255,255,0.5);}
+.ff-card-prog{height:6px;border-radius:9999px;background:rgba(255,255,255,0.1);overflow:hidden;display:flex;gap:2px;margin-bottom:16px;}
 .ff-card-prog-seg{flex:1;background:#ffb800;height:100%;}
 .ff-card-prog-seg-empty{flex:1;background:rgba(255,255,255,0.2);height:100%;}
 .ff-go-btn{width:50%; margin-left:auto;
-  margin-right:auto;
-  display:flex;background:linear-gradient(180deg,#6fd382,#38a14d);color:#fff;font-weight:800;font-size:ont-size:15px;padding:10px 16px;border-radius:18px;border:1px solid rgba(255,255,255,0.3);box-shadow:0 4px 20px rgba(56,161,77,0.5);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;transition:transform 0.13s;font-family:inherit;text-decoration:none;}
+  margin-right:auto;display:flex;background:linear-gradient(180deg,#6fd382,#38a14d);color:#fff;font-weight:800;font-size:15px;padding:10px 16px;border-radius:18px;border:1px solid rgba(255,255,255,0.3);box-shadow:0 4px 20px rgba(56,161,77,0.5);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform 0.13s;font-family:inherit;text-decoration:none;}
 .ff-go-btn:active{transform:scale(0.97);}
 .ff-go-btn:disabled{opacity:0.5;cursor:not-allowed;}
-.ff-go-btn-arrow{font-size:16px;line-height:1}
-.ff-go-btn-maps{width:26px;height:26px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,0.25);object-fit:cover}
+.ff-go-btn-arrow{font-size:14px;line-height:1}
+.ff-go-btn-maps{width:22px;height:22px;border-radius:5px;box-shadow:0 2px 8px rgba(0,0,0,0.25);object-fit:cover}
 
 /* Scanner / result */
 .ff-scanner-modal{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.9);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
@@ -816,9 +816,9 @@ export default function ResidentMap3D() {
       const headDeg = parseFloat(map3d.getAttribute("heading") || "0");
       const t = (tiltDeg * Math.PI) / 180,
         h = (headDeg * Math.PI) / 180;
-      const camE = -range * Math.sin(t) * Math.sin(h);
-      const camN = -range * Math.sin(t) * Math.cos(h);
-      const camU = range * Math.cos(t);
+      const camE = -range * Math.sin(t) * Math.sin(h),
+        camN = -range * Math.sin(t) * Math.cos(h),
+        camU = range * Math.cos(t);
       const fwdE = -camE / range,
         fwdN = -camN / range,
         fwdU = -camU / range;
@@ -834,28 +834,26 @@ export default function ResidentMap3D() {
       overlay
         .querySelectorAll<HTMLElement>(".ff-m-pin[data-lat]")
         .forEach((el) => {
-          const bizLat = parseFloat(el.dataset.lat || "0");
-          const bizLng = parseFloat(el.dataset.lng || "0");
+          const bizLat = parseFloat(el.dataset.lat || "0"),
+            bizLng = parseFloat(el.dataset.lng || "0");
           const dE =
-            (bizLng - clng) * 111320 * Math.cos((clat * Math.PI) / 180);
-          const dN = (bizLat - clat) * 110540;
+              (bizLng - clng) * 111320 * Math.cos((clat * Math.PI) / 180),
+            dN = (bizLat - clat) * 110540;
           const vE = dE - camE,
             vN = dN - camN,
             vU = 0 - camU;
-          const vRight = vE * rE + vN * rN;
-          const vUp = vE * uE + vN * uN + vU * uU;
-          const vDepth = vE * fwdE + vN * fwdN + vU * fwdU;
+          const vRight = vE * rE + vN * rN,
+            vUp = vE * uE + vN * uN + vU * uU,
+            vDepth = vE * fwdE + vN * fwdN + vU * fwdU;
           if (vDepth <= 0) {
             el.style.visibility = "hidden";
             return;
           }
-          const ndcX = vRight / vDepth / fovFactor / (W / H);
-          const ndcY = vUp / vDepth / fovFactor;
-          const sx = (ndcX + 1) * 0.5 * W,
-            sy = (1 - ndcY) * 0.5 * H;
+          const ndcX = vRight / vDepth / fovFactor / (W / H),
+            ndcY = vUp / vDepth / fovFactor;
           el.style.visibility = "";
-          el.style.left = `${sx}px`;
-          el.style.top = `${sy}px`;
+          el.style.left = `${(ndcX + 1) * 0.5 * W}px`;
+          el.style.top = `${(1 - ndcY) * 0.5 * H}px`;
         });
       rAFLoopRef.current = requestAnimationFrame(frame);
     }
@@ -879,17 +877,16 @@ export default function ResidentMap3D() {
         activeCat === -1 || !biz || catMatchesBiz(biz.category, activeCat);
       marker.hidden = !visible;
     });
-    /* Also hide overlay pins */
     const overlay = document.getElementById("ff-overlay");
     if (overlay) {
       overlay
-        .querySelectorAll<HTMLElement>(".ff-m-pin[data-lat]")
+        .querySelectorAll<HTMLElement>(".ff-m-pin[data-id]")
         .forEach((el) => {
-          const bizId = el.dataset.id;
-          const biz = bizId ? businesses.find((b) => b.id === bizId) : null;
-          const visible =
-            !biz || activeCat === -1 || catMatchesBiz(biz.category, activeCat);
-          el.style.display = visible ? "" : "none";
+          const biz = businesses.find((b) => b.id === el.dataset.id);
+          el.style.display =
+            !biz || activeCat === -1 || catMatchesBiz(biz.category, activeCat)
+              ? ""
+              : "none";
         });
     }
     const visible =
@@ -899,7 +896,7 @@ export default function ResidentMap3D() {
     if (visible.length > 0) setChosenBiz(visible[0]);
   }, [activeCat, businesses]);
 
-  /* Cancel RAF loop on unmount */
+  /* Cancel RAF on unmount */
   useEffect(() => {
     return () => {
       if (rAFLoopRef.current) cancelAnimationFrame(rAFLoopRef.current);
@@ -1227,10 +1224,9 @@ export default function ResidentMap3D() {
         <div className="ff-hud">
           <div className="ff-hud-row">
             <div className="ff-hud-drop">
-              <span style={{ fontSize: 20, lineHeight: 1 }}>🪙</span>
               <div>
                 <div className="ff-hud-drop-val">
-                  {chosen ? `${chosen.coins} DROP` : "HUNT MODE"}
+                  {chosen ? `${chosen.coins}🪙 DROP` : "HUNT MODE"}
                 </div>
                 <div className="ff-hud-drop-timer">
                   {chosen?.name ?? "Find a business"}
@@ -1319,9 +1315,9 @@ export default function ResidentMap3D() {
 
       {/* ── MERCHANT CARD — floats above category rail ── */}
       {showUI &&
-        businesses.length > 0 &&
-        chosen &&
+        chosenBiz &&
         (() => {
+          const chosen = chosenBiz;
           const isRare = chosen.coins >= 40;
           const isOwned = ownedIds.has(chosen.id);
           const isBonus = chosen.coins >= 25 && !isRare;
@@ -1337,7 +1333,15 @@ export default function ResidentMap3D() {
               ? "#60a5fa"
               : "#ffb800";
           return (
-            <div className="ff-card">
+            <div
+              className="ff-card"
+              style={{
+                left:
+                  activeCat >= 0
+                    ? ["12%", "26%", "42%", "58%", "72%", "86%"][activeCat]
+                    : "50%",
+              }}
+            >
               <div className="ff-card-r1">
                 <div
                   style={{
@@ -1447,7 +1451,11 @@ export default function ResidentMap3D() {
                 <div
                   key={c.label}
                   className={`ff-cat${isActive ? " active" : ""}`}
-                  onClick={() => { const next = isActive ? -1 : i; setActiveCat(next); if (next                   === -1) setChosenBiz(null); }}
+                  onClick={() => {
+                    const next = isActive ? -1 : i;
+                    setActiveCat(next);
+                    if (next === -1) setChosenBiz(null);
+                  }}
                   data-testid={`cat-${c.label.toLowerCase()}`}
                   style={{
                     color: isActive ? theme.tint : undefined,
@@ -1489,10 +1497,17 @@ export default function ResidentMap3D() {
       )}
 
       {showUI && businesses.length === 0 && (
-        <div className="ff-bottom" style={{ padding: "18px 16px 28px", textAlign: "center" }}>
+        <div
+          className="ff-bottom"
+          style={{ padding: "18px 16px 28px", textAlign: "center" }}
+        >
           <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 13 }}>
             No stops near you.{" "}
-            {env !== "qa" && <a href="?env=qa" style={{ color: "#3b82f6" }}>Try QA mode</a>}
+            {env !== "qa" && (
+              <a href="?env=qa" style={{ color: "#3b82f6" }}>
+                Try QA mode
+              </a>
+            )}
           </div>
         </div>
       )}
