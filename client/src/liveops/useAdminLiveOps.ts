@@ -18,8 +18,8 @@ import {
   AdminReward,
   AdminSet,
   LiveOpsConfig,
-} from "../liveops/adminTypes";
-import { validateLiveOpsConfig, ValidationIssue } from "../liveops/adminValidators";
+} from "./adminTypes";
+import { validateLiveOpsConfig, ValidationIssue } from "./adminValidators";
 import { PublishResponse } from "../api-contracts/liveOpsContracts";
 
 /* ── State ── */

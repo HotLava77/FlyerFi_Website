@@ -1,4 +1,4 @@
-import { PlayerState } from "../game/types";
+import { PlayerState } from "./types";
 import { storage } from "../services/storage";
 
 /** v2 key — previous localStorage keys are abandoned, not migrated */

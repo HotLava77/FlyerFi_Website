@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer } from "react";
-import { gameReducer, initialGameState } from "../game/gameState";
-import { loadPlayerState, savePlayerState } from "../game/persistence";
+import { gameReducer, initialGameState } from "./gameState";
+import { loadPlayerState, savePlayerState } from "./persistence";
 import {
   selectActiveEvents,
   selectMarkers,
@@ -10,8 +10,8 @@ import {
   selectMissionStatusLabel,
   selectRewardUIModel,
   selectSelectedBusiness,
-} from "../game/gameSelectors";
-import { Business, GameEvent, GameSet } from "../game/types";
+} from "./gameSelectors";
+import { Business, GameEvent, GameSet } from "./types";
 
 interface UseFlyerFiGameModelParams {
   businesses: Business[];

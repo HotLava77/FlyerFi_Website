@@ -16,33 +16,33 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import jsQR from "jsqr";
 
-import { useFlyerFiGameModel }         from "../game/useFlyerFiGameModel";
-import { computeProximityState, getBusinessById } from "../game/gameUtils";
-import { selectMarkerRenderModels }    from "../game/gameSelectors";
+import { useFlyerFiGameModel }         from "../../game/useFlyerFiGameModel";
+import { computeProximityState, getBusinessById } from "../../game/gameUtils";
+import { selectMarkerRenderModels }    from "../../game/gameSelectors";
 
-import { useGeolocationWatch }  from "../hooks/useGeolocationWatch";
-import { useMarkerProjection }  from "../hooks/useMarkerProjection";
-import { useHaptics }           from "../hooks/useHaptics";
-import { useMissionCamera }     from "../hooks/useMissionCamera";
-import { useReturnToApp }       from "../hooks/useReturnToApp";
-import { useRewardSounds }      from "../hooks/useRewardSounds";
-import { useRuntimeGameData }   from "../hooks/useRuntimeGameData";
-import { useVisibilityState }   from "../hooks/useVisibilityState";
+import { useGeolocationWatch }  from "../../hooks/useGeolocationWatch";
+import { useMarkerProjection }  from "../../hooks/useMarkerProjection";
+import { useHaptics }           from "../../hooks/useHaptics";
+import { useMissionCamera }     from "../../hooks/useMissionCamera";
+import { useReturnToApp }       from "../../hooks/useReturnToApp";
+import { useRewardSounds }      from "../../hooks/useRewardSounds";
+import { useRuntimeGameData }   from "../../hooks/useRuntimeGameData";
+import { useVisibilityState }   from "../../hooks/useVisibilityState";
 
-import { validateScan, ValidateScanResponse } from "../services/scanApi";
-import { track } from "../services/analytics";
-import { log }   from "../services/logger";
+import { validateScan, ValidateScanResponse } from "../../services/scanApi";
+import { track } from "../../services/analytics";
+import { log }   from "../../services/logger";
 
-import { CategoryRail, CategoryOption } from "../components/flyerfi/CategoryRail";
-import { MissionCard }                  from "../components/flyerfi/MissionCard";
-import { MissionArrivalBanner }         from "../components/flyerfi/MissionArrivalBanner";
-import { MapMarkerOverlay }             from "../components/flyerfi/MapMarkerOverlay";
-import { MarkerBeam }                   from "../components/flyerfi/MarkerBeam";
-import { TargetPulseRing }              from "../components/flyerfi/TargetPulseRing";
-import { RewardEffects }                from "../components/flyerfi/RewardEffects";
-import { RewardResultModal }            from "../components/flyerfi/RewardResultModal";
-import { ScanModal }                    from "../components/flyerfi/ScanModal";
-import { TopHUD }                       from "../components/flyerfi/TopHUD";
+import { CategoryRail, CategoryOption } from "../../components/flyerfi/CategoryRail";
+import { MissionCard }                  from "../../components/flyerfi/MissionCard";
+import { MissionArrivalBanner }         from "../../components/flyerfi/MissionArrivalBanner";
+import { MapMarkerOverlay }             from "../../components/flyerfi/MapMarkerOverlay";
+import { MarkerBeam }                   from "../../components/flyerfi/MarkerBeam";
+import { TargetPulseRing }              from "../../components/flyerfi/TargetPulseRing";
+import { RewardEffects }                from "../../components/flyerfi/RewardEffects";
+import { RewardResultModal }            from "../../components/flyerfi/RewardResultModal";
+import { ScanModal }                    from "../../components/flyerfi/ScanModal";
+import { TopHUD }                       from "../../components/flyerfi/TopHUD";
 
 declare global { interface Window { google: any; } }
 

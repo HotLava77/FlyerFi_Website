@@ -6,8 +6,8 @@
  *
  * Falls back to /api/businesses if runtime endpoint not yet available.
  */
-import { buildRuntimeBusinesses, buildRuntimeEvents, buildRuntimeSets } from "../liveops/liveOpsEngine";
-import { LiveOpsConfig } from "../liveops/adminTypes";
+import { buildRuntimeBusinesses, buildRuntimeEvents, buildRuntimeSets } from "./liveOpsEngine";
+import { LiveOpsConfig } from "./adminTypes";
 import { Business, GameEvent, GameSet } from "../game/types";
 
 export interface RuntimeGameData {
