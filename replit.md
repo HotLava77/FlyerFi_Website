@@ -2,6 +2,27 @@
 
 GPS-verified, scan-tracked flyer marketing platform built with React + TypeScript + Express.
 
+## FlyerFi Resident Platform — Phase 6 (Production Hardened)
+
+### New Directories
+- `client/src/game/` — Full game state reducer, selectors, types, persistence, reward phase timeline, game model hook
+- `client/src/services/` — Hardened service layer: storage adapter, retry w/ backoff, logger, analytics tracker, runtime API, scan API
+- `client/src/liveops/` — LiveOps engine: admin types/validators/defaults, event selectors, runtime data fetching
+- `client/src/hooks/` — Game-specific hooks: GPS watch (8m threshold), stable RAF (pauses when hidden), visibility state, runtime data, marker projection, haptics, sounds, mission camera
+- `client/src/api-contracts/` — Typed API contracts for liveops runtime
+- `client/src/components/flyerfi/` — Modular UI: MissionCard, TopHUD, CategoryRail, RewardEffects, ScanModal, RewardResultModal, MissionStatusPill, MapMarkerOverlay, MissionArrivalBanner, TargetPulseRing, MarkerBeam
+
+### Key Phase 6 Improvements
+- Game logic extracted from page into `useFlyerFiGameModel` reducer
+- Storage never throws (quota errors swallowed gracefully)
+- Scanner has 20s timeout + active guard (no double-open)
+- GPS fires only when player moves ≥8m (not every tick)
+- RAF loop pauses when app is backgrounded (`useVisibilityState`)
+- All game events tracked via `analytics.ts` (swap console → sendBeacon)
+- Retry with exponential backoff on all API calls
+- Explicit error states with Retry button (no blank screens)
+- Invariant guards (`safeNumber`, `safeArray`) throughout game logic
+
 ## Gamification System (Phase 5)
 
 ### New Pages
