@@ -1888,7 +1888,18 @@ export async function registerRoutes(
         }).map(b => ({ ...b, distanceM: haversineMeters(lat, lng, b.lat, b.lng) }));
       }
 
-      res.json(filtered);
+      const shaped = filtered.map((b) => ({
+        ...b,
+        setId: b.setId ?? 'default',
+        rarity: b.rarity ?? 'common',
+        proxRadiusM: b.proxRadiusM ?? 100,
+        reward: {
+          type: b.rewardType ?? 'free_item',
+          title: b.rewardText ?? 'Reward',
+          description: b.rewardText ?? '',
+        },
+      }));
+      res.json(shaped);
     } catch (err) { next(err); }
   });
 

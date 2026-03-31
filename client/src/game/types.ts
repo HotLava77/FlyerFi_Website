@@ -331,6 +331,8 @@ export type GameAction =
       payload: ProximityState;
     }
   | {
+      type: "START_SCAN";
+    }
   | {
       type: "CANCEL_SCAN";
     }
