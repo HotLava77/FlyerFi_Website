@@ -5,6 +5,13 @@
  */
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import jsQR from "jsqr";
+import { useGeolocationWatch }  from "../hooks/useGeolocationWatch";
+import { useHaptics }           from "../hooks/useHaptics";
+import { useReturnToApp }       from "../hooks/useReturnToApp";
+import { useRewardSounds }      from "../hooks/useRewardSounds";
+import { useVisibilityState }   from "../hooks/useVisibilityState";
+import { track } from "../services/analytics";
+import { log }   from "../services/logger";
 
 declare global {
   interface Window {
@@ -295,103 +302,111 @@ const MAPS_API_URL = (key: string) =>
 
 /* ── CSS ─────────────────────────────────────────────────────────── */
 const css = `
-@keyframes ffPop { from{transform:scale(0.85);opacity:0} to{transform:scale(1);opacity:1} }
+@keyframes ffPop { from{transform:scale(0.85) translateX(-50%);opacity:0} to{transform:scale(1) translateX(-50%);opacity:1} }
 @keyframes ldGlow { from{box-shadow:0 0 28px rgba(59,130,246,0.35)} to{box-shadow:0 0 48px rgba(139,92,246,0.45)} }
-@keyframes setSlide { from{transform:translateY(-100%);opacity:0} to{transform:translateY(0);opacity:1} }
-:root{--brand:#3b82f6;--gold:#f59e0b}
-.ff3d-root{position:fixed;inset:0;background:#07080e;font-family:'Inter',sans-serif;color:rgba(255,255,255,0.92);overflow:hidden}
-#ff3d-map{position:fixed;inset:0;z-index:1}
-#ff3d-map gmp-map-3d{width:100%;height:100%;display:block}
-.ff3d-vignette{position:fixed;inset:0;z-index:3;pointer-events:none;box-shadow:inset 0 0 180px rgba(3,6,14,0.55),inset 0 0 80px rgba(3,6,14,0.35)}
-.ff3d-atmo{position:fixed;inset:0;z-index:2;pointer-events:none;background:linear-gradient(to bottom,rgba(4,8,18,0.38) 0%,rgba(4,8,18,0.0) 20%,rgba(4,8,18,0.0) 65%,rgba(4,8,18,0.38) 100%)}
+@keyframes setSlide { from{transform:translateY(-20px);opacity:0} to{transform:translateY(0);opacity:1} }
+@keyframes ffPulse { 0%,100%{transform:translate(-50%,-100%) scale(1)} 50%{transform:translate(-50%,-100%) scale(1.06)} }
+@keyframes ringPulse { 0%{transform:translate(-50%,-30%) scale(1);opacity:0.45} 100%{transform:translate(-50%,-30%) scale(1.5);opacity:0} }
+@keyframes coinBurst { 0%{transform:translate(var(--tx),var(--ty)) scale(0);opacity:1} 100%{transform:translate(calc(var(--tx)*3),calc(var(--ty)*3)) scale(1);opacity:0} }
+:root{--brand:#3b82f6;--gold:#ffb800}
+
+/* Root */
+.ff3d-root{position:fixed;inset:0;background:#07080e;font-family:'Inter',system-ui,sans-serif;color:rgba(255,255,255,0.92);overflow:hidden}
+#ff3d-map{position:absolute;inset:0;width:100%;height:100%}
+.ff3d-atmo{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,rgba(59,130,246,0.06) 0%,transparent 70%);pointer-events:none;z-index:1}
+.ff3d-vignette{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,transparent 40%,rgba(0,0,0,0.55) 100%);pointer-events:none;z-index:1}
 
 /* HUD */
-.ff-hud{position:fixed;top:0;left:0;right:0;z-index:80;background:rgba(7,10,20,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,0.08)}
-.ff-hud-row{display:flex;align-items:center;justify-content:space-between;padding:10px 14px}
-.ff-hud-drop{display:flex;align-items:center;gap:8px;background:rgba(18,18,24,0.75);padding:8px 14px;border-radius:14px;border:1px solid rgba(255,184,0,0.25);backdrop-filter:blur(12px);}
-.ff-hud-drop-val{color:#ffb800;font-weight:900;font-size:18px;line-height:1}
-.ff-hud-drop-timer{color:rgba(255,255,255,0.5);font-weight:600;font-size:10px;margin-top:1px}
-.ff-hud-bal{display:flex;flex-direction:column;align-items:center}
-.ff-hud-bal-lbl{font-size:9px;color:rgba(255,255,255,0.4);font-weight:600;letter-spacing:0.8px;text-transform:uppercase}
-.ff-hud-bal-val{font-size:20px;font-weight:800;color:#fefefd;line-height:1.1}
-.ff-hud-set{display:flex;flex-direction:column;align-items:flex-end;padding-left:14px;border-left:1px solid rgba(255,255,255,0.1)}
-.ff-hud-set-lbl{font-size:9px;color:rgba(255,255,255,0.4);font-weight:600;letter-spacing:0.8px;text-transform:uppercase}
-.ff-hud-set-val{font-size:20px;font-weight:800;color:#fefefd;line-height:1.1}
-.ff-qa-badge{font-size:9px;padding:3px 8px;border-radius:20px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:#f59e0b;font-weight:700}
-.ff-sub-bar{display:flex;align-items:center;gap:6px;padding:4px 14px 6px;overflow-x:auto;scrollbar-width:none}
-.ff-sub-bar::-webkit-scrollbar{display:none}
-.ff-ev-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:800;white-space:nowrap;letter-spacing:0.5px;flex-shrink:0}
-.ff-2d-link{margin-left:auto;flex-shrink:0;background:rgba(59,130,246,0.15);color:#60a5fa;font-size:10px;font-weight:800;padding:3px 10px;border-radius:20px;border:1px solid rgba(59,130,246,0.3);text-decoration:none;letter-spacing:0.5px}
+.ff-hud{position:fixed;top:0;left:0;right:0;z-index:80;background:rgba(7,10,20,0.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:0.5px solid rgba(255,255,255,0.08)}
+.ff-hud-row{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px;gap:10px}
+.ff-hud-drop{background:#1a1000;border:0.5px solid rgba(255,184,0,0.3);border-radius:10px;padding:6px 12px;flex-shrink:0}
+.ff-drop-val{color:#ffb800;font-weight:800;font-size:14px;line-height:1}
+.ff-drop-sub{color:rgba(255,255,255,0.4);font-size:10px;margin-top:2px}
+.ff-bal{text-align:center}
+.ff-bal-lbl,.ff-set-lbl{color:rgba(255,255,255,0.38);font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase}
+.ff-bal-val{color:#fff;font-size:18px;font-weight:900;line-height:1.1}
+.ff-set-hud{text-align:right;padding-left:12px;border-left:0.5px solid rgba(255,255,255,0.1)}
+.ff-set-val{color:#a78bfa;font-size:18px;font-weight:900;line-height:1.1}
+.ff-event-bar{display:flex;gap:6px;padding:0 14px 8px;overflow:hidden}
+.ff-ev-pill{background:rgba(245,158,11,0.15);color:#f59e0b;border:0.5px solid rgba(245,158,11,0.3);border-radius:20px;padding:3px 9px;font-size:10px;font-weight:800;white-space:nowrap}
+.ff-set-pill{background:rgba(167,139,250,0.14);color:#a78bfa;border:0.5px solid rgba(167,139,250,0.28);border-radius:20px;padding:3px 9px;font-size:10px;font-weight:800;white-space:nowrap}
+.ff-qa-badge{font-size:9px;padding:3px 8px;border-radius:20px;background:rgba(245,158,11,0.15);border:0.5px solid rgba(245,158,11,0.3);color:#f59e0b;font-weight:700}
+.ff-2d-link{margin-left:auto;flex-shrink:0;background:rgba(59,130,246,0.15);color:#60a5fa;font-size:10px;font-weight:800;padding:3px 10px;border-radius:20px;border:0.5px solid rgba(59,130,246,0.3);text-decoration:none;letter-spacing:0.5px}
 
-/* Set banner */
-.ff-set-banner{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:90;width:84%;max-width:320px;animation:setSlide 0.4s cubic-bezier(0.34,1.56,0.64,1)}
-.ff-set-top{background:#edf2f7;color:#16233f;font-weight:900;font-size:18px;text-align:center;padding:10px;border-radius:14px 14px 0 0;border:1px solid #d7dce5}
+/* Arrival banner */
+.ff-arrival-banner{position:fixed;top:86px;left:50%;transform:translateX(-50%);z-index:25;background:rgba(16,185,129,0.16);color:#10b981;border:0.5px solid rgba(16,185,129,0.4);border-radius:999px;padding:5px 13px;font-size:11px;font-weight:800;white-space:nowrap;backdrop-filter:blur(12px)}
+
+/* Markers */
+.ff-marker{position:absolute;display:flex;flex-direction:column;align-items:center;z-index:20;transform:translate(-50%,-100%);cursor:pointer}
+.ff-marker.primary{animation:ffPulse 2s ease-in-out infinite}
+.ff-m-val{border-radius:8px 8px 0 0;padding:3px 12px;font-weight:900;font-size:13px;font-family:inherit}
+.ff-m-name{border-radius:0 0 8px 8px;padding:2px 10px 3px;font-weight:700;font-size:9px;color:rgba(255,255,255,0.9);max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.ff-m-tail{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent}
+.ff-m-ring{width:44px;height:44px;border:1.5px solid;border-radius:50%;position:absolute;top:50%;left:50%;transform:translate(-50%,-30%);animation:ringPulse 1.8s ease-out infinite}
+
+/* Mission card */
+.ff-card{position:fixed;bottom:68px;left:12px;right:12px;z-index:81;background:rgba(11,13,22,0.92);border:0.5px solid rgba(255,255,255,0.12);border-radius:20px;padding:12px 14px 11px;box-shadow:0 -2px 32px rgba(0,0,0,0.5);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);animation:ffPop 0.2s cubic-bezier(0.34,1.56,0.64,1)}
+.ff-card-mission-lbl{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.ff-card-mission-txt{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:2px;color:rgba(255,255,255,0.3)}
+.ff-status-pill{border-radius:999px;padding:3px 8px;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase}
+.ff-status-idle{background:rgba(136,135,128,0.2);color:#888780;border:0.5px solid rgba(136,135,128,0.3)}
+.ff-status-navigating{background:rgba(55,138,221,0.2);color:#378ADD;border:0.5px solid rgba(55,138,221,0.35)}
+.ff-status-arrived{background:rgba(186,117,23,0.2);color:#BA7517;border:0.5px solid rgba(186,117,23,0.35)}
+.ff-status-eligible{background:rgba(16,185,129,0.18);color:#10b981;border:0.5px solid rgba(16,185,129,0.35)}
+.ff-status-claimed{background:rgba(127,119,221,0.2);color:#7F77DD;border:0.5px solid rgba(127,119,221,0.35)}
+.ff-card-r1{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.ff-card-coins{font-size:24px;font-weight:900;color:#ffb800;line-height:1;flex-shrink:0}
+.ff-card-name{font-size:17px;font-weight:800;color:#fff;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ff-badge-rare{background:linear-gradient(135deg,#4c1d95,#6d28d9);color:#fff;font-size:9px;font-weight:900;padding:3px 8px;border-radius:6px;flex-shrink:0;text-transform:uppercase;box-shadow:0 0 10px rgba(109,40,217,0.4)}
+.ff-badge-set{background:linear-gradient(135deg,#78350f,#fbbf24);color:#000;font-size:9px;font-weight:900;padding:3px 8px;border-radius:6px;flex-shrink:0}
+.ff-badge-owned{background:rgba(59,130,246,0.2);color:#60a5fa;font-size:9px;font-weight:700;padding:3px 8px;border-radius:6px;border:0.5px solid rgba(59,130,246,0.4);flex-shrink:0}
+.ff-card-r2{display:flex;align-items:center;gap:6px;font-size:12px;color:rgba(255,255,255,0.45);margin-bottom:6px}
+.ff-card-r3{display:flex;justify-content:space-between;font-size:12px;color:rgba(255,255,255,0.4);margin-bottom:8px}
+.ff-card-prog{height:5px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden;display:flex;gap:2px;margin-bottom:8px}
+.ff-card-prog-seg{flex:1;background:#f59e0b;height:100%}
+.ff-card-prog-seg-empty{flex:1;background:rgba(255,255,255,0.18);height:100%}
+.ff-card-motiv{font-size:11px;color:rgba(255,255,255,0.35);margin-bottom:10px;line-height:1.5}
+.ff-go-btn{width:100%;background:linear-gradient(180deg,#3b82f6,#1d4ed8);color:#fff;font-weight:800;font-size:15px;padding:11px 16px;border-radius:14px;border:0.5px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;font-family:inherit;text-decoration:none;transition:transform 0.13s}
+.ff-go-btn:active{transform:scale(0.97)}
+.ff-scan-btn{width:100%;background:linear-gradient(180deg,#34d399,#059669);color:#fff;font-weight:800;font-size:15px;padding:11px 16px;border-radius:14px;border:0.5px solid rgba(255,255,255,0.25);box-shadow:0 4px 20px rgba(16,185,129,0.35);display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;font-family:inherit;transition:transform 0.13s}
+.ff-scan-btn:active{transform:scale(0.97)}
+.ff-go-btn-maps{width:22px;height:22px;border-radius:5px;box-shadow:0 2px 6px rgba(0,0,0,0.25);object-fit:cover;flex-shrink:0}
+
+/* SET COMPLETE banner */
+.ff-set-banner{position:fixed;top:86px;left:16px;right:16px;z-index:90;animation:setSlide 0.4s cubic-bezier(0.34,1.56,0.64,1)}
+.ff-set-top{background:#edf2f7;color:#16233f;font-weight:900;font-size:16px;text-align:center;padding:10px;border-radius:14px 14px 0 0;border:1px solid #d7dce5}
 .ff-set-bot{background:#16233f;color:#fff;text-align:center;padding:10px 14px 12px;border-radius:0 0 14px 14px;border:1px solid rgba(255,255,255,0.1);border-top:none}
-.ff-set-bonus{color:#ffbe3b;font-weight:900;font-size:17px;letter-spacing:1px;margin-top:3px}
 
-/* Bottom panel */
-.ff-bottom{position:fixed;bottom:0;left:0;right:0;z-index:80;}
-.ff-cats{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(18,18,24,0.78);border-top:1px solid rgba(255,255,255,0.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);}
-/* Overlay marker layer */
-#ff-overlay{position:fixed;inset:0;z-index:10;pointer-events:none;overflow:hidden;}
-.ff-m-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;display:inline-flex;flex-direction:column;align-items:center;cursor:pointer;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.65));will-change:left,top;}
-.ff-cat{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 4px;border-radius:14px;cursor:pointer;opacity:0.72;transition:all 0.2s ease}
-.ff-cat:hover{opacity:0.92;transform:translateY(-1px)}
-.ff-cat.active{opacity:1;transform:translateY(-1px)}
-.ff-cat.active::after{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:14px;height:3px;border-radius:999px;background:currentColor;box-shadow:0 0 8px currentColor}
-.ff-cat-ic{width:34px;height:34px;border-radius:999px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:15px;transition:all 0.18s}
-.ff-cat-lbl{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:rgba(255,255,255,0.62);line-height:1}
-.ff-card{position:fixed;bottom:68px;left:50%;transform:translateX(-50%);width:88%;max-width:420px;z-index:81;background:rgba(12,14,22,0.58);border-radius:24px;border:1px solid rgba(255,255,255,0.12);padding:14px 16px 12px;box-shadow:0 -2px 24px rgba(0,0,0,0.4);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);animation:ffPop 0.2s cubic-bezier(0.34,1.56,0.64,1);}
-.ff-card-r1{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;}
-.ff-card-coins{font-size:28px;font-weight:800;line-height:1;flex-shrink:0;}
-.ff-card-name{font-size:20px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;}
-.ff-card-badge{font-size:11px;font-weight:700;padding:4px 10px;border-radius:8px;flex-shrink:0;text-transform:uppercase;background:linear-gradient(135deg,#4c1d95,#6d28d9);color:#fff;box-shadow:0 0 10px rgba(109,40,217,0.4);}
-.ff-badge-owned{background:rgba(59,130,246,0.2)!important;color:#60a5fa!important;border:1px solid rgba(59,130,246,0.4)!important;box-shadow:none!important;}
-.ff-badge-bonus{background:rgba(100,70,20,0.5)!important;color:#ffb800!important;border:1px solid rgba(255,184,0,0.3)!important;box-shadow:none!important;}
-.ff-card-r2{display:flex;align-items:center;gap:6px;font-size:13px;color:rgba(255,255,255,0.5);margin-bottom:6px;}
-.ff-card-r3{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
-.ff-card-reward{font-size:13px;color:rgba(255,255,255,0.5);}
-.ff-card-dist{font-size:13px;font-weight:600;color:rgba(255,255,255,0.5);}
-.ff-card-prog{height:6px;border-radius:9999px;background:rgba(255,255,255,0.1);overflow:hidden;display:flex;gap:2px;margin-bottom:12px;}
-.ff-card-prog-seg{flex:1;background:#ffb800;height:100%;}
-.ff-card-prog-seg-empty{flex:1;background:rgba(255,255,255,0.2);height:100%;}
-.ff-go-btn{width:50%; margin-left:auto;
-  margin-right:auto;
-  display:flex;background:linear-gradient(180deg,#6fd382,#38a14d);color:#fff;font-weight:800;font-size:ont-size:15px;padding:10px 16px;border-radius:18px;border:1px solid rgba(255,255,255,0.3);box-shadow:0 4px 20px rgba(56,161,77,0.5);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;transition:transform 0.13s;font-family:inherit;text-decoration:none;}
-.ff-go-btn:active{transform:scale(0.97);}
-.ff-go-btn:disabled{opacity:0.5;cursor:not-allowed;}
-.ff-go-btn-arrow{font-size:16px;line-height:1}
-.ff-go-btn-maps{width:26px;height:26px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,0.25);object-fit:cover}
+/* Category rail */
+.ff-cats{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 8px calc(10px + env(safe-area-inset-bottom,0px));background:rgba(14,16,26,0.94);border-top:0.5px solid rgba(255,255,255,0.08);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);position:fixed;bottom:0;left:0;right:0;z-index:40}
+.ff-cat{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 4px;border-radius:11px;cursor:pointer;opacity:0.55;transition:all 0.2s ease}
+.ff-cat.active{opacity:1;background:rgba(255,255,255,0.04);border:0.5px solid rgba(251,146,60,0.35)}
+.ff-cat.active::after{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:12px;height:2px;border-radius:999px;background:currentColor;box-shadow:0 0 6px currentColor}
+.ff-cat-ic{width:30px;height:30px;border-radius:50%;border:0.5px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:13px;transition:all 0.18s}
+.ff-cat-lbl{font-size:8px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,0.45);letter-spacing:0.5px}
+.ff-cat.active .ff-cat-lbl{color:#fb923c}
 
-/* Scanner / result */
-.ff-scanner-modal{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.9);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
-.ff-scanner-inner{width:100%;max-width:380px}
-.ff-scanner-label{text-align:center;font-size:14px;color:rgba(255,255,255,0.52);margin-bottom:16px}
+/* Scan modal */
+.ff-scan-overlay{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;backdrop-filter:blur(8px)}
 .ff-video-wrap{position:relative;border-radius:20px;overflow:hidden;border:2px solid rgba(59,130,246,0.4)}
-.ff-video-wrap video{width:100%;display:block}
-.ff-scan-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
 .ff-scan-box{width:200px;height:200px;border:3px solid rgba(59,130,246,0.7);border-radius:16px;box-shadow:0 0 0 9999px rgba(0,0,0,0.4)}
-.ff-scan-cancel{margin-top:16px;width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.52);font-family:inherit;font-size:14px;cursor:pointer}
-.ff-result-overlay{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(8px)}
+.ff-scan-cancel{width:220px;padding:13px;border-radius:12px;border:0.5px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.52);font-family:inherit;font-size:14px;cursor:pointer}
+
+/* Result overlay */
+.ff-result-overlay{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,0.78);display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(8px)}
 .ff-result-card{background:#0d0f1a;border-radius:24px;padding:28px 22px;width:100%;max-width:340px;text-align:center;animation:ffPop 0.4s cubic-bezier(0.34,1.56,0.64,1)}
-.ff-result-emoji{font-size:56px;margin-bottom:10px}
-.ff-result-title{font-size:22px;font-weight:800;margin-bottom:6px}
-.ff-result-sub{font-size:13px;color:rgba(255,255,255,0.52);margin-bottom:18px;line-height:1.6}
-.ff-reward-code{font-family:monospace;font-size:18px;font-weight:700;padding:10px 20px;border-radius:12px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.3);color:#3b82f6;margin-bottom:18px;letter-spacing:2px}
-.ff-result-coin{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:20px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:#f59e0b;font-size:18px;font-weight:800;margin-bottom:18px}
+.ff-reward-code{font-family:monospace;font-size:18px;font-weight:700;padding:10px 20px;border-radius:12px;background:rgba(59,130,246,0.12);border:0.5px solid rgba(59,130,246,0.3);color:#3b82f6;margin-bottom:18px;letter-spacing:2px}
+.ff-result-coin{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:20px;background:rgba(245,158,11,0.15);border:0.5px solid rgba(245,158,11,0.3);color:#f59e0b;font-size:18px;font-weight:800;margin-bottom:18px}
 .ff-result-ok{width:100%;padding:13px;border-radius:13px;border:none;cursor:pointer;font-family:inherit;font-size:14px;font-weight:700;color:#fff;background:linear-gradient(135deg,#3b82f6,#1d4ed8)}
 
 /* Loading */
-.ff-loading{position:fixed;inset:0;z-index:500;background:#07080e;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;text-align:center}
+.ff-loading{position:fixed;inset:0;z-index:300;background:#07080e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
 .ff-ld-logo{width:72px;height:72px;border-radius:20px;background:linear-gradient(135deg,#3b82f6,#8b5cf6);display:flex;align-items:center;justify-content:center;font-size:36px;margin:0 auto 18px;animation:ldGlow 2s ease-in-out infinite alternate}
-.ff-ld-title{font-size:26px;font-weight:800;margin-bottom:4px}
-.ff-ld-sub{font-size:11px;color:rgba(255,255,255,0.26);letter-spacing:3px;text-transform:uppercase;margin-bottom:24px}
-.ff-ld-msg{font-size:13px;color:rgba(255,255,255,0.52);min-height:20px;margin-bottom:12px}
+.ff-ld-title{font-size:22px;font-weight:800;letter-spacing:4px;color:#fff}
+.ff-ld-sub{font-size:12px;color:rgba(255,255,255,0.4);letter-spacing:2px}
+.ff-ld-msg{font-size:12px;color:rgba(255,255,255,0.3)}
 .ff-ld-track{width:160px;height:3px;border-radius:2px;background:rgba(255,255,255,0.06);margin:0 auto 20px;overflow:hidden}
 .ff-ld-fill{height:100%;border-radius:2px;background:#3b82f6;transition:width 0.5s ease}
-
-/* Google Maps UI overrides */
-.gmnoprint,.gm-bundled-control,.gm-style-cc,.gm-svpc{display:none!important}
 `;
 
 function ensureGoogleMapsLoaded(apiKey: string): Promise<void> {
@@ -529,23 +544,35 @@ export default function ResidentMap3D() {
       .catch(() => {});
   }, []);
 
-  /* GPS + businesses */
-  useEffect(() => {
-    const loadBiz = async (lat?: number, lng?: number) => {
-      try {
-        const url =
-          lat != null
-            ? `/api/businesses?lat=${lat}&lng=${lng}&radius=50000&env=${env}`
-            : `/api/businesses?env=${env}`;
-        const r = await fetch(url);
-        const data: Business[] = await r.json();
-        setBusinesses(data);
-        return data;
-      } catch {
-        return [];
-      }
-    };
+  /* Phase 4-6: haptics, sounds, return-to-app, visibility */
+  const haptics = useHaptics();
+  const sounds  = useRewardSounds();
+  const isVisible = useVisibilityState();
 
+  useReturnToApp({
+    onReturn: useCallback(() => {
+      track("return_to_app");
+    }, []),
+  });
+
+  /* GPS + businesses — Phase 6: continuous watch, 8m threshold */
+  const loadBiz = useCallback(async (lat?: number, lng?: number) => {
+    try {
+      const url = lat != null
+        ? `/api/businesses?lat=${lat}&lng=${lng}&radius=50000&env=${env}`
+        : `/api/businesses?env=${env}`;
+      const r = await fetch(url);
+      const data: Business[] = await r.json();
+      setBusinesses(data);
+      return data;
+    } catch (e) {
+      log("error", "fetch_businesses_failed", { error: String(e) });
+      return [];
+    }
+  }, [env]);
+
+  /* Initial position + business load */
+  useEffect(() => {
     navigator.geolocation.getCurrentPosition(
       async ({ coords: { latitude: lat, longitude: lng } }) => {
         setUserPos({ lat, lng });
@@ -553,6 +580,7 @@ export default function ResidentMap3D() {
         setLoadPct(45);
         await loadBiz(lat, lng);
         setLoadPct(70);
+        track("app_open", { lat, lng });
       },
       async () => {
         const lat = isDemo ? 27.854 : 27.9506,
@@ -560,10 +588,19 @@ export default function ResidentMap3D() {
         setUserPos({ lat, lng });
         await loadBiz();
         setLoadPct(70);
+        track("app_open_no_gps", {});
       },
       { enableHighAccuracy: true, timeout: 8000 },
     );
-  }, [env, isDemo]);
+  }, [env, isDemo, loadBiz]);
+
+  /* Continuous GPS watch — Phase 6: fires only every 8m, battery-conscious */
+  useGeolocationWatch({
+    minDistanceM: 8,
+    onPosition: useCallback((pos) => {
+      setUserPos(pos);
+    }, []),
+  });
 
   /* load Google Maps and init once userPos is known */
   useEffect(() => {
@@ -1030,6 +1067,9 @@ export default function ResidentMap3D() {
   function handleScanResult(result: ScanResult, bizId?: string) {
     setScanResult(result);
     if (result.success) {
+      haptics.success();
+      sounds.play("reward");
+      track("scan_completed", { businessId: bizId, coins: result.earned_coins });
       if (result.total_coins !== undefined) {
         setCoins(result.total_coins);
         localStorage.setItem("ff_coins", String(result.total_coins));
@@ -1043,10 +1083,15 @@ export default function ResidentMap3D() {
           if (sz > 0 && next.size % sz === 0) {
             setShowSetBanner(true);
             setTimeout(() => setShowSetBanner(false), 4000);
+            haptics.setComplete();
+            sounds.play("setComplete");
+            track("set_complete", { ownedCount: next.size });
           }
           return next;
         });
       }
+    } else {
+      track("scan_failed", { businessId: bizId, reason: result.reason });
     }
   }
 
@@ -1226,7 +1271,7 @@ export default function ResidentMap3D() {
       {showUI && (
         <div className="ff-hud">
           <div className="ff-hud-row">
-            <div className="ff-hud-drop">
+            <div className="ff-hud-drop" style={{flexShrink:0}}>
               <span style={{ fontSize: 20, lineHeight: 1 }}>🪙</span>
               <div>
                 <div className="ff-hud-drop-val">
@@ -1317,6 +1362,13 @@ export default function ResidentMap3D() {
         </div>
       )}
 
+      {/* ── ARRIVAL BANNER ── */}
+      {showUI && proximity && proximity.canScan && (
+        <div className="ff-arrival-banner">
+          ✅ In range — scan now to claim reward
+        </div>
+      )}
+
       {/* ── MERCHANT CARD — floats above category rail ── */}
       {showUI &&
         businesses.length > 0 &&
@@ -1338,6 +1390,13 @@ export default function ResidentMap3D() {
               : "#ffb800";
           return (
             <div className="ff-card">
+              <div className="ff-card-mission-lbl">
+                <span className="ff-card-mission-txt">Current Mission</span>
+                <span className={
+                  proximity && proximity.canScan ? "ff-status-pill ff-status-eligible" :
+                  "ff-status-pill ff-status-idle"
+                }>{proximity && proximity.canScan ? "SCAN NOW" : "MISSION"}</span>
+              </div>
               <div className="ff-card-r1">
                 <div
                   style={{
@@ -1375,12 +1434,12 @@ export default function ResidentMap3D() {
                     </div>
                   </div>
                 </div>
-                {isRare && <span className="ff-card-badge">RARE</span>}
+                {isRare && <span className="ff-badge-rare">RARE</span>}
                 {isOwned && (
-                  <span className="ff-card-badge ff-badge-owned">✓ Owned</span>
+                  <span className="ff-badge-owned">✓ Owned</span>
                 )}
                 {!isRare && !isOwned && isBonus && (
-                  <span className="ff-card-badge ff-badge-bonus">⚡ Bonus</span>
+                  <span className="ff-badge-set">⚡ Bonus</span>
                 )}
               </div>
               <div className="ff-card-r3">
@@ -1438,8 +1497,7 @@ export default function ResidentMap3D() {
 
       {/* ── CATEGORY RAIL — pinned to bottom ── */}
       {showUI && businesses.length > 0 && (
-        <div className="ff-bottom">
-          <div className="ff-cats">
+        <div className="ff-cats">
             {CATEGORIES.map((c, i) => {
               const isActive = activeCat === i;
               const theme = getCategoryTheme(c.label);
@@ -1520,7 +1578,6 @@ export default function ResidentMap3D() {
             <button className="ff-scan-cancel" onClick={stopScanner}>
               Cancel
             </button>
-          </div>
         </div>
       )}
 
@@ -1595,3 +1652,4 @@ export default function ResidentMap3D() {
     </div>
   );
 }
+
