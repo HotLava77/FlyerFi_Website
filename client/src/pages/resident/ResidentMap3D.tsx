@@ -11,6 +11,7 @@ import { useRewardSounds } from "../../hooks/useRewardSounds";
 import { useVisibilityState } from "../../hooks/useVisibilityState";
 import { track } from "../../services/analytics";
 import { log } from "../../services/logger";
+import ResidentOnboarding from "./ResidentOnboarding";
 
 declare global {
   interface Window {
@@ -298,6 +299,9 @@ export default function ResidentMap3D() {
     null,
   );
   const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [showOnboarding, setShowOnboarding] = useState(
+    () => !localStorage.getItem("ff_onboarding_complete"),
+  );
   const [scanning, setScanning] = useState(false);
   const [simulating, setSimulating] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
@@ -1428,6 +1432,18 @@ export default function ResidentMap3D() {
             </button>
           </div>
         </div>
+      )}
+
+      {showOnboarding && (
+        <ResidentOnboarding
+          nearestBusiness={sorted[0] ? {
+            name: sorted[0].name,
+            distanceM: sorted[0].distanceM ?? 999,
+            rewardText: sorted[0].rewardText,
+            coins: sorted[0].coins,
+          } : undefined}
+          onComplete={() => setShowOnboarding(false)}
+        />
       )}
     </div>
   );
