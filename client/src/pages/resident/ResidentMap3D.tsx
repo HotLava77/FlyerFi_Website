@@ -351,11 +351,11 @@ const css = `
 .ff-cat-dot{width:12px;height:2px;border-radius:99px;margin-top:1px;}
 .ff-cat-ic{width:30px;height:30px;border-radius:50%;border:0.5px solid rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:13px;transition:all 0.18s}
 .ff-cat-lbl{font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:rgba(255,255,255,0.45);line-height:1}
-.ff-card{position:fixed;bottom:68px;left:12px;right:12px;z-index:81;background:rgba(11,13,22,0.9);border-radius:20px;border:0.5px solid rgba(255,255,255,0.12);padding:12px 14px 11px;transition:transform 0.3s cubic-bezier(0.34,1.56,0.64,1),opacity 0.25s ease;will-change:transform;}
+.ff-card{position:fixed;bottom:68px;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:480px;z-index:81;background:rgba(11,13,22,0.9);border-radius:20px;border:0.5px solid rgba(255,255,255,0.12);padding:12px 14px 11px;will-change:transform;}
 .ff-card-slide-left{animation:ffSlideFromRight 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 .ff-card-slide-right{animation:ffSlideFromLeft 0.3s cubic-bezier(0.34,1.56,0.64,1);}
-@keyframes ffSlideFromRight{from{transform:translateX(60%);opacity:0}to{transform:translateX(0);opacity:1}}
-@keyframes ffSlideFromLeft{from{transform:translateX(-60%);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes ffSlideFromRight{from{transform:translateX(calc(-50% + 60%));opacity:0}to{transform:translateX(-50%);opacity:1}}
+@keyframes ffSlideFromLeft{from{transform:translateX(calc(-50% - 60%));opacity:0}to{transform:translateX(-50%);opacity:1}}
 .ff-card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
 .ff-card-mission-txt{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:2px;color:rgba(255,255,255,0.3);}
 .ff-status-pill{border-radius:999px;padding:3px 8px;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;border:0.5px solid;}
@@ -373,11 +373,12 @@ const css = `
 .ff-card-prog-seg{flex:1;background:#f59e0b;height:100%;}
 .ff-card-prog-seg-empty{flex:1;background:rgba(255,255,255,0.18);height:100%;}
 .ff-card-motiv{font-size:11px;color:rgba(255,255,255,0.35);margin-bottom:10px;line-height:1.5;}
-.ff-scan-btn{width:100%;background:linear-gradient(180deg,#34d399,#059669);color:#fff;font-weight:800;font-size:14px;padding:10px;border-radius:12px;border:0.5px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-family:inherit;}
+.ff-scan-btn{width:100%;max-width:480px;margin:0 auto;background:linear-gradient(180deg,#34d399,#059669);color:#fff;font-weight:800;font-size:14px;padding:10px;border-radius:12px;border:0.5px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-family:inherit;}
 .ff-scan-btn:disabled{opacity:0.5;cursor:not-allowed;}
-.ff-go-btn{width:100%;background:linear-gradient(180deg,#6fd382,#38a14d);color:#fff;font-weight:800;font-size:14px;padding:10px;border-radius:12px;border:0.5px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-family:inherit;text-decoration:none;transition:box-shadow 0.18s;}
-.ff-go-btn:active{box-shadow:0 0 0 4px rgba(56,161,77,0.3),0 0 24px rgba(56,161,77,0.5);}
+.ff-go-btn{width:100%;max-width:480px;margin:0 auto;background:linear-gradient(180deg,#3b82f6,#1d4ed8);color:#fff;font-weight:800;font-size:14px;padding:10px;border-radius:12px;border:0.5px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-family:inherit;text-decoration:none;transition:box-shadow 0.18s;}
+.ff-go-btn:active{box-shadow:0 0 0 4px rgba(59,130,246,0.3),0 0 24px rgba(59,130,246,0.4);}
 .ff-go-btn:disabled{opacity:0.5;cursor:not-allowed;}
+.ff-move-btn{width:100%;max-width:480px;margin:0 auto;background:linear-gradient(180deg,#f59e0b,#d97706);color:#000;font-weight:800;font-size:14px;padding:10px;border-radius:12px;border:0.5px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;gap:8px;cursor:default;font-family:inherit;}
 .ff-go-btn-maps{width:22px;height:22px;border-radius:5px;box-shadow:0 2px 6px rgba(0,0,0,0.3);object-fit:cover;flex-shrink:0;}
 
 /* Scanner / result */
@@ -1144,6 +1145,7 @@ export default function ResidentMap3D() {
       chosen.distanceM != null &&
       chosen.distanceM <= (chosen.proxRadiusM ?? 100),
   );
+  const isSetFinisher = setSize > 0 && (setProgress + 1) % setSize === 0;
 
   /* ── SINGLE RENDER — map div is always in DOM so buildMap can attach ── */
   return (
@@ -1348,9 +1350,14 @@ export default function ResidentMap3D() {
                 </div>
               );
             })}
-            {setSize > 0 && setProgress < setSize && (
+            {canScan && (
+              <div className="ff-ev-pill" style={{ background: "rgba(52,211,153,0.12)", color: "#34d399", border: "0.5px solid rgba(52,211,153,0.3)" }}>
+                ✅ In range — scan now
+              </div>
+            )}
+            {isSetFinisher && !canScan && (
               <div className="ff-set-pill">
-                🔒 {setSize - setProgress} more to complete set
+                🔒 1 more to complete set
               </div>
             )}
             <a href="/resident" className="ff-2d-link">← 2D</a>
@@ -1395,9 +1402,21 @@ export default function ResidentMap3D() {
         const catIcon = catEntry?.icon ?? "🏪";
         const catLabel = catEntry?.label ?? "Local";
         const coinColor = isRare ? "#f43f5e" : isOwned ? "#60a5fa" : "#ffb800";
-        const pill = getStatusPill(chosen, canScan);
         const motivText = getMotivText(chosen, canScan, isSetCompleting);
         const slideClass = cardSlide === "left" ? " ff-card-slide-left" : cardSlide === "right" ? " ff-card-slide-right" : "";
+        /* Fix 2 — 5 mission state values */
+        const distanceM = chosen?.distanceM ?? 9999;
+        const proxRadius = chosen?.proxRadiusM ?? 100;
+        const isNavigating = distanceM < 2000 && distanceM > proxRadius;
+        const isArrived = distanceM <= 75 && !canScan;
+        /* Fix 4 — status pill by state */
+        const pill = canScan
+          ? { label: "SCAN NOW", color: "#34d399", bg: "rgba(52,211,153,0.15)", border: "rgba(52,211,153,0.4)" }
+          : isArrived
+          ? { label: "MOVE CLOSER", color: "#f59e0b", bg: "rgba(245,158,11,0.15)", border: "rgba(245,158,11,0.4)" }
+          : isNavigating
+          ? { label: "EN ROUTE", color: "#60a5fa", bg: "rgba(96,165,250,0.15)", border: "rgba(96,165,250,0.4)" }
+          : { label: "MISSION", color: "rgba(255,255,255,0.4)", bg: "rgba(255,255,255,0.06)", border: "rgba(255,255,255,0.15)" };
         return (
           <div className={`ff-card${slideClass}`} data-testid="mission-card">
             {/* Header row */}
@@ -1440,10 +1459,14 @@ export default function ResidentMap3D() {
             )}
             {/* Motivation text */}
             <div className="ff-card-motiv">{motivText}</div>
-            {/* CTA button */}
+            {/* CTA button — Fix 3: 3-way state */}
             {canScan ? (
               <button className="ff-scan-btn" onClick={() => startScanner()} data-testid="button-scan">
                 <span>📸</span><span>Scan to Claim</span>
+              </button>
+            ) : isArrived ? (
+              <button className="ff-move-btn" data-testid="button-move-closer">
+                <span>📍</span><span>Move Closer</span>
               </button>
             ) : isDemo ? (
               <button className="ff-go-btn" onClick={() => simulateScan(chosen)} disabled={simulating} data-testid="button-go-there">
