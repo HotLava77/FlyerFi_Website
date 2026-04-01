@@ -497,7 +497,7 @@ export default function ResidentMap3D() {
   const [activeCat, setActiveCat] = useState(-1);
   const [showSetBanner, setShowSetBanner] = useState(false);
   const [activeEvents, setActiveEvents] = useState<any[]>([]);
-  const [cardSlide, setCardSlide] = useState<"left" | "right" | "">("");
+  const [cardKey, setCardKey] = useState(0);
   const prevCatIdxRef = useRef(-1);
   const [env] = useState(
     () => new URLSearchParams(window.location.search).get("env") || "prod",
@@ -546,11 +546,9 @@ export default function ResidentMap3D() {
   function handleCatClick(i: number) {
     const isActive = activeCat === i;
     const next = isActive ? -1 : i;
-    const dir: "left" | "right" = i > prevCatIdxRef.current ? "left" : "right";
     prevCatIdxRef.current = i;
     if (!isActive) {
-      setCardSlide(dir);
-      setTimeout(() => setCardSlide(""), 350);
+      setCardKey(k => k + 1);
       const cat = CATEGORIES[i];
       const biz = sorted.find((b) => cat.keywords.some((k) => (b.category ?? "").toLowerCase().includes(k)));
       setChosenBiz(biz ?? null);
@@ -1403,7 +1401,7 @@ export default function ResidentMap3D() {
         const catLabel = catEntry?.label ?? "Local";
         const coinColor = isRare ? "#f43f5e" : isOwned ? "#60a5fa" : "#ffb800";
         const motivText = getMotivText(chosen, canScan, isSetCompleting);
-        const slideClass = cardSlide === "left" ? " ff-card-slide-left" : cardSlide === "right" ? " ff-card-slide-right" : "";
+        
         /* Fix 2 — 5 mission state values */
         const distanceM = chosen?.distanceM ?? 9999;
         const proxRadius = chosen?.proxRadiusM ?? 100;
@@ -1418,7 +1416,7 @@ export default function ResidentMap3D() {
           ? { label: "EN ROUTE", color: "#60a5fa", bg: "rgba(96,165,250,0.15)", border: "rgba(96,165,250,0.4)" }
           : { label: "MISSION", color: "rgba(255,255,255,0.4)", bg: "rgba(255,255,255,0.06)", border: "rgba(255,255,255,0.15)" };
         return (
-          <div className={`ff-card${slideClass}`} data-testid="mission-card">
+          <div className="ff-card" key={cardKey} data-testid="mission-card">
             {/* Header row */}
             <div className="ff-card-header">
               <span className="ff-card-mission-txt">Current Mission</span>
