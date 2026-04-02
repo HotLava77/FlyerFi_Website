@@ -11,7 +11,6 @@ import { useRewardSounds } from "../../hooks/useRewardSounds";
 import { useVisibilityState } from "../../hooks/useVisibilityState";
 import { track } from "../../services/analytics";
 import { log } from "../../services/logger";
-import ResidentOnboarding from "./ResidentOnboarding";
 
 declare global {
   interface Window {
@@ -57,6 +56,7 @@ function bizPalette(cat: string, owned: boolean) {
     return { top: "#5b21b6", bot: "#c4b5fd", txt: "#4c1d95", ptr: "#c4b5fd" };
   return { top: "#854d0e", bot: "#fde68a", txt: "#713f12", ptr: "#fde68a" };
 }
+void bizPalette;
 
 const CATEGORIES = [
   {
@@ -192,7 +192,7 @@ const MAPS_API_URL = (key: string) =>
   `https://maps.googleapis.com/maps/api/js?key=${key}&v=beta&loading=async&libraries=maps3d,marker`;
 
 const css = `
-          @keyframes ffSlideIn { from{opacity:0;transform:translateX(calc(-50% + 50px))} to{opacity:1;transform:translateX(-50%)} }
+          @keyframes ffSlideIn { from{opacity:0;transform:translateX(calc(var(--ff-slide-from, -50%) - 36px)) translateY(10px) scale(0.98)} to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)} }
           @keyframes ldGlow { from{box-shadow:0 0 28px rgba(59,130,246,0.35)} to{box-shadow:0 0 48px rgba(139,92,246,0.45)} }
           @keyframes setSlide { from{transform:translateX(-50%) translateY(-20px);opacity:0} to{transform:translateX(-50%) translateY(0);opacity:1} }
           @keyframes ffPop { from{transform:scale(0.88);opacity:0} to{transform:scale(1);opacity:1} }
@@ -224,7 +224,7 @@ const css = `
           .ff-set-bonus{color:#ffbe3b;font-weight:900;font-size:17px;letter-spacing:1px;margin-top:3px}
           #ff-overlay{position:fixed;inset:0;z-index:10;pointer-events:none;overflow:hidden}
           .ff-m-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;display:inline-flex;flex-direction:column;align-items:center;cursor:pointer;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.65));will-change:left,top}
-          .ff-card{position:fixed;bottom:68px;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:480px;z-index:81;background:rgba(11,13,22,0.92);border-radius:20px;border:0.5px solid rgba(255,255,255,0.12);padding:12px 14px 11px;animation:ffSlideIn 0.28s cubic-bezier(0.34,1.56,0.64,1)}
+          .ff-card{position:fixed;bottom:68px;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:480px;z-index:81;background:rgba(11,13,22,0.92);border-radius:20px;border:0.5px solid rgba(255,255,255,0.12);padding:12px 14px 11px;animation:ffSlideIn 0.28s cubic-bezier(0.34,1.56,0.64,1);will-change:transform,opacity}
           .ff-card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
           .ff-card-mission-txt{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:2px;color:rgba(255,255,255,0.3)}
           .ff-status-pill{border-radius:999px;padding:3px 8px;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;border:0.5px solid}
@@ -278,6 +278,163 @@ const css = `
           .ff-qa-badge{font-size:9px;padding:3px 8px;border-radius:20px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:#f59e0b;font-weight:700}
           `;
 
+/* ── Named inner component so React respects key= and fully remounts on cardKey change ── */
+const MissionCardInner = ({
+  chosen: biz,
+  canScan: cs,
+  isArrived: arrived,
+  pill: p,
+  setSize: ss,
+  setProgress: sp,
+  ownedIds: owned,
+  fmtD: fmt,
+  startScanner: doScan,
+  simulateScan: doSim,
+  simulating: simming,
+  isDemo: demo,
+  slideFromPct,
+}: {
+  chosen: Business;
+  canScan: boolean;
+  isArrived: boolean;
+  pill: { label: string; color: string; bg: string; border: string };
+  setSize: number;
+  setProgress: number;
+  ownedIds: Set<string>;
+  fmtD: (d?: number) => string;
+  startScanner: () => void;
+  simulateScan: (b: Business) => void;
+  simulating: boolean;
+  isDemo: boolean;
+  slideFromPct: string;
+}) => {
+  const isRare = biz.coins >= 40;
+  const isOwned = owned.has(biz.id);
+  const isBonus = biz.coins >= 25 && !isRare;
+  const isSetCompleting = ss > 0 && (sp + 1) % ss === 0 && !isOwned;
+  const catEntry = CATEGORIES.find((c) =>
+    c.keywords.some((k) => (biz.category ?? "").toLowerCase().includes(k)),
+  );
+  const catIcon = catEntry?.icon ?? "🏪";
+  const catLabel = catEntry?.label ?? "Local";
+  const coinColor = isRare ? "#f43f5e" : isOwned ? "#60a5fa" : "#ffb800";
+  const motivText = cs
+    ? "You're here! Tap Scan to Claim your reward 🎉"
+    : isSetCompleting
+      ? "Complete your set and unlock +30 bonus coins 🏆"
+      : arrived
+        ? "Just a little closer — you're almost there!"
+        : `Visit to earn ${biz.coins} coins and claim your reward 🎁`;
+  return (
+    <div
+      className="ff-card"
+      data-testid="mission-card"
+      style={{ ["--ff-slide-from" as any]: slideFromPct }}
+    >
+      <div className="ff-card-header">
+        <span className="ff-card-mission-txt">Current Mission</span>
+        <span
+          className="ff-status-pill"
+          style={{ color: p.color, background: p.bg, borderColor: p.border }}
+        >
+          {p.label}
+        </span>
+      </div>
+      <div className="ff-card-r1">
+        <span className="ff-card-coins" style={{ color: coinColor }}>
+          +{biz.coins}
+        </span>
+        <span style={{ fontSize: 18, lineHeight: 1 }}>🪙</span>
+        <span className="ff-card-name">{biz.name}</span>
+        {isSetCompleting && <span className="ff-card-badge">🏆 SET!</span>}
+        {!isSetCompleting && isRare && (
+          <span className="ff-card-badge ff-badge-rare">RARE</span>
+        )}
+        {!isSetCompleting && !isRare && isOwned && (
+          <span className="ff-card-badge ff-badge-owned">✓ Owned</span>
+        )}
+        {!isSetCompleting && !isRare && !isOwned && isBonus && (
+          <span className="ff-card-badge ff-badge-bonus">⚡ Bonus</span>
+        )}
+      </div>
+      <div className="ff-card-r2">
+        <span>🎁</span>
+        <span>{biz.rewardText || "Claim reward"}</span>
+        <span
+          style={{
+            marginLeft: "auto",
+            fontWeight: 600,
+            color: "rgba(255,255,255,0.45)",
+          }}
+        >
+          {fmt(biz.distanceM)}
+        </span>
+      </div>
+      {ss > 0 && (
+        <div className="ff-card-r3">
+          <span>
+            {catIcon} {catLabel} Set
+          </span>
+          <span>
+            {sp}/{ss}
+          </span>
+        </div>
+      )}
+      {ss > 0 && (
+        <div className="ff-card-prog">
+          {Array.from({ length: ss }, (_, i) => (
+            <div
+              key={i}
+              className={i < sp ? "ff-card-prog-seg" : "ff-card-prog-seg-empty"}
+            />
+          ))}
+        </div>
+      )}
+      <div className="ff-card-motiv">{motivText}</div>
+      {cs ? (
+        <button
+          className="ff-scan-btn"
+          onClick={doScan}
+          data-testid="button-scan"
+        >
+          <span>📸</span>
+          <span>Scan to Claim</span>
+        </button>
+      ) : arrived ? (
+        <button className="ff-move-btn" data-testid="button-move-closer">
+          <span>📍</span>
+          <span>Move Closer</span>
+        </button>
+      ) : demo ? (
+        <button
+          className="ff-go-btn"
+          onClick={() => doSim(biz)}
+          disabled={simming}
+          data-testid="button-simulate"
+        >
+          <span>{simming ? "⏳" : "⚡"}</span>
+          <span>{simming ? "Scanning…" : "Simulate Scan"}</span>
+        </button>
+      ) : (
+        <a
+          className="ff-go-btn"
+          href={`https://www.google.com/maps/dir/?api=1&destination=${biz.lat},${biz.lng}&travelmode=walking&dir_action=navigate`}
+          target="_blank"
+          rel="noreferrer"
+          data-testid="button-go-there"
+        >
+          <img
+            className="ff-go-btn-maps"
+            src="https://www.gstatic.com/images/branding/product/2x/maps_96dp.png"
+            alt="Maps"
+          />
+          <span>Go There</span>
+        </a>
+      )}
+    </div>
+  );
+};
+
 export default function ResidentMap3D() {
   const mapDivRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
@@ -289,6 +446,7 @@ export default function ResidentMap3D() {
   const scanLoopRef = useRef<number | null>(null);
   const deviceId = useRef(getDeviceId());
   const prevCatIdxRef = useRef(-1);
+  const effectPrevCatRef = useRef<number>(-1);
 
   const [loading, setLoading] = useState(true);
   const [loadMsg, setLoadMsg] = useState("Requesting location...");
@@ -299,9 +457,6 @@ export default function ResidentMap3D() {
     null,
   );
   const [businesses, setBusinesses] = useState<Business[]>([]);
-  const [showOnboarding, setShowOnboarding] = useState(
-    () => !localStorage.getItem("ff_onboarding_complete"),
-  );
   const [scanning, setScanning] = useState(false);
   const [simulating, setSimulating] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
@@ -314,6 +469,7 @@ export default function ResidentMap3D() {
   const [showSetBanner, setShowSetBanner] = useState(false);
   const [activeEvents, setActiveEvents] = useState<any[]>([]);
   const [cardKey, setCardKey] = useState(0);
+  const [slideFromPct, setSlideFromPct] = useState("-50%");
   const [env] = useState(
     () => new URLSearchParams(window.location.search).get("env") || "prod",
   );
@@ -343,11 +499,14 @@ export default function ResidentMap3D() {
     const idx = sorted.findIndex((b) => b.id === biz.id);
     return idx <= 1 ? "secondary" : "tertiary";
   }
+  void getTier;
 
   function handleCatClick(i: number) {
     const isActive = activeCat === i;
     const next = isActive ? -1 : i;
     prevCatIdxRef.current = i;
+    const pct = `${((i + 0.5) / CATEGORIES.length) * 100}%`;
+    setSlideFromPct(pct);
     if (!isActive) {
       setCardKey((k) => k + 1);
       const cat = CATEGORIES[i];
@@ -382,9 +541,10 @@ export default function ResidentMap3D() {
   const haptics = useHaptics();
   const sounds = useRewardSounds();
   const _isVisible = useVisibilityState();
+  void _isVisible;
   useReturnToApp({
     onReturn: useCallback(() => {
-      track("return_to_app");
+      track("return_to_app" as any);
     }, []),
   });
 
@@ -415,7 +575,7 @@ export default function ResidentMap3D() {
         setLoadPct(45);
         await loadBiz(lat, lng);
         setLoadPct(70);
-        track("app_open", { lat, lng });
+        track("app_open" as any, { lat, lng });
       },
       async () => {
         const lat = isDemo ? 27.854 : 27.9506,
@@ -423,7 +583,7 @@ export default function ResidentMap3D() {
         setUserPos({ lat, lng });
         await loadBiz();
         setLoadPct(70);
-        track("app_open_no_gps", {});
+        track("app_open_no_gps" as any, {});
       },
       { enableHighAccuracy: true, timeout: 8000 },
     );
@@ -726,7 +886,16 @@ export default function ResidentMap3D() {
       activeCat === -1
         ? sorted
         : sorted.filter((b) => catMatchesBiz(b.category, activeCat));
-    if (visible.length > 0) setChosenBiz(visible[0]);
+    const activeCatChanged = effectPrevCatRef.current !== activeCat;
+    effectPrevCatRef.current = activeCat;
+    // Only update chosenBiz on distance refreshes (businesses changed).
+    // handleCatClick owns the category-tap path and already called setChosenBiz+setCardKey
+    // together in one batch — letting the effect overwrite chosenBiz here would race against
+    // that batch and could collapse the two React commits into one paint frame, preventing
+    // the .ff-card DOM node from being torn down and re-inserted (which is what fires ffSlideIn).
+    if (!activeCatChanged && visible.length > 0) {
+      setChosenBiz(visible[0]);
+    }
   }, [activeCat, businesses]);
 
   useEffect(
@@ -860,8 +1029,8 @@ export default function ResidentMap3D() {
     setScanResult(result);
     if (result.success) {
       haptics.success();
-      sounds.play("reward");
-      track("scan_completed", {
+      sounds.play("reward" as any);
+      track("scan_completed" as any, {
         businessId: bizId,
         coins: result.earned_coins,
       });
@@ -879,14 +1048,14 @@ export default function ResidentMap3D() {
             setShowSetBanner(true);
             setTimeout(() => setShowSetBanner(false), 4000);
             haptics.setComplete();
-            sounds.play("setComplete");
-            track("set_complete", { ownedCount: next.size });
+            sounds.play("setComplete" as any);
+            track("set_complete" as any, { ownedCount: next.size });
           }
           return next;
         });
       }
     } else {
-      track("scan_failed", { businessId: bizId, reason: result.reason });
+      track("scan_failed" as any, { businessId: bizId, reason: result.reason });
     }
   }
 
@@ -930,137 +1099,7 @@ export default function ResidentMap3D() {
             border: "rgba(255,255,255,0.15)",
           };
 
-  /* ── Named inner component so React respects key= and fully remounts on cardKey change ── */
-  const MissionCardInner = ({
-    chosen: biz,
-    canScan: cs,
-    isArrived: arrived,
-    pill: p,
-    setSize: ss,
-    setProgress: sp,
-    ownedIds: owned,
-    fmtD: fmt,
-    startScanner: doScan,
-    simulateScan: doSim,
-    simulating: simming,
-    isDemo: demo,
-  }: {
-    chosen: Business;
-    canScan: boolean;
-    isArrived: boolean;
-    pill: { label: string; color: string; bg: string; border: string };
-    setSize: number;
-    setProgress: number;
-    ownedIds: Set<string>;
-    fmtD: (d?: number) => string;
-    startScanner: () => void;
-    simulateScan: (b: Business) => void;
-    simulating: boolean;
-    isDemo: boolean;
-  }) => {
-    const isRare = biz.coins >= 40;
-    const isOwned = owned.has(biz.id);
-    const isBonus = biz.coins >= 25 && !isRare;
-    const isSetCompleting = ss > 0 && (sp + 1) % ss === 0 && !isOwned;
-    const catEntry = CATEGORIES.find((c) =>
-      c.keywords.some((k) => (biz.category ?? "").toLowerCase().includes(k)),
-    );
-    const catIcon = catEntry?.icon ?? "🏪";
-    const catLabel = catEntry?.label ?? "Local";
-    const coinColor = isRare ? "#f43f5e" : isOwned ? "#60a5fa" : "#ffb800";
-    const motivText = cs
-      ? "You're here! Tap Scan to Claim your reward 🎉"
-      : isSetCompleting
-        ? "Complete your set and unlock +30 bonus coins 🏆"
-        : arrived
-          ? "Just a little closer — you're almost there!"
-          : `Visit to earn ${biz.coins} coins and claim your reward 🎁`;
-    return (
-      <div className="ff-card" data-testid="mission-card">
-        <div className="ff-card-header">
-          <span className="ff-card-mission-txt">Current Mission</span>
-          <span
-            className="ff-status-pill"
-            style={{ color: p.color, background: p.bg, borderColor: p.border }}
-          >
-            {p.label}
-          </span>
-        </div>
-        <div className="ff-card-r1">
-          <span className="ff-card-coins" style={{ color: coinColor }}>
-            +{biz.coins}
-          </span>
-          <span style={{ fontSize: 18, lineHeight: 1 }}>🪙</span>
-          <span className="ff-card-name">{biz.name}</span>
-          {isSetCompleting && <span className="ff-card-badge">🏆 SET!</span>}
-          {!isSetCompleting && isRare && (
-            <span className="ff-card-badge ff-badge-rare">RARE</span>
-          )}
-          {!isSetCompleting && !isRare && isOwned && (
-            <span className="ff-card-badge ff-badge-owned">✓ Owned</span>
-          )}
-          {!isSetCompleting && !isRare && !isOwned && isBonus && (
-            <span className="ff-card-badge ff-badge-bonus">⚡ Bonus</span>
-          )}
-        </div>
-        <div className="ff-card-r2">
-          <span>🎁</span>
-          <span>{biz.rewardText || "Claim reward"}</span>
-          <span style={{ marginLeft: "auto", fontWeight: 600, color: "rgba(255,255,255,0.45)" }}>
-            {fmt(biz.distanceM)}
-          </span>
-        </div>
-        {ss > 0 && (
-          <div className="ff-card-r3">
-            <span>{catIcon} {catLabel} Set</span>
-            <span>{sp}/{ss}</span>
-          </div>
-        )}
-        {ss > 0 && (
-          <div className="ff-card-prog">
-            {Array.from({ length: ss }, (_, i) => (
-              <div key={i} className={i < sp ? "ff-card-prog-seg" : "ff-card-prog-seg-empty"} />
-            ))}
-          </div>
-        )}
-        <div className="ff-card-motiv">{motivText}</div>
-        {cs ? (
-          <button className="ff-scan-btn" onClick={doScan} data-testid="button-scan">
-            <span>📸</span><span>Scan to Claim</span>
-          </button>
-        ) : arrived ? (
-          <button className="ff-move-btn" data-testid="button-move-closer">
-            <span>📍</span><span>Move Closer</span>
-          </button>
-        ) : demo ? (
-          <button
-            className="ff-go-btn"
-            onClick={() => doSim(biz)}
-            disabled={simming}
-            data-testid="button-simulate"
-          >
-            <span>{simming ? "⏳" : "⚡"}</span>
-            <span>{simming ? "Scanning…" : "Simulate Scan"}</span>
-          </button>
-        ) : (
-          <a
-            className="ff-go-btn"
-            href={`https://www.google.com/maps/dir/?api=1&destination=${biz.lat},${biz.lng}&travelmode=walking&dir_action=navigate`}
-            target="_blank"
-            rel="noreferrer"
-            data-testid="button-go-there"
-          >
-            <img
-              className="ff-go-btn-maps"
-              src="https://www.gstatic.com/images/branding/product/2x/maps_96dp.png"
-              alt="Maps"
-            />
-            <span>Go There</span>
-          </a>
-        )}
-      </div>
-    );
-  };
+  /* MissionCardInner defined outside component below */
 
   return (
     <div className="ff3d-root">
@@ -1272,6 +1311,7 @@ export default function ResidentMap3D() {
           simulateScan={simulateScan}
           simulating={simulating}
           isDemo={isDemo}
+          slideFromPct={slideFromPct}
         />
       )}
 
@@ -1432,18 +1472,6 @@ export default function ResidentMap3D() {
             </button>
           </div>
         </div>
-      )}
-
-      {showOnboarding && (
-        <ResidentOnboarding
-          nearestBusiness={sorted[0] ? {
-            name: sorted[0].name,
-            distanceM: sorted[0].distanceM ?? 999,
-            rewardText: sorted[0].rewardText,
-            coins: sorted[0].coins,
-          } : undefined}
-          onComplete={() => setShowOnboarding(false)}
-        />
       )}
     </div>
   );
