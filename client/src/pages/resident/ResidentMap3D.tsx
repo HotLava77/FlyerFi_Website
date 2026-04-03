@@ -292,7 +292,22 @@ const MissionCardInner = ({
   simulateScan: doSim,
   simulating: simming,
   isDemo: demo,
+  activeCat,
 }: {
+  chosen: Business;
+  canScan: boolean;
+  isArrived: boolean;
+  pill: { label: string; color: string; bg: string; border: string };
+  setSize: number;
+  setProgress: number;
+  ownedIds: Set<string>;
+  fmtD: (d?: number) => string;
+  startScanner: () => void;
+  simulateScan: (b: Business) => void;
+  simulating: boolean;
+  isDemo: boolean;
+  activeCat: number;
+}): {
   chosen: Business;
   canScan: boolean;
   isArrived: boolean;
@@ -324,12 +339,16 @@ const MissionCardInner = ({
         ? "Just a little closer — you're almost there!"
         : `Visit to earn ${biz.coins} coins and claim your reward 🎁`;
   return (
-    <div
-      <div
   <div
-     className="ff-card"
-      data-testid="mission-card"
-   >
+    className="ff-card"
+    data-testid="mission-card"
+    style={{
+      left:
+        activeCat >= 0
+          ? ["12%", "27%", "42%", "58%", "73%", "86%"][activeCat] ?? "50%"
+          : "50%",
+    }}
+  >
       <div className="ff-card-header">
         <span className="ff-card-mission-txt">Current Mission</span>
         <span
@@ -505,7 +524,7 @@ export default function ResidentMap3D() {
     prevCatIdxRef.current = i;
     
     if (!isActive) {
-      setCardKey((k) => k + 1);
+      key={cardKey}
       const cat = CATEGORIES[i];
       const biz = sorted.find((b) =>
         cat.keywords.some((k) => (b.category ?? "").toLowerCase().includes(k)),
@@ -734,7 +753,7 @@ export default function ResidentMap3D() {
       marker.appendChild(pin);
       marker.addEventListener("click", () => {
         setChosenBiz(biz);
-        setCardKey((k) => k + 1);
+        key={cardKey}
       });
       map3d.appendChild(marker);
       markersRef.current.set(biz.id, marker);
@@ -783,7 +802,7 @@ export default function ResidentMap3D() {
                   <div style="width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:7px solid ${accent};"></div>`;
       pin.addEventListener("click", () => {
         setChosenBiz(biz);
-        setCardKey((k) => k + 1);
+        key={cardKey}
       });
       overlay.appendChild(pin);
     });
@@ -1889,7 +1908,7 @@ export default function ResidentMap3D() {
     prevCatIdxRef.current = i;
 
     if (!isActive) {
-      setCardKey((k) => k + 1);
+      key={cardKey}
       const cat = CATEGORIES[i];
       const biz = sorted.find((b) =>
         cat.keywords.some((k) => (b.category ?? "").toLowerCase().includes(k)),
@@ -2117,8 +2136,8 @@ export default function ResidentMap3D() {
       pin.setAttribute("slot", "default");
       marker.appendChild(pin);
       marker.addEventListener("click", () => {
-        setChosenBiz(biz);
-        setCardKey((k) => k + 1);
+        setChosenBkey={cardKey}iz(biz);
+        setCardKey((k) => k + key={cardKey}1);
       });
       map3d.appendChild(marker);
       markersRef.current.set(biz.id, marker);
@@ -2167,7 +2186,7 @@ export default function ResidentMap3D() {
                   <div style="width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:7px solid ${accent};"></div>`;
       pin.addEventListener("click", () => {
         setChosenBiz(biz);
-        setCardKey((k) => k + 1);
+        key={cardKey}
       });
       overlay.appendChild(pin);
     });
