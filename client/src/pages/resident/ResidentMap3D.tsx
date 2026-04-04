@@ -2,7 +2,14 @@
  * ResidentMap3D — FlyerFi Hunt Mode
  * Phase 1-6 engine + mockup UI + card slide animation
  */
-import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useCallback,
+  useMemo,
+} from "react";
 import jsQR from "jsqr";
 import { useGeolocationWatch } from "../../hooks/useGeolocationWatch";
 import { useHaptics } from "../../hooks/useHaptics";
@@ -278,7 +285,7 @@ const css = `
           .ff-qa-badge{font-size:9px;padding:3px 8px;border-radius:20px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:#f59e0b;font-weight:700}
           `;
 
-/* ── Named inner component so React respects key= and fully remounts on cardKey change ── */
+/* ── Named inner component — fully remounts on cardKey change via key= prop ── */
 const MissionCardInner = ({
   chosen: biz,
   canScan: cs,
@@ -293,7 +300,7 @@ const MissionCardInner = ({
   simulating: simming,
   isDemo: demo,
   slideFromPct,
-  isExiting,
+  isExiting = false,
 }: {
   chosen: Business;
   canScan: boolean;
@@ -314,12 +321,15 @@ const MissionCardInner = ({
   const isOwned = owned.has(biz.id);
   const isBonus = biz.coins >= 25 && !isRare;
   const isSetCompleting = ss > 0 && (sp + 1) % ss === 0 && !isOwned;
+
   const catEntry = CATEGORIES.find((c) =>
     c.keywords.some((k) => (biz.category ?? "").toLowerCase().includes(k)),
   );
   const catIcon = catEntry?.icon ?? "🏪";
   const catLabel = catEntry?.label ?? "Local";
+
   const coinColor = isRare ? "#f43f5e" : isOwned ? "#60a5fa" : "#ffb800";
+
   const motivText = cs
     ? "You're here! Tap Scan to Claim your reward 🎉"
     : isSetCompleting
@@ -327,34 +337,44 @@ const MissionCardInner = ({
       : arrived
         ? "Just a little closer — you're almost there!"
         : `Visit to earn ${biz.coins} coins and claim your reward 🎁`;
+
   const cardRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+
+  useLayoutEffect(() => {
     const el = cardRef.current;
     if (!el) return;
-    const TRANSITION = "transform 0.6s cubic-bezier(0.16,1,0.3,1), opacity 0.28s ease";
-    const rafId = requestAnimationFrame(() => {
-      if (!el) return;
-      el.style.transition = TRANSITION;
-      if (isExiting) {
-        el.style.opacity = "0";
-        el.style.transform = `translateX(calc(${slideFromPct} - 36px)) translateY(10px) scale(0.98)`;
-      } else {
-        el.style.opacity = "1";
-        el.style.transform = "translateX(-50%) translateY(0) scale(1)";
-      }
-    });
-    return () => cancelAnimationFrame(rafId);
-  }, []);
-  const initStyle: React.CSSProperties = isExiting
-    ? {}
-    : { opacity: 0, transform: `translateX(calc(${slideFromPct} - 36px)) translateY(10px) scale(0.98)` };
+
+    const fromX = `calc(${slideFromPct} - 36px)`;
+    const toX = "-50%";
+
+    el.style.willChange = "transform, opacity";
+    el.style.transition = "none";
+
+    if (isExiting) {
+      el.style.opacity = "1";
+      el.style.transform = `translateX(${toX}) translateY(0) scale(1)`;
+      void el.offsetHeight;
+      el.style.transition =
+        "transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease";
+      el.style.opacity = "0";
+      el.style.transform = `translateX(${fromX}) translateY(8px) scale(0.985)`;
+    } else {
+      el.style.opacity = "0";
+      el.style.transform = `translateX(${fromX}) translateY(8px) scale(0.985)`;
+      void el.offsetHeight;
+      el.style.transition =
+        "transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease";
+      el.style.opacity = "1";
+      el.style.transform = `translateX(${toX}) translateY(0) scale(1)`;
+    }
+
+    return () => {
+      el.style.willChange = "";
+    };
+  }, [slideFromPct, isExiting, biz.id]);
+
   return (
-    <div
-      ref={cardRef}
-      className="ff-card"
-      data-testid="mission-card"
-      style={initStyle}
-    >
+    <div ref={cardRef} className="ff-card" data-testid="mission-card">
       <div className="ff-card-header">
         <span className="ff-card-mission-txt">Current Mission</span>
         <span
@@ -364,12 +384,14 @@ const MissionCardInner = ({
           {p.label}
         </span>
       </div>
+
       <div className="ff-card-r1">
         <span className="ff-card-coins" style={{ color: coinColor }}>
           +{biz.coins}
         </span>
         <span style={{ fontSize: 18, lineHeight: 1 }}>🪙</span>
         <span className="ff-card-name">{biz.name}</span>
+
         {isSetCompleting && <span className="ff-card-badge">🏆 SET!</span>}
         {!isSetCompleting && isRare && (
           <span className="ff-card-badge ff-badge-rare">RARE</span>
@@ -381,6 +403,7 @@ const MissionCardInner = ({
           <span className="ff-card-badge ff-badge-bonus">⚡ Bonus</span>
         )}
       </div>
+
       <div className="ff-card-r2">
         <span>🎁</span>
         <span>{biz.rewardText || "Claim reward"}</span>
@@ -394,6 +417,7 @@ const MissionCardInner = ({
           {fmt(biz.distanceM)}
         </span>
       </div>
+
       {ss > 0 && (
         <div className="ff-card-r3">
           <span>
@@ -404,6 +428,7 @@ const MissionCardInner = ({
           </span>
         </div>
       )}
+
       {ss > 0 && (
         <div className="ff-card-prog">
           {Array.from({ length: ss }, (_, i) => (
@@ -414,7 +439,9 @@ const MissionCardInner = ({
           ))}
         </div>
       )}
+
       <div className="ff-card-motiv">{motivText}</div>
+
       {cs ? (
         <button
           className="ff-scan-btn"
@@ -494,10 +521,30 @@ export default function ResidentMap3D() {
   const [activeEvents, setActiveEvents] = useState<any[]>([]);
   const [cardKey, setCardKey] = useState(0);
   const [slideFromPct, setSlideFromPct] = useState("-50%");
-  const [prevCardData, setPrevCardData] = useState<{ biz: Business; exitPct: string } | null>(null);
+  const [prevCardData, setPrevCardData] = useState<{
+    biz: Business;
+    exitPct: string;
+  } | null>(null);
   const [env] = useState(
     () => new URLSearchParams(window.location.search).get("env") || "prod",
   );
+
+  const swapMissionCard = useCallback(
+    (nextBiz: Business, nextSlideFromPct: string) => {
+      setPrevCardData(
+        chosenBiz ? { biz: chosenBiz, exitPct: nextSlideFromPct } : null,
+      );
+      setSlideFromPct(nextSlideFromPct);
+      setChosenBiz(nextBiz);
+      setCardKey((k) => k + 1);
+
+      window.setTimeout(() => {
+        setPrevCardData(null);
+      }, 340);
+    },
+    [chosenBiz],
+  );
+
   const isDemo =
     env === "qa" ||
     new URLSearchParams(window.location.search).get("demo") === "1";
@@ -530,24 +577,26 @@ export default function ResidentMap3D() {
     const isActive = activeCat === i;
     const next = isActive ? -1 : i;
     prevCatIdxRef.current = i;
+
     const numericPct = -50 + ((i + 0.5) / CATEGORIES.length - 0.5) * 200;
     const pct = `${numericPct}%`;
-    const exitPct = `${-numericPct}%`;
-    setSlideFromPct(pct);
-    if (chosenBiz) {
-      setPrevCardData({ biz: chosenBiz, exitPct });
-      setTimeout(() => setPrevCardData(null), 680);
-    }
+
     if (!isActive) {
-      setCardKey((k) => k + 1);
       const cat = CATEGORIES[i];
       const biz = sorted.find((b) =>
         cat.keywords.some((k) => (b.category ?? "").toLowerCase().includes(k)),
       );
-      setChosenBiz(biz ?? null);
+
+      if (biz) {
+        swapMissionCard(biz, pct);
+      } else {
+        setChosenBiz(null);
+      }
     } else {
       setChosenBiz(null);
+      setPrevCardData(null);
     }
+
     setActiveCat(next);
   }
 
@@ -920,10 +969,10 @@ export default function ResidentMap3D() {
     const activeCatChanged = effectPrevCatRef.current !== activeCat;
     effectPrevCatRef.current = activeCat;
     // Only update chosenBiz on distance refreshes (businesses changed).
-    // handleCatClick owns the category-tap path and already called setChosenBiz+setCardKey
-    // together in one batch — letting the effect overwrite chosenBiz here would race against
-    // that batch and could collapse the two React commits into one paint frame, preventing
-    // the .ff-card DOM node from being torn down and re-inserted (which is what fires ffSlideIn).
+    // handleCatClick owns the category-tap path and already called swapMissionCard
+    // in one batch — letting the effect overwrite chosenBiz here would race against
+    // that batch and could collapse the two React commits into one paint frame,
+    // preventing the .ff-card DOM node from being torn down and re-inserted.
     if (!activeCatChanged && visible.length > 0) {
       setChosenBiz(visible[0]);
     }
@@ -1130,8 +1179,6 @@ export default function ResidentMap3D() {
             border: "rgba(255,255,255,0.15)",
           };
 
-  /* MissionCardInner defined outside component below */
-
   return (
     <div className="ff3d-root">
       <style>{css}</style>
@@ -1327,9 +1374,10 @@ export default function ResidentMap3D() {
         </div>
       )}
 
+      {/* Exit animation card (slides out) */}
       {showUI && businesses.length > 0 && prevCardData && (
         <MissionCardInner
-          key={`prev-${cardKey}`}
+          key={`exit-${prevCardData.biz.id}-${cardKey}`}
           chosen={prevCardData.biz}
           canScan={false}
           isArrived={false}
@@ -1340,16 +1388,17 @@ export default function ResidentMap3D() {
           fmtD={fmtD}
           startScanner={startScanner}
           simulateScan={simulateScan}
-          simulating={false}
-          isDemo={false}
+          simulating={simulating}
+          isDemo={isDemo}
           slideFromPct={prevCardData.exitPct}
           isExiting={true}
         />
       )}
 
+      {/* Live mission card (slides in) */}
       {showUI && businesses.length > 0 && chosen && (
         <MissionCardInner
-          key={cardKey}
+          key={`live-${chosen.id}-${cardKey}`}
           chosen={chosen}
           canScan={canScan}
           isArrived={isArrived}
@@ -1523,6 +1572,23 @@ export default function ResidentMap3D() {
             </button>
           </div>
         </div>
+      )}
+
+      {showUI && (
+        <iframe
+          src="/hunt-ui.html"
+          style={{
+            position: "fixed",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            border: "none",
+            zIndex: 75,
+            background: "transparent",
+            pointerEvents: "none",
+          }}
+          title="FlyerFi Hunt UI"
+        />
       )}
     </div>
   );
