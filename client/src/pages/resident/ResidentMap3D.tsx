@@ -505,7 +505,7 @@ export default function ResidentMap3D() {
     const isActive = activeCat === i;
     const next = isActive ? -1 : i;
     prevCatIdxRef.current = i;
-    const pct = `${((i + 0.5) / CATEGORIES.length) * 100}%`;
+    const pct = `${-50 + ((i + 0.5) / CATEGORIES.length - 0.5) * 200}%`;
     setSlideFromPct(pct);
     if (!isActive) {
       setCardKey((k) => k + 1);
