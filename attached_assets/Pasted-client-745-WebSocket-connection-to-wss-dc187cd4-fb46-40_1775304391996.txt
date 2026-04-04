@@ -1,0 +1,122 @@
+client:745 WebSocket connection to 'wss://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/vite-hmr?token=ILpAgJ1LgeVb' failed: 
+createConnection @ client:745Understand this error
+client:755 WebSocket connection to 'wss://localhost:5173/?token=ILpAgJ1LgeVb' failed: 
+createConnection @ client:755Understand this error
+client:765 [vite] failed to connect to websocket.
+your current setup:
+  (browser) dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/ <--[HTTP]--> localhost:5173/ (server)
+  (browser) dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev:/vite-hmr <--[WebSocket (failing)]--> localhost:5173/ (server)
+Check out your Vite / network configuration and https://vite.dev/config/server-options.html#server-hmr .
+connect @ client:765Understand this error
+ResidentMap3D.tsx:332 Uncaught ReferenceError: activeCat2 is not defined
+    at MissionCardInner (ResidentMap3D.tsx:332:22)
+    at Object.react_stack_bottom_frame (react-dom_client.js?v=3582d97d:18509:20)
+    at renderWithHooks (react-dom_client.js?v=3582d97d:5654:24)
+    at updateFunctionComponent (react-dom_client.js?v=3582d97d:7475:21)
+    at beginWork (react-dom_client.js?v=3582d97d:8525:20)
+    at runWithFiberInDEV (react-dom_client.js?v=3582d97d:997:72)
+    at performUnitOfWork (react-dom_client.js?v=3582d97d:12561:98)
+    at workLoopSync (react-dom_client.js?v=3582d97d:12424:43)
+    at renderRootSync (react-dom_client.js?v=3582d97d:12408:13)
+    at performWorkOnRoot (react-dom_client.js?v=3582d97d:11827:37)Understand this error
+client:809 [vite] TypeError: Cannot read properties of undefined (reading 'send')
+    at Object.send (client:449:7)
+    at Object.send (client:780:16)
+    at Object.send (client:318:23)
+    at Object.send (client:396:30)
+    at HMRClient.send (client:157:18)
+    at HMRContext.send (client:119:18)
+    at sendError (3d:16:7)
+    at 3d:20:3
+    at defaultOnUncaughtError (react-dom_client.js?v=3582d97d:6965:9)
+    at logUncaughtError (react-dom_client.js?v=3582d97d:7020:13)
+error @ client:809Understand this error
+client:809 [vite] TypeError: Cannot read properties of undefined (reading 'send')
+    at Object.send (client:449:7)
+    at Object.send (client:780:16)
+    at Object.send (client:318:23)
+    at Object.send (client:396:30)
+    at HMRClient.send (client:157:18)
+    at HMRContext.send (client:119:18)
+    at sendError (3d:16:7)
+    at 3d:24:3
+error @ client:809Understand this error
+3d:1 Uncaught (in promise) TypeError: Failed to update a ServiceWorker for scope ('https://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/') with script ('https://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/sw.js'): A bad HTTP response code (404) was received when fetching the script.Understand this error
+client:809 [vite] TypeError: Cannot read properties of undefined (reading 'send')
+    at Object.send (client:449:7)
+    at Object.send (client:780:16)
+    at Object.send (client:318:23)
+    at Object.send (client:396:30)
+    at HMRClient.send (client:157:18)
+    at HMRContext.send (client:119:18)
+    at sendError (3d:16:7)
+    at 3d:24:3
+error @ client:809Understand this error
+3d:1 Uncaught (in promise) TypeError: Failed to update a ServiceWorker for scope ('https://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/') with script ('https://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/sw.js'): A bad HTTP response code (404) was received when fetching the script.Understand this error
+client:809 [vite] TypeError: Cannot read properties of undefined (reading 'send')
+    at Object.send (client:449:7)
+    at Object.send (client:780:16)
+    at Object.send (client:318:23)
+    at Object.send (client:396:30)
+    at HMRClient.send (client:157:18)
+    at HMRContext.send (client:119:18)
+    at sendError (3d:16:7)
+    at 3d:24:3
+error @ client:809Understand this error
+3d:1 Uncaught (in promise) TypeError: Failed to update a ServiceWorker for scope ('https://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/') with script ('https://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/sw.js'): A bad HTTP response code (404) was received when fetching the script.Understand this error
+client:809 [vite] TypeError: Cannot read properties of undefined (reading 'send')
+    at Object.send (client:449:7)
+    at Object.send (client:780:16)
+    at Object.send (client:318:23)
+    at Object.send (client:396:30)
+    at HMRClient.send (client:157:18)
+    at HMRContext.send (client:119:18)
+    at sendError (3d:16:7)
+    at 3d:24:3
+error @ client:809Understand this error
+3d:1 Uncaught (in promise) TypeError: Failed to update a ServiceWorker for scope ('https://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/') with script ('https://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/sw.js'): A bad HTTP response code (404) was received when fetching the script.Understand this error
+client:809 [vite] TypeError: Cannot read properties of undefined (reading 'send')
+    at Object.send (client:449:7)
+    at Object.send (client:780:16)
+    at Object.send (client:318:23)
+    at Object.send (client:396:30)
+    at HMRClient.send (client:157:18)
+    at HMRContext.send (client:119:18)
+    at sendError (3d:16:7)
+    at 3d:24:3
+error @ client:809Understand this error
+3d:1 Uncaught (in promise) TypeError: Failed to update a ServiceWorker for scope ('https://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/') with script ('https://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/sw.js'): A bad HTTP response code (404) was received when fetching the script.Understand this error
+client:809 [vite] TypeError: Cannot read properties of undefined (reading 'send')
+    at Object.send (client:449:7)
+    at Object.send (client:780:16)
+    at Object.send (client:318:23)
+    at Object.send (client:396:30)
+    at HMRClient.send (client:157:18)
+    at HMRContext.send (client:119:18)
+    at sendError (3d:16:7)
+    at 3d:24:3
+error @ client:809Understand this error
+3d:1 Uncaught (in promise) TypeError: Failed to update a ServiceWorker for scope ('https://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/') with script ('https://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/sw.js'): A bad HTTP response code (404) was received when fetching the script.Understand this error
+client:809 [vite] TypeError: Cannot read properties of undefined (reading 'send')
+    at Object.send (client:449:7)
+    at Object.send (client:780:16)
+    at Object.send (client:318:23)
+    at Object.send (client:396:30)
+    at HMRClient.send (client:157:18)
+    at HMRContext.send (client:119:18)
+    at sendError (3d:16:7)
+    at 3d:24:3
+error @ client:809Understand this error
+3d:1 Uncaught (in promise) TypeError: Failed to update a ServiceWorker for scope ('https://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/') with script ('https://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/sw.js'): A bad HTTP response code (404) was received when fetching the script.Understand this error
+client:809 [vite] TypeError: Cannot read properties of undefined (reading 'send')
+    at Object.send (client:449:7)
+    at Object.send (client:780:16)
+    at Object.send (client:318:23)
+    at Object.send (client:396:30)
+    at HMRClient.send (client:157:18)
+    at HMRContext.send (client:119:18)
+    at sendError (3d:16:7)
+    at 3d:24:3
+error @ client:809Understand this error
+3d:1 Uncaught (in promise) TypeError: Failed to update a ServiceWorker for scope ('https://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/') with script ('https://dc187cd4-fb46-401a-b001-e661f3c99309-00-26zj2ajbdbl0o.picard.replit.dev/sw.js'): A bad HTTP response code (404) was received when fetching the script.Understand this error
+2sw.js:1 Uncaught (in promise) UnknownError: Failed to execute 'open' on 'CacheStorage': Unexpected internal error.

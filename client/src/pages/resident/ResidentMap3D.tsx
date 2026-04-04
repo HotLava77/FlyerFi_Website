@@ -224,7 +224,7 @@ const css = `
           .ff-set-bonus{color:#ffbe3b;font-weight:900;font-size:17px;letter-spacing:1px;margin-top:3px}
           #ff-overlay{position:fixed;inset:0;z-index:10;pointer-events:none;overflow:hidden}
           .ff-m-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;display:inline-flex;flex-direction:column;align-items:center;cursor:pointer;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.65));will-change:left,top}
-          .ff-card{position:fixed;bottom:68px;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:480px;z-index:81;background:rgba(11,13,22,0.92);border-radius:20px;border:0.5px solid rgba(255,255,255,0.12);padding:12px 14px 11px;animation:ffSlideIn 0.28s cubic-bezier(0.34,1.56,0.64,1);will-change:transform,opacity}
+          .ff-card{position:fixed;bottom:68px;left:50%;transform:translateX(-50%);width:88%;max-width:420px;z-index:81;background:rgba(11,13,22,0.92);border-radius:20px;border:0.5px solid rgba(255,255,255,0.12);padding:12px 14px 11px;transition:left 0.3s cubic-bezier(0.34,1.56,0.64,1),transform 0.3s cubic-bezier(0.34,1.56,0.64,1);will-change:left,transform}
           .ff-card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
           .ff-card-mission-txt{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:2px;color:rgba(255,255,255,0.3)}
           .ff-status-pill{border-radius:999px;padding:3px 8px;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;border:0.5px solid}
