@@ -328,32 +328,32 @@ const MissionCardInner = ({
         ? "Just a little closer — you're almost there!"
         : `Visit to earn ${biz.coins} coins and claim your reward 🎁`;
   const cardRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
+  useEffect(() => {
     const el = cardRef.current;
     if (!el) return;
-    if (isExiting) {
-      el.style.transition = "none";
-      el.style.opacity = "1";
-      el.style.transform = "translateX(-50%) translateY(0) scale(1)";
-      void el.getBoundingClientRect();
-      el.style.transition = "transform 0.6s cubic-bezier(0.16,1,0.3,1), opacity 0.28s ease";
-      el.style.opacity = "0";
-      el.style.transform = `translateX(calc(${slideFromPct} - 36px)) translateY(10px) scale(0.98)`;
-    } else {
-      el.style.transition = "none";
-      el.style.opacity = "0";
-      el.style.transform = `translateX(calc(${slideFromPct} - 36px)) translateY(10px) scale(0.98)`;
-      void el.getBoundingClientRect();
-      el.style.transition = "transform 0.6s cubic-bezier(0.16,1,0.3,1), opacity 0.28s ease";
-      el.style.opacity = "1";
-      el.style.transform = "translateX(-50%) translateY(0) scale(1)";
-    }
+    const TRANSITION = "transform 0.6s cubic-bezier(0.16,1,0.3,1), opacity 0.28s ease";
+    const rafId = requestAnimationFrame(() => {
+      if (!el) return;
+      el.style.transition = TRANSITION;
+      if (isExiting) {
+        el.style.opacity = "0";
+        el.style.transform = `translateX(calc(${slideFromPct} - 36px)) translateY(10px) scale(0.98)`;
+      } else {
+        el.style.opacity = "1";
+        el.style.transform = "translateX(-50%) translateY(0) scale(1)";
+      }
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
+  const initStyle: React.CSSProperties = isExiting
+    ? {}
+    : { opacity: 0, transform: `translateX(calc(${slideFromPct} - 36px)) translateY(10px) scale(0.98)` };
   return (
     <div
       ref={cardRef}
       className="ff-card"
       data-testid="mission-card"
+      style={initStyle}
     >
       <div className="ff-card-header">
         <span className="ff-card-mission-txt">Current Mission</span>
