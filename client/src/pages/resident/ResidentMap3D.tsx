@@ -4,7 +4,6 @@
  */
 import {
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   useCallback,
@@ -231,7 +230,7 @@ const css = `
           .ff-set-bonus{color:#ffbe3b;font-weight:900;font-size:17px;letter-spacing:1px;margin-top:3px}
           #ff-overlay{position:fixed;inset:0;z-index:10;pointer-events:none;overflow:hidden}
           .ff-m-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;display:inline-flex;flex-direction:column;align-items:center;cursor:pointer;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.65));will-change:left,top}
-          .ff-card{position:fixed;bottom:68px;left:50%;width:calc(100% - 24px);max-width:480px;z-index:81;background:rgba(11,13,22,0.92);border-radius:20px;border:0.5px solid rgba(255,255,255,0.12);padding:12px 14px 11px;will-change:transform,opacity}
+          .ff-card{position:fixed;bottom:68px;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:480px;z-index:81;background:rgba(11,13,22,0.92);border-radius:20px;border:0.5px solid rgba(255,255,255,0.12);padding:12px 14px 11px;transition:left 0.32s cubic-bezier(0.22,1,0.36,1);will-change:left}
           .ff-card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
           .ff-card-mission-txt{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:2px;color:rgba(255,255,255,0.3)}
           .ff-status-pill{border-radius:999px;padding:3px 8px;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;border:0.5px solid}
@@ -285,7 +284,7 @@ const css = `
           .ff-qa-badge{font-size:9px;padding:3px 8px;border-radius:20px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:#f59e0b;font-weight:700}
           `;
 
-/* ── Named inner component — fully remounts on cardKey change via key= prop ── */
+/* ── Named inner component — remounts on cardKey change for content transitions ── */
 const MissionCardInner = ({
   chosen: biz,
   canScan: cs,
@@ -299,8 +298,7 @@ const MissionCardInner = ({
   simulateScan: doSim,
   simulating: simming,
   isDemo: demo,
-  slideFromPct,
-  isExiting = false,
+  cardLeft,
 }: {
   chosen: Business;
   canScan: boolean;
@@ -314,8 +312,7 @@ const MissionCardInner = ({
   simulateScan: (b: Business) => void;
   simulating: boolean;
   isDemo: boolean;
-  slideFromPct: string;
-  isExiting?: boolean;
+  cardLeft: number;
 }) => {
   const isRare = biz.coins >= 40;
   const isOwned = owned.has(biz.id);
@@ -338,43 +335,12 @@ const MissionCardInner = ({
         ? "Just a little closer — you're almost there!"
         : `Visit to earn ${biz.coins} coins and claim your reward 🎁`;
 
-  const cardRef = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const el = cardRef.current;
-    if (!el) return;
-
-    const fromX = `calc(${slideFromPct} - 36px)`;
-    const toX = "-50%";
-
-    el.style.willChange = "transform, opacity";
-    el.style.transition = "none";
-
-    if (isExiting) {
-      el.style.opacity = "1";
-      el.style.transform = `translateX(${toX}) translateY(0) scale(1)`;
-      void el.offsetHeight;
-      el.style.transition =
-        "transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease";
-      el.style.opacity = "0";
-      el.style.transform = `translateX(${fromX}) translateY(8px) scale(0.985)`;
-    } else {
-      el.style.opacity = "0";
-      el.style.transform = `translateX(${fromX}) translateY(8px) scale(0.985)`;
-      void el.offsetHeight;
-      el.style.transition =
-        "transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease";
-      el.style.opacity = "1";
-      el.style.transform = `translateX(${toX}) translateY(0) scale(1)`;
-    }
-
-    return () => {
-      el.style.willChange = "";
-    };
-  }, [slideFromPct, isExiting, biz.id]);
-
   return (
-    <div ref={cardRef} className="ff-card" data-testid="mission-card">
+    <div
+      className="ff-card"
+      data-testid="mission-card"
+      style={{ left: `${cardLeft}%` }}
+    >
       <div className="ff-card-header">
         <span className="ff-card-mission-txt">Current Mission</span>
         <span
@@ -520,29 +486,9 @@ export default function ResidentMap3D() {
   const [showSetBanner, setShowSetBanner] = useState(false);
   const [activeEvents, setActiveEvents] = useState<any[]>([]);
   const [cardKey, setCardKey] = useState(0);
-  const [slideFromPct, setSlideFromPct] = useState("-50%");
-  const [prevCardData, setPrevCardData] = useState<{
-    biz: Business;
-    exitPct: string;
-  } | null>(null);
+  const [cardX, setCardX] = useState(50);
   const [env] = useState(
     () => new URLSearchParams(window.location.search).get("env") || "prod",
-  );
-
-  const swapMissionCard = useCallback(
-    (nextBiz: Business, nextSlideFromPct: string) => {
-      setPrevCardData(
-        chosenBiz ? { biz: chosenBiz, exitPct: nextSlideFromPct } : null,
-      );
-      setSlideFromPct(nextSlideFromPct);
-      setChosenBiz(nextBiz);
-      setCardKey((k) => k + 1);
-
-      window.setTimeout(() => {
-        setPrevCardData(null);
-      }, 340);
-    },
-    [chosenBiz],
   );
 
   const isDemo =
@@ -578,23 +524,23 @@ export default function ResidentMap3D() {
     const next = isActive ? -1 : i;
     prevCatIdxRef.current = i;
 
-    const numericPct = -50 + ((i + 0.5) / CATEGORIES.length - 0.5) * 200;
-    const pct = `${numericPct}%`;
-
     if (!isActive) {
       const cat = CATEGORIES[i];
       const biz = sorted.find((b) =>
         cat.keywords.some((k) => (b.category ?? "").toLowerCase().includes(k)),
       );
+      const newX = Math.max(14, Math.min(86, 8 + ((i + 0.5) / CATEGORIES.length) * 84));
 
       if (biz) {
-        swapMissionCard(biz, pct);
+        setChosenBiz(biz);
+        setCardKey((k) => k + 1);
       } else {
         setChosenBiz(null);
       }
+      setCardX(newX);
     } else {
       setChosenBiz(null);
-      setPrevCardData(null);
+      setCardX(50);
     }
 
     setActiveCat(next);
@@ -969,7 +915,7 @@ export default function ResidentMap3D() {
     const activeCatChanged = effectPrevCatRef.current !== activeCat;
     effectPrevCatRef.current = activeCat;
     // Only update chosenBiz on distance refreshes (businesses changed).
-    // handleCatClick owns the category-tap path and already called swapMissionCard
+    // handleCatClick owns the category-tap path and already set chosenBiz+cardX
     // in one batch — letting the effect overwrite chosenBiz here would race against
     // that batch and could collapse the two React commits into one paint frame,
     // preventing the .ff-card DOM node from being torn down and re-inserted.
@@ -1374,31 +1320,10 @@ export default function ResidentMap3D() {
         </div>
       )}
 
-      {/* Exit animation card (slides out) */}
-      {showUI && businesses.length > 0 && prevCardData && (
-        <MissionCardInner
-          key={`exit-${prevCardData.biz.id}-${cardKey}`}
-          chosen={prevCardData.biz}
-          canScan={false}
-          isArrived={false}
-          pill={pill}
-          setSize={setSize}
-          setProgress={setProgress}
-          ownedIds={ownedIds}
-          fmtD={fmtD}
-          startScanner={startScanner}
-          simulateScan={simulateScan}
-          simulating={simulating}
-          isDemo={isDemo}
-          slideFromPct={prevCardData.exitPct}
-          isExiting={true}
-        />
-      )}
-
-      {/* Live mission card (slides in) */}
+      {/* Mission card — slides horizontally via left% CSS transition */}
       {showUI && businesses.length > 0 && chosen && (
         <MissionCardInner
-          key={`live-${chosen.id}-${cardKey}`}
+          key={`card-${chosen.id}-${cardKey}`}
           chosen={chosen}
           canScan={canScan}
           isArrived={isArrived}
@@ -1411,7 +1336,7 @@ export default function ResidentMap3D() {
           simulateScan={simulateScan}
           simulating={simulating}
           isDemo={isDemo}
-          slideFromPct={slideFromPct}
+          cardLeft={cardX}
         />
       )}
 
