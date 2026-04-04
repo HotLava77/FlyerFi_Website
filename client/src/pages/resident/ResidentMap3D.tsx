@@ -217,14 +217,14 @@ const css = `
           .ff-ev-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-size:10px;font-weight:800;white-space:nowrap;flex-shrink:0}
           .ff-set-pill{background:rgba(167,139,250,0.14);color:#a78bfa;border:0.5px solid rgba(167,139,250,0.28);border-radius:20px;padding:3px 9px;font-size:10px;font-weight:800;white-space:nowrap;flex-shrink:0}
           .ff-2d-link{margin-left:auto;flex-shrink:0;background:rgba(59,130,246,0.15);color:#60a5fa;font-size:10px;font-weight:800;padding:3px 10px;border-radius:20px;border:0.5px solid rgba(59,130,246,0.3);text-decoration:none}
-          .ff-arrival-banner{position:fixed;top:90px;left:50%;transform:translateX(-50%);z-index:90;background:rgba(16,185,129,0.16);color:#10b981;border:0.5px solid rgba(16,185,129,0.4);border-radius:999px;padding:5px 14px;font-size:11px;font-weight:800;white-space:nowrap;pointer-events:none}
+          .ff-arrival-banner{position:fixed;top:90px;left:50%;z-index:90;background:rgba(16,185,129,0.16);color:#10b981;border:0.5px solid rgba(16,185,129,0.4);border-radius:999px;padding:5px 14px;font-size:11px;font-weight:800;white-space:nowrap;pointer-events:none}
           .ff-set-banner{position:fixed;top:64px;left:50%;z-index:90;width:84%;max-width:320px;animation:setSlide 0.4s cubic-bezier(0.34,1.56,0.64,1)}
           .ff-set-top{background:#edf2f7;color:#16233f;font-weight:900;font-size:18px;text-align:center;padding:10px;border-radius:14px 14px 0 0;border:1px solid #d7dce5}
           .ff-set-bot{background:#16233f;color:#fff;text-align:center;padding:10px 14px 12px;border-radius:0 0 14px 14px;border:1px solid rgba(255,255,255,0.1);border-top:none}
           .ff-set-bonus{color:#ffbe3b;font-weight:900;font-size:17px;letter-spacing:1px;margin-top:3px}
           #ff-overlay{position:fixed;inset:0;z-index:10;pointer-events:none;overflow:hidden}
           .ff-m-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;display:inline-flex;flex-direction:column;align-items:center;cursor:pointer;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.65));will-change:left,top}
-          .ff-card{position:fixed;bottom:68px;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:480px;z-index:81;background:rgba(11,13,22,0.92);border-radius:20px;border:0.5px solid rgba(255,255,255,0.12);padding:12px 14px 11px;animation:ffSlideIn 0.28s cubic-bezier(0.34,1.56,0.64,1);will-change:transform,opacity}
+          .ff-card{position:fixed;bottom:68px;left:50%;width:calc(100% - 24px);max-width:480px;z-index:81;background:rgba(11,13,22,0.92);border-radius:20px;border:0.5px solid rgba(255,255,255,0.12);padding:12px 14px 11px;animation:ffSlideIn 0.28s cubic-bezier(0.34,1.56,0.64,1) forwards;will-change:transform,opacity}
           .ff-card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
           .ff-card-mission-txt{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:2px;color:rgba(255,255,255,0.3)}
           .ff-status-pill{border-radius:999px;padding:3px 8px;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;border:0.5px solid}
@@ -325,12 +325,16 @@ const MissionCardInner = ({
       : arrived
         ? "Just a little closer — you're almost there!"
         : `Visit to earn ${biz.coins} coins and claim your reward 🎁`;
+  const animName = `ffs_${Date.now()}`;
+  const fromX = `calc(${slideFromPct} - 36px)`;
   return (
-    <div
-      className="ff-card"
-      data-testid="mission-card"
-      style={{ ["--ff-slide-from" as any]: slideFromPct }}
-    >
+    <>
+      <style>{`@keyframes ${animName}{from{opacity:0;transform:translateX(${fromX}) translateY(10px) scale(0.98)}to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}`}</style>
+      <div
+        className="ff-card"
+        data-testid="mission-card"
+        style={{ animation: `${animName} 0.28s cubic-bezier(0.34,1.56,0.64,1) forwards` }}
+      >
       <div className="ff-card-header">
         <span className="ff-card-mission-txt">Current Mission</span>
         <span
@@ -431,7 +435,8 @@ const MissionCardInner = ({
           <span>Go There</span>
         </a>
       )}
-    </div>
+      </div>
+    </>
   );
 };
 
@@ -502,13 +507,14 @@ export default function ResidentMap3D() {
   void getTier;
 
   function handleCatClick(i: number) {
-    const isActive = activeCat === i;
-    const next = isActive ? -1 : i;
-    prevCatIdxRef.current = i;
-    const pct = `${-50 + ((i + 0.5) / CATEGORIES.length - 0.5) * 200}%`;
-    setSlideFromPct(pct);
-    if (!isActive) {
-      setCardKey((k) => k + 1);
+  const isActive = activeCat === i;
+  const next = isActive ? -1 : i;
+  prevCatIdxRef.current = i;
+  const pct = `${-50 + ((i + 0.5) / CATEGORIES.length - 0.5) * 200}%`;
+  setSlideFromPct(pct);
+  document.documentElement.style.setProperty("--ff-slide-from", pct);
+  if (!isActive) {
+    setCardKey((k) => k + 1);
       const cat = CATEGORIES[i];
       const biz = sorted.find((b) =>
         cat.keywords.some((k) => (b.category ?? "").toLowerCase().includes(k)),
