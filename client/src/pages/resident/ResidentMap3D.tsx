@@ -2,7 +2,7 @@
  * ResidentMap3D — FlyerFi Hunt Mode
  * Phase 1-6 engine + mockup UI + card slide animation
  */
-import { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import jsQR from "jsqr";
 import { useGeolocationWatch } from "../../hooks/useGeolocationWatch";
 import { useHaptics } from "../../hooks/useHaptics";
@@ -224,7 +224,7 @@ const css = `
           .ff-set-bonus{color:#ffbe3b;font-weight:900;font-size:17px;letter-spacing:1px;margin-top:3px}
           #ff-overlay{position:fixed;inset:0;z-index:10;pointer-events:none;overflow:hidden}
           .ff-m-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;display:inline-flex;flex-direction:column;align-items:center;cursor:pointer;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.65));will-change:left,top}
-          .ff-card{position:fixed;bottom:68px;left:50%;width:calc(100% - 24px);max-width:480px;z-index:81;background:rgba(11,13,22,0.92);border-radius:20px;border:0.5px solid rgba(255,255,255,0.12);padding:12px 14px 11px;animation:ffSlideIn 0.28s cubic-bezier(0.34,1.56,0.64,1) forwards;will-change:transform,opacity}
+          .ff-card{position:fixed;bottom:68px;left:50%;width:calc(100% - 24px);max-width:480px;z-index:81;background:rgba(11,13,22,0.92);border-radius:20px;border:0.5px solid rgba(255,255,255,0.12);padding:12px 14px 11px;will-change:transform,opacity}
           .ff-card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
           .ff-card-mission-txt{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:2px;color:rgba(255,255,255,0.3)}
           .ff-status-pill{border-radius:999px;padding:3px 8px;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;border:0.5px solid}
@@ -293,6 +293,7 @@ const MissionCardInner = ({
   simulating: simming,
   isDemo: demo,
   slideFromPct,
+  isExiting,
 }: {
   chosen: Business;
   canScan: boolean;
@@ -307,6 +308,7 @@ const MissionCardInner = ({
   simulating: boolean;
   isDemo: boolean;
   slideFromPct: string;
+  isExiting?: boolean;
 }) => {
   const isRare = biz.coins >= 40;
   const isOwned = owned.has(biz.id);
@@ -329,14 +331,23 @@ const MissionCardInner = ({
   useLayoutEffect(() => {
     const el = cardRef.current;
     if (!el) return;
-    const fromX = `calc(${slideFromPct} - 36px)`;
-    el.style.transition = "none";
-    el.style.opacity = "0";
-    el.style.transform = `translateX(${fromX}) translateY(10px) scale(0.98)`;
-    void el.getBoundingClientRect();
-    el.style.transition = "transform 0.6s cubic-bezier(0.16,1,0.3,1), opacity 0.28s ease";
-    el.style.opacity = "1";
-    el.style.transform = "translateX(-50%) translateY(0) scale(1)";
+    if (isExiting) {
+      el.style.transition = "none";
+      el.style.opacity = "1";
+      el.style.transform = "translateX(-50%) translateY(0) scale(1)";
+      void el.getBoundingClientRect();
+      el.style.transition = "transform 0.6s cubic-bezier(0.16,1,0.3,1), opacity 0.28s ease";
+      el.style.opacity = "0";
+      el.style.transform = `translateX(calc(${slideFromPct} - 36px)) translateY(10px) scale(0.98)`;
+    } else {
+      el.style.transition = "none";
+      el.style.opacity = "0";
+      el.style.transform = `translateX(calc(${slideFromPct} - 36px)) translateY(10px) scale(0.98)`;
+      void el.getBoundingClientRect();
+      el.style.transition = "transform 0.6s cubic-bezier(0.16,1,0.3,1), opacity 0.28s ease";
+      el.style.opacity = "1";
+      el.style.transform = "translateX(-50%) translateY(0) scale(1)";
+    }
   }, []);
   return (
     <div
@@ -483,6 +494,7 @@ export default function ResidentMap3D() {
   const [activeEvents, setActiveEvents] = useState<any[]>([]);
   const [cardKey, setCardKey] = useState(0);
   const [slideFromPct, setSlideFromPct] = useState("-50%");
+  const [prevCardData, setPrevCardData] = useState<{ biz: Business; exitPct: string } | null>(null);
   const [env] = useState(
     () => new URLSearchParams(window.location.search).get("env") || "prod",
   );
@@ -515,14 +527,19 @@ export default function ResidentMap3D() {
   void getTier;
 
   function handleCatClick(i: number) {
-  const isActive = activeCat === i;
-  const next = isActive ? -1 : i;
-  prevCatIdxRef.current = i;
-  const pct = `${-50 + ((i + 0.5) / CATEGORIES.length - 0.5) * 200}%`;
-  setSlideFromPct(pct);
-  document.documentElement.style.setProperty("--ff-slide-from", pct);
-  if (!isActive) {
-    setCardKey((k) => k + 1);
+    const isActive = activeCat === i;
+    const next = isActive ? -1 : i;
+    prevCatIdxRef.current = i;
+    const numericPct = -50 + ((i + 0.5) / CATEGORIES.length - 0.5) * 200;
+    const pct = `${numericPct}%`;
+    const exitPct = `${-numericPct}%`;
+    setSlideFromPct(pct);
+    if (chosenBiz) {
+      setPrevCardData({ biz: chosenBiz, exitPct });
+      setTimeout(() => setPrevCardData(null), 680);
+    }
+    if (!isActive) {
+      setCardKey((k) => k + 1);
       const cat = CATEGORIES[i];
       const biz = sorted.find((b) =>
         cat.keywords.some((k) => (b.category ?? "").toLowerCase().includes(k)),
@@ -1308,6 +1325,26 @@ export default function ResidentMap3D() {
             <div className="ff-set-bonus">+BONUS COINS 🏆</div>
           </div>
         </div>
+      )}
+
+      {showUI && businesses.length > 0 && prevCardData && (
+        <MissionCardInner
+          key={`prev-${cardKey}`}
+          chosen={prevCardData.biz}
+          canScan={false}
+          isArrived={false}
+          pill={pill}
+          setSize={setSize}
+          setProgress={setProgress}
+          ownedIds={ownedIds}
+          fmtD={fmtD}
+          startScanner={startScanner}
+          simulateScan={simulateScan}
+          simulating={false}
+          isDemo={false}
+          slideFromPct={prevCardData.exitPct}
+          isExiting={true}
+        />
       )}
 
       {showUI && businesses.length > 0 && chosen && (
