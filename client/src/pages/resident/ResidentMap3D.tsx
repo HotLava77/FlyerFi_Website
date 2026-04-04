@@ -533,7 +533,6 @@ export default function ResidentMap3D() {
 
       if (biz) {
         setChosenBiz(biz);
-        setCardKey((k) => k + 1);
       } else {
         setChosenBiz(null);
       }
@@ -1323,7 +1322,7 @@ export default function ResidentMap3D() {
       {/* Mission card — slides horizontally via left% CSS transition */}
       {showUI && businesses.length > 0 && chosen && (
         <MissionCardInner
-          key={`card-${chosen.id}-${cardKey}`}
+          key="mission-card"
           chosen={chosen}
           canScan={canScan}
           isArrived={isArrived}
@@ -1499,22 +1498,6 @@ export default function ResidentMap3D() {
         </div>
       )}
 
-      {showUI && (
-        <iframe
-          src="/hunt-ui.html"
-          style={{
-            position: "fixed",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            border: "none",
-            zIndex: 75,
-            background: "transparent",
-            pointerEvents: "none",
-          }}
-          title="FlyerFi Hunt UI"
-        />
-      )}
     </div>
   );
 }
