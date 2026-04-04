@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Slide Navigation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .card-container {
+            perspective: 1000px;
+        }
+        .slide-transition {
+            transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen flex flex-col items-center justify-center p-4">
+
+    <div class="w-full max-w-4xl">
+        <!-- Navigation Pane -->
+        <nav class="bg-white rounded-2xl shadow-sm border border-slate-200 p-2 mb-8 flex justify-between items-center overflow-hidden">
+            <div class="flex space-x-1 relative w-full">
+                <!-- Highlight Indicator -->
+                <div id="nav-indicator" class="absolute h-full bg-indigo-600 rounded-xl transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] z-0"></div>
+                
+                <button onclick="switchTab(0, this)" class="nav-btn px-6 py-3 rounded-xl text-sm font-medium z-10 transition-colors duration-300 text-white w-1/3">
+                    <i class="fas fa-chart-line mr-2"></i>Analytics
+                </button>
+                <button onclick="switchTab(1, this)" class="nav-btn px-6 py-3 rounded-xl text-sm font-medium z-10 transition-colors duration-300 text-slate-500 hover:text-slate-700 w-1/3">
+                    <i class="fas fa-layer-group mr-2"></i>Projects
+                </button>
+                <button onclick="switchTab(2, this)" class="nav-btn px-6 py-3 rounded-xl text-sm font-medium z-10 transition-colors duration-300 text-slate-500 hover:text-slate-700 w-1/3">
+                    <i class="fas fa-cog mr-2"></i>Settings
+                </button>
+            </div>
+        </nav>
+
+        <!-- Card Viewport -->
+        <div class="relative overflow-hidden rounded-3xl bg-white shadow-xl border border-slate-100 h-[400px]">
+            <div id="card-wrapper" class="flex h-full slide-transition" style="width: 300%; transform: translateX(0%);">
+                
+                <!-- Card 1: Analytics -->
+                <div class="w-1/3 h-full p-8 flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-start mb-6">
+                            <h2 class="text-2xl font-semibold text-slate-800">Performance Analytics</h2>
+                            <span class="bg-green-100 text-green-600 text-xs font-bold px-2.5 py-1 rounded-full">+12.5%</span>
+                        </div>
+                        <div class="space-y-4">
+                            <div class="h-32 bg-slate-50 rounded-xl border border-dashed border-slate-200 flex items-center justify-center">
+                                <span class="text-slate-400 text-sm">Interactive Graph Placeholder</span>
+                            </div>
+                            <p class="text-slate-500 leading-relaxed">Your engagement metrics are trending upwards. Track real-time visitor data and conversion rates.</p>
+                        </div>
+                    </div>
+                    <button class="w-full bg-slate-900 text-white py-3 rounded-xl font-medium hover:bg-slate-800 transition-colors">View Detailed Report</button>
+                </div>
+
+                <!-- Card 2: Projects -->
+                <div class="w-1/3 h-full p-8 flex flex-col justify-between">
+                    <div>
+                        <h2 class="text-2xl font-semibold text-slate-800 mb-6">Active Projects</h2>
+                        <div class="space-y-4">
+                            <div class="flex items-center p-4 bg-slate-50 rounded-xl border border-slate-100">
+                                <div class="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center text-indigo-600 mr-4">
+                                    <i class="fas fa-code"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-medium text-slate-700">UI Refresh 2.0</h4>
+                                    <p class="text-xs text-slate-400">85% Completed</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center p-4 bg-slate-50 rounded-xl border border-slate-100">
+                                <div class="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center text-emerald-600 mr-4">
+                                    <i class="fas fa-mobile-alt"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-medium text-slate-700">Mobile App Beta</h4>
+                                    <p class="text-xs text-slate-400">42% Completed</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="w-full bg-slate-900 text-white py-3 rounded-xl font-medium hover:bg-slate-800 transition-colors">Create New Project</button>
+                </div>
+
+                <!-- Card 3: Settings -->
+                <div class="w-1/3 h-full p-8 flex flex-col justify-between">
+                    <div>
+                        <h2 class="text-2xl font-semibold text-slate-800 mb-6">Account Settings</h2>
+                        <div class="space-y-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h4 class="font-medium text-slate-700">Email Notifications</h4>
+                                    <p class="text-xs text-slate-400">Receive weekly digests</p>
+                                </div>
+                                <div class="w-12 h-6 bg-indigo-600 rounded-full relative cursor-pointer">
+                                    <div class="absolute right-1 top-1 w-4 h-4 bg-white rounded-full shadow-sm"></div>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h4 class="font-medium text-slate-700">Two-Factor Auth</h4>
+                                    <p class="text-xs text-slate-400">Enable secure login</p>
+                                </div>
+                                <div class="w-12 h-6 bg-slate-200 rounded-full relative cursor-pointer">
+                                    <div class="absolute left-1 top-1 w-4 h-4 bg-white rounded-full shadow-sm"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="w-full bg-slate-100 text-slate-600 py-3 rounded-xl font-medium hover:bg-slate-200 transition-colors">Save Preferences</button>
+                </div>
+
+            </div>
+        </div>
+        
+        <p class="text-center mt-6 text-slate-400 text-sm">Click the navigation items to see the card slide.</p>
+    </div>
+
+    <script>
+        const indicator = document.getElementById('nav-indicator');
+        const wrapper = document.getElementById('card-wrapper');
+        const buttons = document.querySelectorAll('.nav-btn');
+
+        function updateIndicator(btn) {
+            indicator.style.width = `${btn.offsetWidth}px`;
+            indicator.style.left = `${btn.offsetLeft}px`;
+        }
+
+        function switchTab(index, btn) {
+            // Update indicator
+            updateIndicator(btn);
+
+            // Update button styles
+            buttons.forEach(b => {
+                b.classList.remove('text-white');
+                b.classList.add('text-slate-500', 'hover:text-slate-700');
+            });
+            btn.classList.remove('text-slate-500', 'hover:text-slate-700');
+            btn.classList.add('text-white');
+
+            // Slide the card wrapper
+            const translateValue = index * (100 / 3);
+            wrapper.style.transform = `translateX(-${translateValue}%)`;
+        }
+
+        // Initialize indicator position
+        window.onload = () => {
+            updateIndicator(buttons[0]);
+        };
+    </script>
+</body>
+</html>

@@ -2,7 +2,7 @@
  * ResidentMap3D — FlyerFi Hunt Mode
  * Phase 1-6 engine + mockup UI + card slide animation
  */
-import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from "react";
 import jsQR from "jsqr";
 import { useGeolocationWatch } from "../../hooks/useGeolocationWatch";
 import { useHaptics } from "../../hooks/useHaptics";
@@ -325,16 +325,25 @@ const MissionCardInner = ({
       : arrived
         ? "Just a little closer — you're almost there!"
         : `Visit to earn ${biz.coins} coins and claim your reward 🎁`;
-  const animName = `ffs_${Date.now()}`;
-  const fromX = `calc(${slideFromPct} - 36px)`;
+  const cardRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    const fromX = `calc(${slideFromPct} - 36px)`;
+    el.style.transition = "none";
+    el.style.opacity = "0";
+    el.style.transform = `translateX(${fromX}) translateY(10px) scale(0.98)`;
+    void el.getBoundingClientRect();
+    el.style.transition = "transform 0.6s cubic-bezier(0.16,1,0.3,1), opacity 0.28s ease";
+    el.style.opacity = "1";
+    el.style.transform = "translateX(-50%) translateY(0) scale(1)";
+  }, []);
   return (
-    <>
-      <style>{`@keyframes ${animName}{from{opacity:0;transform:translateX(${fromX}) translateY(10px) scale(0.98)}to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}`}</style>
-      <div
-        className="ff-card"
-        data-testid="mission-card"
-        style={{ animation: `${animName} 0.28s cubic-bezier(0.34,1.56,0.64,1) forwards` }}
-      >
+    <div
+      ref={cardRef}
+      className="ff-card"
+      data-testid="mission-card"
+    >
       <div className="ff-card-header">
         <span className="ff-card-mission-txt">Current Mission</span>
         <span
@@ -435,8 +444,7 @@ const MissionCardInner = ({
           <span>Go There</span>
         </a>
       )}
-      </div>
-    </>
+    </div>
   );
 };
 
