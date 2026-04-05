@@ -1,13 +1,111 @@
-import { useState } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Trophy, Gift, MapPin, Scan, Crown, Medal, Award, Zap } from "lucide-react";
-import { HeroButton } from "@/components/hero-button";
-import { StatusStrip } from "@/components/hunt/StatusStrip";
-import { StampBoard } from "@/components/hunt/StampBoard";
-import { DailyMissionsCard } from "@/components/hunt/DailyMissionsCard";
-import { ScanRewardModal } from "@/components/hunt/ScanRewardModal";
+
+const HUNT_CSS = `
+  .hunt-glass {
+    background: rgba(15,23,42,0.6);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px;
+  }
+  .hunt-pill {
+    background: rgba(59,130,246,0.12);
+    color: #93c5fd;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(59,130,246,0.3);
+    display: inline-block;
+  }
+  .hunt-tab {
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: rgba(255,255,255,0.6);
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.04);
+    transition: all 0.2s ease;
+    cursor: pointer;
+  }
+  .hunt-tab.hunt-tab-active {
+    color: #fefefd;
+    border-color: rgba(59,130,246,0.4);
+    background: rgba(59,130,246,0.2);
+    box-shadow: 0 0 18px rgba(59,130,246,0.3);
+  }
+  .hunt-stamp {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    border: 1px dashed rgba(255,255,255,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255,255,255,0.3);
+    font-weight: 700;
+    font-size: 0.85rem;
+    background: rgba(255,255,255,0.02);
+  }
+  .hunt-stamp.filled {
+    border: 1px solid rgba(16,185,129,0.4);
+    background: rgba(16,185,129,0.12);
+    color: #10b981;
+    box-shadow: 0 0 12px rgba(16,185,129,0.35);
+  }
+  .hunt-mission {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .hunt-leader-row {
+    background: rgba(255,255,255,0.02);
+    border-radius: 12px;
+    padding: 14px 16px;
+    border: 1px solid transparent;
+  }
+  .hunt-leader-row.top1 { background: rgba(251,191,36,0.1); border-color: rgba(251,191,36,0.2); }
+  .hunt-leader-row.top2 { background: rgba(192,192,192,0.1); border-color: rgba(192,192,192,0.2); }
+  .hunt-leader-row.top3 { background: rgba(205,127,50,0.1); border-color: rgba(205,127,50,0.2); }
+  .hunt-prize-card {
+    border-radius: 16px;
+    overflow: hidden;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.1);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+  .hunt-prize-card:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(0,0,0,0.4); }
+  .hunt-prize-img { width: 100%; height: 180px; object-fit: cover; display: block; }
+  .hunt-modal-backdrop {
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+  }
+  .hunt-hero-bg {
+    background-image: url('https://replicate.delivery/xezq/UBFQSIraf22dKypQkgVDS1D00NqJoGckjkIMuvY1XnGA8BMLA/out.png');
+    background-size: cover;
+    background-position: center;
+  }
+  .hunt-input {
+    width: 100%;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    padding: 12px 16px;
+    color: #ffffff;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .hunt-input:focus {
+    border-color: rgba(59,130,246,0.5);
+    box-shadow: 0 0 0 1px rgba(59,130,246,0.3);
+  }
+  .hunt-input::placeholder { color: rgba(255,255,255,0.35); }
+`;
 
 interface HuntParticipant {
   name: string;
@@ -42,33 +140,82 @@ interface UserProgress {
   level: number;
   currentStreak: number;
   longestStreak: number;
-  stampBoard: {
-    filled: number;
-    total: number;
-    completedCount: number;
-    boardNumber: number;
-  };
+  stampBoard: { filled: number; total: number; completedCount: number; boardNumber: number };
   dailyMissions: Array<{
-    code: string;
-    title: string;
-    description: string;
-    progress: number;
-    goal: number;
-    completed: boolean;
-    rewardPoints: number;
-    rewardXp: number;
+    code: string; title: string; description: string;
+    progress: number; goal: number; completed: boolean;
+    rewardPoints: number; rewardXp: number;
   }>;
+}
+
+function tierInfo(tier: string) {
+  switch (tier) {
+    case "platinum": return { label: "Platinum Explorer", color: "#E5E4E2", nextPts: 1000 };
+    case "gold":     return { label: "Gold Explorer",     color: "#FFD700", nextPts: 500 };
+    case "silver":   return { label: "Silver Explorer",   color: "#C0C0C0", nextPts: 250 };
+    case "bronze":   return { label: "Bronze Explorer",   color: "#CD7F32", nextPts: 0 };
+    default:         return { label: "Explorer",          color: "#708bfc", nextPts: 0 };
+  }
+}
+
+function tierEmoji(tier: string) {
+  switch (tier) {
+    case "platinum": return "💎";
+    case "gold":     return "🏆";
+    case "silver":   return "🥈";
+    case "bronze":   return "🎖️";
+    default:         return "🎯";
+  }
+}
+
+function missionAccent(idx: number) {
+  const colors = ["#10b981", "#a855f7", "#facc15", "#3b82f6", "#f97316"];
+  return colors[idx % colors.length];
+}
+
+function HeroBtn({ children, onClick, disabled, pad = "12px 36px", size = "1rem", fullWidth = false }: {
+  children: ReactNode; onClick?: () => void; disabled?: boolean;
+  pad?: string; size?: string; fullWidth?: boolean;
+}) {
+  return (
+    <div
+      className={`button-container${fullWidth ? " w-full" : ""}`}
+      style={{ "--btn-pad": pad, "--btn-size": size, display: fullWidth ? "block" : "inline-block" } as React.CSSProperties}
+    >
+      <div className="corner corner-tl" />
+      <div className="corner corner-tr" />
+      <div className="corner corner-bl" />
+      <div className="corner corner-br" />
+      <div className="button-inner-border">
+        <button
+          className={`advertise-button${fullWidth ? " w-full" : ""}`}
+          onClick={onClick}
+          disabled={disabled}
+          style={{ opacity: disabled ? 0.5 : 1, cursor: disabled ? "not-allowed" : "pointer", width: fullWidth ? "100%" : undefined }}
+        >
+          {children}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export default function ScavengerHuntPage() {
   const queryClient = useQueryClient();
-  const [isJoined, setIsJoined] = useState(false);
+  const storedEmail = typeof window !== "undefined" ? localStorage.getItem("hunt_email") : null;
+
+  const [tab, setTab] = useState<"join" | "joined">(storedEmail ? "joined" : "join");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [rewardModalOpen, setRewardModalOpen] = useState(false);
   const [scanReward, setScanReward] = useState<any>(null);
 
-  const storedEmail = typeof window !== "undefined" ? localStorage.getItem("hunt_email") : null;
+  useEffect(() => {
+    const el = document.createElement("style");
+    el.textContent = HUNT_CSS;
+    document.head.appendChild(el);
+    return () => { try { document.head.removeChild(el); } catch {} };
+  }, []);
 
   const { data: leaderboard, isLoading: leaderboardLoading } = useQuery<HuntParticipant[]>({
     queryKey: ["hunt-leaderboard"],
@@ -109,10 +256,8 @@ export default function ScavengerHuntPage() {
       return res.json();
     },
     onSuccess: () => {
-      if (typeof window !== "undefined") {
-        localStorage.setItem("hunt_email", email);
-      }
-      setIsJoined(true);
+      if (typeof window !== "undefined") localStorage.setItem("hunt_email", email);
+      setTab("joined");
       queryClient.invalidateQueries({ queryKey: ["hunt-progress"] });
       queryClient.invalidateQueries({ queryKey: ["hunt-leaderboard"] });
     },
@@ -137,394 +282,425 @@ export default function ScavengerHuntPage() {
     },
   });
 
-  const getTierInfo = (tier: string) => {
-    switch (tier) {
-      case "platinum":
-        return { name: "Platinum Explorer", color: "#E5E4E2", points: 1000 };
-      case "gold":
-        return { name: "Gold Explorer", color: "#FFD700", points: 500 };
-      case "silver":
-        return { name: "Silver Explorer", color: "#C0C0C0", points: 250 };
-      case "bronze":
-        return { name: "Bronze Explorer", color: "#CD7F32", points: 0 };
-      default:
-        return { name: "Explorer", color: "#708bfc", points: 0 };
-    }
+  const leaderRowClass = (idx: number) => {
+    if (idx === 0) return "hunt-leader-row top1";
+    if (idx === 1) return "hunt-leader-row top2";
+    if (idx === 2) return "hunt-leader-row top3";
+    return "hunt-leader-row";
   };
 
-  const hasJoined = isJoined || !!storedEmail;
+  const leaderBadge = (idx: number, rank?: number) => {
+    if (idx === 0) return { bg: "rgba(251,191,36,0.2)", color: "#FCD34D", label: "🥇" };
+    if (idx === 1) return { bg: "rgba(229,231,235,0.2)", color: "#E5E7EB", label: "🥈" };
+    if (idx === 2) return { bg: "rgba(205,127,50,0.2)", color: "#CD7F32", label: "🥉" };
+    return { bg: "rgba(255,255,255,0.05)", color: "#fefefd", label: String(rank ?? idx + 1) };
+  };
 
   return (
-    <div className="min-h-screen" style={{ background: "#0a0e1a" }}>
-      {/* Hero Section */}
-      <div className="relative overflow-hidden">
-        <div
-          className="absolute inset-0 opacity-20"
-          style={{
-            backgroundImage: "url(/assets/images/hero-map-bg.png)",
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-          }}
-        />
+    <div className="min-h-screen" style={{ background: "#0a0e1a", color: "#fefefd", fontFamily: "'Inter', system-ui, sans-serif" }}>
+
+      {/* ── Hero ── */}
+      <section className="relative overflow-hidden">
+        <div className="absolute inset-0 hunt-hero-bg" />
+        <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgba(10,14,26,0.6), rgba(10,14,26,0.4), #0a0e1a)" }} />
         <div className="relative max-w-6xl mx-auto px-4 py-20 text-center">
-          <h1 className="text-5xl md:text-6xl font-extrabold mb-4" style={{ color: "#fefefd" }}>
-            🎯 The Great Business Hunt
-          </h1>
-          <p className="text-xl md:text-2xl mb-2" style={{ color: "#eeabf9" }}>
-            Discover Local Businesses. Earn Points. Win Prizes!
-          </p>
-          <p className="text-lg" style={{ color: "rgba(254, 254, 253, 0.7)" }}>
-            Scan QR codes on flyers to collect points and climb the leaderboard
-          </p>
+          <div className="inline-flex items-center gap-2 text-xs uppercase mb-4" style={{ letterSpacing: "0.3em", color: "rgba(255,255,255,0.5)" }}>
+            FlyerFi Hunt Mode
+          </div>
+          <h1 className="text-5xl md:text-6xl font-extrabold mb-4">🎯 The Great Business Hunt</h1>
+          <p className="text-xl md:text-2xl mb-2" style={{ color: "#eeabf9" }}>Discover Local Businesses. Earn Points. Win Prizes!</p>
+          <p className="text-lg" style={{ color: "rgba(255,255,255,0.7)" }}>Scan QR codes on flyers to collect points and climb the leaderboard</p>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+            <HeroBtn pad="12px 36px" size="1rem" onClick={() => setTab("join")}>Start Hunting 🎯</HeroBtn>
+            <button
+              onClick={() => { const el = document.getElementById("hunt-leaderboard"); el?.scrollIntoView({ behavior: "smooth" }); }}
+              className="px-5 py-3 rounded-full border transition"
+              style={{ border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.7)", background: "transparent", cursor: "pointer" }}
+            >
+              View Leaderboard
+            </button>
+          </div>
         </div>
-      </div>
+      </section>
 
       <div className="max-w-6xl mx-auto px-4 py-12 space-y-8">
-        {/* Join or Progress Card */}
-        {!hasJoined ? (
-          <Card style={{ background: "rgba(15, 23, 42, 0.6)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "16px" }}>
-            <CardHeader>
-              <CardTitle style={{ color: "#fefefd" }}>Join the Hunt</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="mb-6" style={{ color: "rgba(254, 254, 253, 0.7)" }}>
-                Enter your details to start earning points! You'll get a unique tracker that works across all participating businesses.
+
+        {/* ── Tab Header ── */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span className="hunt-pill">Scavenger Hunt HQ</span>
+            <h2 className="mt-2 text-2xl font-extrabold" style={{ color: "#fefefd" }}>Your mission control center</h2>
+          </div>
+          <div className="flex items-center gap-2 rounded-full p-1" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}>
+            <button
+              data-testid="tab-join"
+              onClick={() => setTab("join")}
+              className={`hunt-tab${tab === "join" ? " hunt-tab-active" : ""}`}
+            >Join</button>
+            <button
+              data-testid="tab-joined"
+              onClick={() => setTab("joined")}
+              className={`hunt-tab${tab === "joined" ? " hunt-tab-active" : ""}`}
+            >Joined</button>
+          </div>
+        </div>
+
+        {/* ── Join Section ── */}
+        {tab === "join" && (
+          <div className="hunt-glass">
+            <div className="p-6 md:p-8">
+              <h3 className="text-2xl font-bold mb-2">Join the Hunt</h3>
+              <p className="mb-6" style={{ color: "rgba(255,255,255,0.7)" }}>
+                Enter your details to start earning points. You'll get a unique tracker that works across all participating businesses.
               </p>
-              <div className="max-w-md space-y-4">
+              <div className="grid md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm mb-2" style={{ color: "#fefefd" }}>
-                    Your Name
-                  </label>
-                  <Input
+                  <label className="block text-sm mb-2" style={{ color: "#fefefd" }}>Your Name</label>
+                  <input
+                    className="hunt-input"
                     type="text"
+                    placeholder="John Doe"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="John Doe"
-                    className="bg-white/5 border-white/10 text-white"
                     data-testid="input-hunt-name"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm mb-2" style={{ color: "#fefefd" }}>
-                    Email Address
-                  </label>
-                  <Input
+                  <label className="block text-sm mb-2" style={{ color: "#fefefd" }}>Email Address</label>
+                  <input
+                    className="hunt-input"
                     type="email"
+                    placeholder="john@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="john@example.com"
-                    className="bg-white/5 border-white/10 text-white"
                     data-testid="input-hunt-email"
                   />
                 </div>
-                <HeroButton
+              </div>
+              <div className="mt-6">
+                <HeroBtn
                   fullWidth
-                  padding="12px 32px"
-                  fontSize="15px"
+                  pad="12px 32px"
+                  size="0.95rem"
                   onClick={() => joinMutation.mutate()}
                   disabled={!name || !email || joinMutation.isPending}
                 >
                   {joinMutation.isPending ? "Joining..." : "Start Hunting! 🎯"}
-                </HeroButton>
+                </HeroBtn>
               </div>
-            </CardContent>
-          </Card>
-        ) : userProgress && (
-          <Card style={{ background: "rgba(15, 23, 42, 0.6)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "16px" }}>
-            <CardContent className="pt-6">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div className="text-center">
-                  <div
-                    className="inline-flex p-4 rounded-full mb-3"
-                    style={{ background: `${getTierInfo(userProgress.tier).color}20` }}
-                  >
-                    {userProgress.tier === "platinum" && <Crown className="h-8 w-8" style={{ color: getTierInfo(userProgress.tier).color }} />}
-                    {userProgress.tier === "gold" && <Trophy className="h-8 w-8" style={{ color: getTierInfo(userProgress.tier).color }} />}
-                    {userProgress.tier === "silver" && <Medal className="h-8 w-8" style={{ color: getTierInfo(userProgress.tier).color }} />}
-                    {userProgress.tier === "bronze" && <Award className="h-8 w-8" style={{ color: getTierInfo(userProgress.tier).color }} />}
-                  </div>
-                  <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Your Tier</p>
-                  <p className="text-xl font-bold" style={{ color: getTierInfo(userProgress.tier).color }}>
-                    {getTierInfo(userProgress.tier).name}
-                  </p>
-                </div>
-
-                <div className="text-center">
-                  <Trophy className="h-8 w-8 mx-auto mb-3" style={{ color: "#FFD700" }} />
-                  <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Your Rank</p>
-                  <p className="text-3xl font-bold" style={{ color: "#fefefd" }}>
-                    #{userProgress.rank}
-                  </p>
-                </div>
-
-                <div className="text-center">
-                  <Zap className="h-8 w-8 mx-auto mb-3" style={{ color: "#F59E0B" }} />
-                  <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Total Points</p>
-                  <p className="text-3xl font-bold" style={{ color: "#fefefd" }}>
-                    {userProgress.totalPoints}
-                  </p>
-                </div>
-
-                <div className="text-center">
-                  <MapPin className="h-8 w-8 mx-auto mb-3" style={{ color: "#3B82F6" }} />
-                  <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.6)" }}>Businesses Found</p>
-                  <p className="text-3xl font-bold" style={{ color: "#fefefd" }}>
-                    {userProgress.uniqueBusinesses}
-                  </p>
-                </div>
-              </div>
-
-              {userProgress.tier !== "platinum" && (
-                <div className="mt-6 pt-6 border-t" style={{ borderColor: "rgba(255, 255, 255, 0.1)" }}>
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-sm" style={{ color: "rgba(254, 254, 253, 0.7)" }}>
-                      Progress to next tier
-                    </p>
-                    <p className="text-sm font-medium" style={{ color: "#fefefd" }}>
-                      {userProgress.totalPoints} / {userProgress.nextTierPoints} points
-                    </p>
-                  </div>
-                  <div className="h-3 bg-white/10 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-blue-500 to-purple-500 transition-all"
-                      style={{
-                        width: `${Math.min((userProgress.totalPoints / userProgress.nextTierPoints) * 100, 100)}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
-
-        {/* XP / Streak / Level / Points strip */}
-        {userProgress && (
-          <StatusStrip
-            level={userProgress.level}
-            xpTotal={userProgress.xpTotal}
-            currentStreak={userProgress.currentStreak}
-            totalPoints={userProgress.totalPoints}
-          />
-        )}
-
-        {/* Stamp Board + Daily Missions */}
-        {userProgress && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <StampBoard
-              filled={userProgress.stampBoard.filled}
-              total={userProgress.stampBoard.total}
-              completedCount={userProgress.stampBoard.completedCount}
-            />
-            <DailyMissionsCard missions={userProgress.dailyMissions} />
+            </div>
           </div>
         )}
 
-        {/* How It Works */}
-        <Card style={{ background: "rgba(15, 23, 42, 0.6)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "16px" }}>
-          <CardHeader>
-            <CardTitle style={{ color: "#fefefd" }}>How It Works</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="text-center">
-                <div className="w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center" style={{ background: "rgba(59, 130, 246, 0.1)" }}>
-                  <Scan className="h-8 w-8" style={{ color: "#3B82F6" }} />
+        {/* ── Progress Section ── */}
+        {tab === "joined" && userProgress && (
+          <>
+            <div className="hunt-glass">
+              <div className="p-6 md:p-8">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-2xl font-bold">Welcome back, {userProgress.name}</h3>
+                    <p style={{ color: "rgba(255,255,255,0.6)" }}>
+                      {tierInfo(userProgress.tier).label} • {userProgress.currentStreak}-day scan streak
+                    </p>
+                  </div>
+                  <HeroBtn pad="10px 28px" size="0.9rem" onClick={() => setRewardModalOpen(true)}>
+                    Preview Reward
+                  </HeroBtn>
                 </div>
-                <h3 className="text-lg font-bold mb-2" style={{ color: "#fefefd" }}>1. Scan QR Codes</h3>
-                <p style={{ color: "rgba(254, 254, 253, 0.6)" }}>
-                  Find FlyerFi flyers around town and scan the QR codes
-                </p>
-              </div>
 
-              <div className="text-center">
-                <div className="w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center" style={{ background: "rgba(245, 158, 11, 0.1)" }}>
-                  <Zap className="h-8 w-8" style={{ color: "#F59E0B" }} />
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mt-8">
+                  <div className="text-center">
+                    <div className="inline-flex p-4 rounded-full mb-3" style={{ background: `${tierInfo(userProgress.tier).color}20` }}>
+                      <span className="text-2xl">{tierEmoji(userProgress.tier)}</span>
+                    </div>
+                    <p className="text-sm" style={{ color: "rgba(255,255,255,0.6)" }}>Your Tier</p>
+                    <p className="text-xl font-bold" style={{ color: tierInfo(userProgress.tier).color }}>{tierInfo(userProgress.tier).label}</p>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl mb-3">👑</div>
+                    <p className="text-sm" style={{ color: "rgba(255,255,255,0.6)" }}>Your Rank</p>
+                    <p className="text-3xl font-bold">#{userProgress.rank}</p>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl mb-3">⚡</div>
+                    <p className="text-sm" style={{ color: "rgba(255,255,255,0.6)" }}>Total Points</p>
+                    <p className="text-3xl font-bold">{userProgress.totalPoints}</p>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl mb-3">📍</div>
+                    <p className="text-sm" style={{ color: "rgba(255,255,255,0.6)" }}>Businesses Found</p>
+                    <p className="text-3xl font-bold">{userProgress.uniqueBusinesses}</p>
+                  </div>
                 </div>
-                <h3 className="text-lg font-bold mb-2" style={{ color: "#fefefd" }}>2. Earn Points</h3>
-                <p style={{ color: "rgba(254, 254, 253, 0.6)" }}>
-                  Get 10 points per scan + bonus points for streaks and milestones
-                </p>
-              </div>
 
-              <div className="text-center">
-                <div className="w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center" style={{ background: "rgba(16, 185, 129, 0.1)" }}>
-                  <Gift className="h-8 w-8" style={{ color: "#10B981" }} />
-                </div>
-                <h3 className="text-lg font-bold mb-2" style={{ color: "#fefefd" }}>3. Win Prizes</h3>
-                <p style={{ color: "rgba(254, 254, 253, 0.6)" }}>
-                  Redeem points for discounts, freebies, and exclusive rewards
-                </p>
+                {userProgress.tier !== "platinum" && (
+                  <div className="mt-6 pt-6 border-t" style={{ borderColor: "rgba(255,255,255,0.1)" }}>
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>
+                        Progress to {userProgress.tier === "bronze" ? "Silver" : userProgress.tier === "silver" ? "Gold" : "Platinum"} Explorer
+                      </p>
+                      <p className="text-sm font-medium">{userProgress.totalPoints} / {userProgress.nextTierPoints} points</p>
+                    </div>
+                    <div className="h-3 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.1)" }}>
+                      <div
+                        className="h-full rounded-full"
+                        style={{ width: `${Math.min((userProgress.totalPoints / userProgress.nextTierPoints) * 100, 100)}%`, background: "linear-gradient(90deg,#3b82f6,#a855f7)" }}
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
-          </CardContent>
-        </Card>
 
-        {/* Leaderboard */}
-        <Card style={{ background: "rgba(15, 23, 42, 0.6)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "16px" }}>
-          <CardHeader>
-            <CardTitle style={{ color: "#fefefd" }}>🏆 Top Hunters</CardTitle>
-          </CardHeader>
-          <CardContent>
+            {/* Status Strip */}
+            <div className="hunt-glass">
+              <div className="p-6 md:p-8 grid grid-cols-1 md:grid-cols-4 gap-6">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-xl" style={{ background: "rgba(99,102,241,0.2)" }}>⭐</div>
+                  <div>
+                    <p className="text-xs uppercase" style={{ color: "rgba(255,255,255,0.4)" }}>Level</p>
+                    <p className="text-2xl font-bold">{userProgress.level}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-xl" style={{ background: "rgba(16,185,129,0.2)" }}>🔥</div>
+                  <div>
+                    <p className="text-xs uppercase" style={{ color: "rgba(255,255,255,0.4)" }}>Streak</p>
+                    <p className="text-2xl font-bold">{userProgress.currentStreak} days</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-xl" style={{ background: "rgba(245,158,11,0.2)" }}>⚡</div>
+                  <div>
+                    <p className="text-xs uppercase" style={{ color: "rgba(255,255,255,0.4)" }}>XP Total</p>
+                    <p className="text-2xl font-bold">{userProgress.xpTotal.toLocaleString()}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-xl" style={{ background: "rgba(59,130,246,0.2)" }}>🪙</div>
+                  <div>
+                    <p className="text-xs uppercase" style={{ color: "rgba(255,255,255,0.4)" }}>Points</p>
+                    <p className="text-2xl font-bold">{userProgress.totalPoints}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Stamp Board + Daily Missions */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="hunt-glass p-6 md:p-8">
+                <div className="flex items-center justify-between mb-5">
+                  <h3 className="text-xl font-bold">Stamp Board</h3>
+                  <span className="text-sm" style={{ color: "rgba(255,255,255,0.6)" }}>
+                    Board {userProgress.stampBoard.boardNumber} • {userProgress.stampBoard.filled}/{userProgress.stampBoard.total} filled
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-3 mb-6">
+                  {Array.from({ length: userProgress.stampBoard.total }).map((_, i) => (
+                    <div key={i} className={`hunt-stamp${i < userProgress.stampBoard.filled ? " filled" : ""}`}>
+                      {i < userProgress.stampBoard.filled ? "✓" : i + 1}
+                    </div>
+                  ))}
+                </div>
+                <div className="flex items-center justify-between">
+                  <p style={{ color: "rgba(255,255,255,0.7)" }}>Completed boards</p>
+                  <p className="text-lg font-semibold">{userProgress.stampBoard.completedCount}</p>
+                </div>
+              </div>
+
+              <div className="hunt-glass p-6 md:p-8">
+                <div className="flex items-center justify-between mb-5">
+                  <h3 className="text-xl font-bold">Daily Missions</h3>
+                  <span className="text-sm" style={{ color: "rgba(255,255,255,0.6)" }}>Resets daily</span>
+                </div>
+                <div className="space-y-4">
+                  {userProgress.dailyMissions.map((m, i) => {
+                    const accent = missionAccent(i);
+                    const pct = m.goal > 0 ? Math.min((m.progress / m.goal) * 100, 100) : 0;
+                    return (
+                      <div key={m.code} className="hunt-mission">
+                        <div className="flex items-center justify-between mb-2">
+                          <div>
+                            <p className="font-semibold">{m.title}</p>
+                            <p className="text-sm" style={{ color: "rgba(255,255,255,0.6)" }}>{m.description}</p>
+                          </div>
+                          <span className="text-xs font-semibold" style={{ color: accent }}>+{m.rewardXp} XP</span>
+                        </div>
+                        <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.1)" }}>
+                          <div className="h-full rounded-full" style={{ width: `${pct}%`, background: accent }} />
+                        </div>
+                        {m.completed && <p className="text-xs mt-2" style={{ color: "#10b981" }}>Completed</p>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {tab === "joined" && !userProgress && (
+          <div className="hunt-glass p-8 text-center">
+            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-500 mx-auto mb-4" />
+            <p style={{ color: "rgba(255,255,255,0.6)" }}>Loading your progress...</p>
+          </div>
+        )}
+
+        {/* ── How It Works ── */}
+        <div className="hunt-glass">
+          <div className="p-6 md:p-8">
+            <h3 className="text-xl font-bold mb-6">How It Works</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {[
+                { emoji: "📱", color: "#3B82F6", bg: "rgba(59,130,246,0.1)", title: "1. Scan QR Codes", desc: "Find FlyerFi flyers around town and scan the QR codes." },
+                { emoji: "⚡", color: "#F59E0B", bg: "rgba(245,158,11,0.1)", title: "2. Earn Points", desc: "Get 10 points per scan + bonus points for streaks and milestones." },
+                { emoji: "🎁", color: "#10B981", bg: "rgba(16,185,129,0.1)", title: "3. Win Prizes", desc: "Redeem points for discounts, freebies, and exclusive rewards." },
+              ].map((step) => (
+                <div key={step.title} className="text-center">
+                  <div className="w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center text-2xl" style={{ background: step.bg }}>
+                    {step.emoji}
+                  </div>
+                  <h4 className="text-lg font-bold mb-2">{step.title}</h4>
+                  <p style={{ color: "rgba(255,255,255,0.6)" }}>{step.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* ── Leaderboard ── */}
+        <div className="hunt-glass" id="hunt-leaderboard">
+          <div className="p-6 md:p-8">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl font-bold">🏆 Top Hunters</h3>
+              <span className="text-sm" style={{ color: "rgba(255,255,255,0.5)" }}>Live standings</span>
+            </div>
             {leaderboardLoading ? (
               <div className="flex items-center justify-center h-32">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500" />
               </div>
             ) : !leaderboard || leaderboard.length === 0 ? (
-              <p className="text-center py-8" style={{ color: "rgba(254, 254, 253, 0.5)" }}>
-                No participants yet. Be the first!
-              </p>
+              <p className="text-center py-8" style={{ color: "rgba(255,255,255,0.5)" }}>No participants yet. Be the first!</p>
             ) : (
               <div className="space-y-3">
-                {leaderboard.slice(0, 10).map((participant, index) => {
-                  const tierInfo = getTierInfo(participant.tier);
+                {leaderboard.slice(0, 10).map((p, i) => {
+                  const badge = leaderBadge(i, p.rank);
+                  const ti = tierInfo(p.tier);
                   return (
-                    <div
-                      key={index}
-                      className="flex items-center justify-between p-4 rounded-lg"
-                      style={{
-                        background: index < 3
-                          ? index === 0
-                            ? "rgba(251, 191, 36, 0.1)"
-                            : index === 1
-                            ? "rgba(192, 192, 192, 0.1)"
-                            : "rgba(205, 127, 50, 0.1)"
-                          : "rgba(255, 255, 255, 0.02)",
-                      }}
-                    >
+                    <div key={i} className={leaderRowClass(i) + " flex items-center justify-between"}>
                       <div className="flex items-center gap-4">
-                        <div
-                          className="flex items-center justify-center w-12 h-12 rounded-full font-bold text-lg"
-                          style={{
-                            background: index === 0
-                              ? "rgba(251, 191, 36, 0.2)"
-                              : index === 1
-                              ? "rgba(192, 192, 192, 0.2)"
-                              : index === 2
-                              ? "rgba(205, 127, 50, 0.2)"
-                              : "rgba(255, 255, 255, 0.05)",
-                            color: index === 0
-                              ? "#FCD34D"
-                              : index === 1
-                              ? "#E5E7EB"
-                              : index === 2
-                              ? "#CD7F32"
-                              : "#fefefd",
-                          }}
-                        >
-                          {index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : participant.rank || index + 1}
+                        <div className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg"
+                          style={{ background: badge.bg, color: badge.color }}>
+                          {badge.label}
                         </div>
                         <div>
-                          <p className="font-bold" style={{ color: "#fefefd" }}>
-                            {participant.name}
-                          </p>
+                          <p className="font-bold">{p.name}</p>
                           <div className="flex items-center gap-3 text-sm mt-1">
-                            <span style={{ color: tierInfo.color }}>
-                              {tierInfo.name}
-                            </span>
-                            <span style={{ color: "rgba(254, 254, 253, 0.5)" }}>
-                              {participant.uniqueBusinesses} businesses
-                            </span>
+                            <span style={{ color: ti.color }}>{ti.label}</span>
+                            <span style={{ color: "rgba(255,255,255,0.5)" }}>{p.uniqueBusinesses} businesses</span>
                           </div>
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="font-bold text-2xl" style={{ color: "#F59E0B" }}>
-                          {participant.totalPoints}
-                        </p>
-                        <p className="text-xs" style={{ color: "rgba(254, 254, 253, 0.5)" }}>
-                          points
-                        </p>
+                        <p className="font-bold text-2xl" style={{ color: "#F59E0B" }}>{p.totalPoints}</p>
+                        <p className="text-xs" style={{ color: "rgba(255,255,255,0.5)" }}>points</p>
                       </div>
                     </div>
                   );
                 })}
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
-        {/* Prizes */}
+        {/* ── Prizes ── */}
         {prizes && prizes.length > 0 && (
-          <Card style={{ background: "rgba(15, 23, 42, 0.6)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "16px" }}>
-            <CardHeader>
-              <CardTitle style={{ color: "#fefefd" }}>🎁 Available Prizes</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="hunt-glass">
+            <div className="p-6 md:p-8">
+              <h3 className="text-xl font-bold mb-6">🎁 Available Prizes</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {prizes.map((prize) => {
-                  const tierInfo = getTierInfo(prize.tier);
+                  const ti = tierInfo(prize.tier);
                   const canRedeem = userProgress && userProgress.totalPoints >= prize.pointsRequired;
                   const isAvailable = !prize.totalAvailable || prize.totalClaimed < prize.totalAvailable;
-
+                  const remaining = prize.totalAvailable ? prize.totalAvailable - prize.totalClaimed : null;
                   return (
-                    <div
-                      key={prize.id}
-                      className="p-4 rounded-lg"
-                      style={{
-                        background: "rgba(255, 255, 255, 0.03)",
-                        border: `2px solid ${tierInfo.color}30`,
-                        opacity: !isAvailable ? 0.5 : 1
-                      }}
-                    >
-                      <div className="flex items-start justify-between mb-3">
-                        <div
-                          className="p-2 rounded-lg"
-                          style={{ background: `${tierInfo.color}20` }}
-                        >
-                          <Gift className="h-6 w-6" style={{ color: tierInfo.color }} />
+                    <div key={prize.id} className="hunt-prize-card" style={{ borderColor: `${ti.color}4d`, opacity: isAvailable ? 1 : 0.5 }}>
+                      <div className="relative">
+                        <div className="hunt-prize-img" style={{ background: "rgba(255,255,255,0.05)", display: "flex", alignItems: "center", justifyContent: "center", height: 180 }}>
+                          <span className="text-5xl">🎁</span>
                         </div>
-                        <div
-                          className="px-2 py-1 rounded text-xs font-medium"
-                          style={{
-                            background: `${tierInfo.color}20`,
-                            color: tierInfo.color
-                          }}
-                        >
-                          {prize.pointsRequired} pts
+                        <div className="absolute inset-0" style={{ background: "linear-gradient(to top, #0a0e1a, transparent, transparent)" }} />
+                        <div className="absolute top-3 right-3 px-3 py-1.5 rounded-full text-xs font-bold"
+                          style={{ background: "rgba(0,0,0,0.6)", backdropFilter: "blur(8px)", color: ti.color, border: `1px solid ${ti.color}4d` }}>
+                          🪙 {prize.pointsRequired} pts
                         </div>
                       </div>
-                      <h3 className="font-bold mb-1" style={{ color: "#fefefd" }}>
-                        {prize.name}
-                      </h3>
-                      <p className="text-sm mb-2" style={{ color: "rgba(254, 254, 253, 0.6)" }}>
-                        {prize.description}
-                      </p>
-                      <p className="text-lg font-bold mb-3" style={{ color: "#10B981" }}>
-                        {prize.prizeValue}
-                      </p>
-                      {!isAvailable && (
-                        <p className="text-xs text-red-400">Sold Out</p>
-                      )}
-                      {isAvailable && canRedeem && (
-                        <HeroButton
-                          fullWidth
-                          padding="10px 24px"
-                          fontSize="14px"
-                          onClick={() => {}}
-                        >
-                          Redeem Now
-                        </HeroButton>
-                      )}
-                      {isAvailable && !canRedeem && (
-                        <p className="text-xs text-center" style={{ color: "rgba(254, 254, 253, 0.5)" }}>
-                          Need {prize.pointsRequired - (userProgress?.totalPoints || 0)} more points
-                        </p>
-                      )}
+                      <div className="p-5">
+                        <h4 className="font-bold text-lg mb-1">{prize.name}</h4>
+                        <p className="text-sm mb-3" style={{ color: "rgba(255,255,255,0.6)" }}>{prize.description}</p>
+                        <div className="flex items-center justify-between mb-4">
+                          <p className="text-xl font-bold" style={{ color: "#34d399" }}>
+                            {prize.prizeValue} <span className="text-sm font-normal" style={{ color: "rgba(255,255,255,0.4)" }}>value</span>
+                          </p>
+                          {remaining !== null && (
+                            <div className="text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>⏱ {remaining} left</div>
+                          )}
+                        </div>
+                        {!isAvailable ? (
+                          <p className="text-xs text-center" style={{ color: "#f87171" }}>Sold Out</p>
+                        ) : canRedeem ? (
+                          <HeroBtn fullWidth pad="10px 16px" size="0.85rem" onClick={() => {}}>
+                            Redeem Now
+                          </HeroBtn>
+                        ) : (
+                          <div className="w-full py-3 rounded-xl border text-center" style={{ border: "1px solid rgba(255,255,255,0.1)" }}>
+                            <p className="text-sm" style={{ color: "rgba(255,255,255,0.5)" }}>
+                              🔒 Need {prize.pointsRequired - (userProgress?.totalPoints || 0)} more points
+                            </p>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         )}
       </div>
 
-      <ScanRewardModal
-        open={rewardModalOpen}
-        onClose={() => setRewardModalOpen(false)}
-        reward={scanReward}
-      />
+      {/* ── Reward Modal ── */}
+      {rewardModalOpen && (
+        <div
+          className="fixed inset-0 flex items-center justify-center hunt-modal-backdrop z-50"
+          onClick={(e) => { if (e.target === e.currentTarget) setRewardModalOpen(false); }}
+        >
+          <div className="hunt-glass w-full max-w-md p-6 text-center mx-4">
+            <div className="text-5xl mb-4">🎉</div>
+            <h3 className="text-2xl font-bold mb-2" style={{ color: "#34d399" }}>Reward Unlocked!</h3>
+            <p className="mb-4" style={{ color: "rgba(255,255,255,0.7)" }}>
+              {scanReward?.message ?? "You earned a reward for this scan. Enjoy your bonus!"}
+            </p>
+            {scanReward?.code && (
+              <>
+                <div className="rounded-xl py-3 mb-4 text-lg font-mono tracking-widest" style={{ background: "rgba(59,130,246,0.1)", border: "1px solid rgba(96,165,250,0.4)", color: "#93c5fd" }}>
+                  {scanReward.code}
+                </div>
+                <p className="text-sm mb-6" style={{ color: "rgba(255,255,255,0.6)" }}>Show this code to redeem · Expires in 24h</p>
+              </>
+            )}
+            <button
+              onClick={() => setRewardModalOpen(false)}
+              className="w-full py-3 rounded-xl font-semibold transition"
+              style={{ background: "linear-gradient(90deg,#3b82f6,#a855f7)", cursor: "pointer", border: "none", color: "#fff" }}
+            >
+              Awesome!
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
