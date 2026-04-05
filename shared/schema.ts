@@ -1,4 +1,4 @@
-import { pgTable, text, integer, boolean, real, timestamp, json, jsonb, pgEnum, date, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, boolean, real, timestamp, json, jsonb, pgEnum, date, uniqueIndex, serial } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -585,3 +585,14 @@ export type FfSetProgress = typeof ffSetProgress.$inferSelect;
 
 export const insertFfBusinessSchema = createInsertSchema(ffBusinesses).omit({ id: true, createdAt: true });
 export type InsertFfBusiness = z.infer<typeof insertFfBusinessSchema>;
+
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id"),
+  deviceType: text("device_type"),
+  subscription: jsonb("subscription").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+export type PushSubscription = typeof pushSubscriptions.$inferSelect;
+export const insertPushSubscriptionSchema = createInsertSchema(pushSubscriptions).omit({ id: true, createdAt: true });
+export type InsertPushSubscription = z.infer<typeof insertPushSubscriptionSchema>;

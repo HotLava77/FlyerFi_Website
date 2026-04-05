@@ -1,4 +1,4 @@
-modules = ["nodejs-20", "postgresql-16", "python-3.11", "web"]
+modules = ["nodejs-20", "python-3.11", "web", "postgresql-16"]
 run = "npm run dev"
 hidden = [".config", ".git", "generated-icon.png", "node_modules", "dist"]
 
@@ -46,3 +46,10 @@ waitForPort = 5000
 [agent]
 stack = "MOCKUP_JS"
 mockupState = "FULLSTACK"
+
+[userenv]
+
+[userenv.shared]
+VAPID_PUBLIC_KEY = "BDVukLwRjMRITwdmuBfPpHt1aKHF4IJLZxJKwnaNMdvTYDydFTwq_yitKW6YP5zP9ppFE5Rgn8yuWXNhzoltYsw"
+VAPID_PRIVATE_KEY = "KBvMtPNFn5kDKQ4NIH6C0Yn88Z6Ujifg1fhCRoysUHc"
+VAPID_EMAIL = "mailto:admin@flyerfi.com"

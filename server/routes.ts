@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
+import webpush from "web-push";
 import { calculateLevel, getNextStreak, getTier, rollBonusEvent, toDateOnly } from "./lib/huntRewards";
 import { storage } from "./storage";
 import { stripe, createStripeConnectAccount, createAccountLink, processWithdrawal } from "./stripe";
@@ -29,6 +30,14 @@ export async function registerRoutes(
 ): Promise<Server> {
   setupAuth(app);
   setupWebSocket(httpServer);
+
+  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+    webpush.setVapidDetails(
+      process.env.VAPID_EMAIL || "mailto:admin@flyerfi.com",
+      process.env.VAPID_PUBLIC_KEY,
+      process.env.VAPID_PRIVATE_KEY
+    );
+  }
 
   app.post("/api/auth/register-client", async (req, res, next) => {
     try {
@@ -2325,6 +2334,64 @@ export async function registerRoutes(
       await db.update(schema.ffRewards).set({ isRedeemed: true, redeemedAt: new Date() }).where(eq(schema.ffRewards.id, reward.id));
       res.json({ success: true, reward: { code: reward.code, rewardText: reward.rewardText } });
     } catch (err) { next(err); }
+  });
+
+  // ── Push Notifications ─────────────────────────────────────────
+  app.get("/api/push/vapid-public-key", (_req, res) => {
+    res.json({ publicKey: process.env.VAPID_PUBLIC_KEY || "" });
+  });
+
+  app.post("/api/push/subscribe", async (req, res, next) => {
+    try {
+      const { subscription } = req.body;
+      if (!subscription || !subscription.endpoint) {
+        return res.status(400).json({ message: "Invalid subscription object" });
+      }
+      const userId: string | undefined = (req.user as any)?.id;
+      const deviceType = userId
+        ? ((req.user as any)?.role === "contractor" ? "contractor" : "resident")
+        : "resident";
+
+      await db.insert(schema.pushSubscriptions).values({
+        userId: userId ?? null,
+        deviceType,
+        subscription,
+      });
+      res.json({ success: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/push/send", requireAuth, requireRole("admin"), async (req, res, next) => {
+    try {
+      const { title, body, url, userId } = req.body;
+      if (!title || !body) {
+        return res.status(400).json({ message: "title and body required" });
+      }
+
+      const payload = JSON.stringify({ title, body, url: url || "/" });
+
+      let subs;
+      if (userId) {
+        subs = await db.select().from(schema.pushSubscriptions)
+          .where(eq(schema.pushSubscriptions.userId, String(userId)));
+      } else {
+        subs = await db.select().from(schema.pushSubscriptions);
+      }
+
+      const results = await Promise.allSettled(
+        subs.map((row) =>
+          webpush.sendNotification(row.subscription as webpush.PushSubscription, payload)
+        )
+      );
+
+      const sent = results.filter(r => r.status === "fulfilled").length;
+      const failed = results.filter(r => r.status === "rejected").length;
+      res.json({ success: true, sent, failed, total: subs.length });
+    } catch (err) {
+      next(err);
+    }
   });
 
   return httpServer;

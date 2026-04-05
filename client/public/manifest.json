@@ -1,6 +1,6 @@
 {
-  "name": "Flyify - GPS-Verified Flyer Distribution",
-  "short_name": "Flyify",
+  "name": "FlyerFi - GPS-Verified Flyer Distribution",
+  "short_name": "FlyerFi",
   "description": "GPS-verified flyer distribution platform for businesses and contractors",
   "start_url": "/",
   "display": "standalone",
@@ -43,6 +43,13 @@
       "short_name": "Dashboard",
       "description": "Client dashboard",
       "url": "/dashboard",
+      "icons": [{ "src": "/favicon.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Hunt Map",
+      "short_name": "Hunt Map",
+      "description": "Join the resident scavenger hunt",
+      "url": "/hunt",
       "icons": [{ "src": "/favicon.png", "sizes": "192x192" }]
     }
   ],
