@@ -47,8 +47,8 @@
     },
     {
       "name": "Hunt Map",
-      "short_name": "Hunt Map",
-      "description": "Join the resident scavenger hunt",
+      "short_name": "Hunt",
+      "description": "Find businesses and earn rewards",
       "url": "/hunt",
       "icons": [{ "src": "/favicon.png", "sizes": "192x192" }]
     }

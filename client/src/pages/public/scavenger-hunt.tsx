@@ -211,6 +211,8 @@ export default function ScavengerHuntPage() {
   const [email, setEmail] = useState("");
   const [rewardModalOpen, setRewardModalOpen] = useState(false);
   const [scanReward, setScanReward] = useState<any>(null);
+  const [showPushBanner, setShowPushBanner] = useState(false);
+  const [pushSubscribing, setPushSubscribing] = useState(false);
 
   useEffect(() => {
     const el = document.createElement("style");
@@ -263,7 +265,7 @@ export default function ScavengerHuntPage() {
       queryClient.invalidateQueries({ queryKey: ["hunt-progress"] });
       queryClient.invalidateQueries({ queryKey: ["hunt-leaderboard"] });
       if (isSupported && !isSubscribed) {
-        setTimeout(() => { subscribe(); }, 800);
+        setShowPushBanner(true);
       }
     },
   });
@@ -329,6 +331,70 @@ export default function ScavengerHuntPage() {
       </section>
 
       <div className="max-w-6xl mx-auto px-4 py-12 space-y-8">
+
+        {/* ── Push notification banner ── */}
+        {showPushBanner && (
+          <div
+            data-testid="banner-push-hunt"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
+              padding: "14px 16px",
+              borderRadius: 16,
+              background: "rgba(168,85,247,0.12)",
+              border: "0.5px solid rgba(168,85,247,0.35)",
+              backdropFilter: "blur(10px)",
+            }}
+          >
+            <span style={{ fontSize: 20, flexShrink: 0 }}>🎉</span>
+            <p style={{ flex: 1, fontSize: 13, fontWeight: 600, color: "rgba(255,255,255,0.85)", lineHeight: 1.4 }}>
+              Get notified about bonus coin events!
+            </p>
+            <button
+              onClick={async () => {
+                setPushSubscribing(true);
+                await subscribe("resident");
+                setPushSubscribing(false);
+                setShowPushBanner(false);
+              }}
+              disabled={pushSubscribing}
+              data-testid="button-push-enable-hunt"
+              style={{
+                padding: "7px 14px",
+                borderRadius: 10,
+                background: "linear-gradient(135deg,#a855f7,#7c3aed)",
+                border: "none",
+                color: "#fff",
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: pushSubscribing ? "not-allowed" : "pointer",
+                opacity: pushSubscribing ? 0.6 : 1,
+                flexShrink: 0,
+                whiteSpace: "nowrap",
+              }}
+            >
+              {pushSubscribing ? "…" : "Enable"}
+            </button>
+            <button
+              onClick={() => setShowPushBanner(false)}
+              data-testid="button-push-dismiss-hunt"
+              style={{
+                background: "none",
+                border: "none",
+                color: "rgba(255,255,255,0.35)",
+                fontSize: 18,
+                cursor: "pointer",
+                padding: 0,
+                lineHeight: 1,
+                flexShrink: 0,
+              }}
+              aria-label="Dismiss"
+            >
+              ×
+            </button>
+          </div>
+        )}
 
         {/* ── Tab Header ── */}
         <div className="flex flex-wrap items-center justify-between gap-4">

@@ -2343,14 +2343,16 @@ export async function registerRoutes(
 
   app.post("/api/push/subscribe", async (req, res, next) => {
     try {
-      const { subscription } = req.body;
+      const { subscription, deviceType: rawDeviceType } = req.body;
       if (!subscription || !subscription.endpoint) {
         return res.status(400).json({ message: "Invalid subscription object" });
       }
       const userId: string | undefined = (req.user as any)?.id;
-      const deviceType = userId
-        ? ((req.user as any)?.role === "contractor" ? "contractor" : "resident")
-        : "resident";
+      const deviceType = rawDeviceType || (
+        userId
+          ? ((req.user as any)?.role === "contractor" ? "contractor" : "resident")
+          : "resident"
+      );
 
       await db.insert(schema.pushSubscriptions).values({
         userId: userId ?? null,
@@ -2365,20 +2367,20 @@ export async function registerRoutes(
 
   app.post("/api/push/send", requireAuth, requireRole("admin"), async (req, res, next) => {
     try {
-      const { title, body, url, userId } = req.body;
+      const { title, body, url, userId, device_type } = req.body;
       if (!title || !body) {
         return res.status(400).json({ message: "title and body required" });
       }
 
       const payload = JSON.stringify({ title, body, url: url || "/" });
 
-      let subs;
-      if (userId) {
-        subs = await db.select().from(schema.pushSubscriptions)
-          .where(eq(schema.pushSubscriptions.userId, String(userId)));
-      } else {
-        subs = await db.select().from(schema.pushSubscriptions);
-      }
+      let query = db.select().from(schema.pushSubscriptions);
+      const conditions: any[] = [];
+      if (userId) conditions.push(eq(schema.pushSubscriptions.userId, String(userId)));
+      if (device_type) conditions.push(eq(schema.pushSubscriptions.deviceType, String(device_type)));
+      const subs = conditions.length
+        ? await query.where(and(...conditions))
+        : await query;
 
       const results = await Promise.allSettled(
         subs.map((row) =>
