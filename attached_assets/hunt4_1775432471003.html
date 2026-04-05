@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlyerFi Scavenger Hunt</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0e1a;
+      --card: rgba(15, 23, 42, 0.6);
+      --border: rgba(255, 255, 255, 0.08);
+    }
+    body {
+      font-family: "Inter", system-ui, sans-serif;
+      background: var(--bg);
+      color: #fefefd;
+    }
+    h1, h2, h3, .display-font {
+      font-family: "Space Grotesk", "Inter", sans-serif;
+    }
+    .glass-card {
+      background: var(--card);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+    .section-title {
+      color: #fefefd;
+      font-size: 1.5rem;
+      font-weight: 800;
+    }
+    .pill {
+      background: rgba(59, 130, 246, 0.12);
+      color: #93c5fd;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+    .button-container {
+      position: relative;
+      display: inline-block;
+    }
+    .corner {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      box-shadow: 0 0 12px rgba(120, 80, 255, 0.35);
+    }
+    .corner.tl { top: -6px; left: -6px; border-right: none; border-bottom: none; }
+    .corner.tr { top: -6px; right: -6px; border-left: none; border-bottom: none; }
+    .corner.bl { bottom: -6px; left: -6px; border-right: none; border-top: none; }
+    .corner.br { bottom: -6px; right: -6px; border-left: none; border-top: none; }
+    .button-inner-border {
+      border-radius: 16px;
+      padding: 3px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.3), rgba(120,80,255,0.4), rgba(255,50,180,0.3));
+    }
+    .advertise-button {
+      background: linear-gradient(135deg, #1a0533, #0d1a4a, #0a0e1a);
+      border-radius: 14px;
+      font-weight: 800;
+      font-size: var(--btn-size, 1.1rem);
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      text-shadow: 0 0 10px rgba(255,255,255,0.5), 0 0 20px rgba(100,200,255,0.3);
+      font-style: italic;
+      padding: var(--btn-pad, 12px 32px);
+      animation: button-glow 3s ease-in-out infinite;
+      border: none;
+      width: 100%;
+      cursor: pointer;
+    }
+    @keyframes button-glow {
+      0% { box-shadow: 0 0 12px rgba(99,102,241,0.35); }
+      50% { box-shadow: 0 0 24px rgba(236,72,153,0.5); }
+      100% { box-shadow: 0 0 12px rgba(99,102,241,0.35); }
+    }
+    .tab-button {
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: rgba(255,255,255,0.6);
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.04);
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .tab-button.active {
+      color: #fefefd;
+      border-color: rgba(59,130,246,0.4);
+      background: rgba(59,130,246,0.2);
+      box-shadow: 0 0 18px rgba(59,130,246,0.3);
+    }
+    .stamp {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      border: 1px dashed rgba(255,255,255,0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255,255,255,0.3);
+      font-weight: 700;
+      font-size: 0.85rem;
+      background: rgba(255,255,255,0.02);
+    }
+    .stamp.filled {
+      border: 1px solid rgba(16,185,129,0.4);
+      background: rgba(16,185,129,0.12);
+      color: #10b981;
+      box-shadow: 0 0 12px rgba(16,185,129,0.35);
+    }
+    .mission-card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .leader-row {
+      background: rgba(255,255,255,0.02);
+      border-radius: 12px;
+      padding: 14px 16px;
+      border: 1px solid transparent;
+    }
+    .leader-row.top1 { background: rgba(251,191,36,0.1); border-color: rgba(251,191,36,0.2); }
+    .leader-row.top2 { background: rgba(192,192,192,0.1); border-color: rgba(192,192,192,0.2); }
+    .leader-row.top3 { background: rgba(205,127,50,0.1); border-color: rgba(205,127,50,0.2); }
+    .modal-backdrop {
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+    }
+    .prize-card {
+      border-radius: 16px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255,255,255,0.1);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .prize-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.4);
+    }
+    .prize-card .prize-img {
+      width: 100%;
+      height: 180px;
+      object-fit: cover;
+    }
+    .prize-card .prize-body {
+      padding: 20px;
+    }
+    .hero-bg {
+      background-image: url('https://replicate.delivery/xezq/UBFQSIraf22dKypQkgVDS1D00NqJoGckjkIMuvY1XnGA8BMLA/out.png');
+      background-size: cover;
+      background-position: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="min-h-screen">
+    <section class="relative overflow-hidden">
+      <div class="absolute inset-0 hero-bg"></div>
+      <div class="absolute inset-0 bg-gradient-to-b from-[#0a0e1a]/60 via-[#0a0e1a]/40 to-[#0a0e1a]"></div>
+      <div class="relative max-w-6xl mx-auto px-4 py-20 text-center">
+        <div class="inline-flex items-center gap-2 text-xs uppercase tracking-[0.3em] text-white/50 mb-4">
+          FlyerFi Hunt Mode
+        </div>
+        <h1 class="text-5xl md:text-6xl font-extrabold mb-4">🎯 The Great Business Hunt</h1>
+        <p class="text-xl md:text-2xl mb-2 text-[#eeabf9]">Discover Local Businesses. Earn Points. Win Prizes!</p>
+        <p class="text-lg text-white/70">Scan QR codes on flyers to collect points and climb the leaderboard</p>
+        <div class="mt-8 flex flex-wrap items-center justify-center gap-4">
+          <div class="button-container" style="--btn-pad: 12px 36px; --btn-size: 1rem;">
+            <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+            <div class="button-inner-border">
+              <button class="advertise-button">Start Hunting</button>
+            </div>
+          </div>
+          <button class="px-5 py-3 rounded-full border border-white/15 text-white/70 hover:text-white hover:border-white/40 transition">View Leaderboard</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="max-w-6xl mx-auto px-4 py-12 space-y-8">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p class="pill">Scavenger Hunt HQ</p>
+          <h2 class="section-title mt-2">Your mission control center</h2>
+        </div>
+        <div class="flex items-center gap-2 bg-white/5 border border-white/10 rounded-full p-1">
+          <button id="tab-join" class="tab-button">Join</button>
+          <button id="tab-joined" class="tab-button active">Joined</button>
+        </div>
+      </div>
+
+      <section id="join-section" class="glass-card hidden">
+        <div class="p-6 md:p-8">
+          <h3 class="text-2xl font-bold mb-2">Join the Hunt</h3>
+          <p class="text-white/70 mb-6">Enter your details to start earning points. You'll get a unique tracker that works across all participating businesses.</p>
+          <div class="grid md:grid-cols-2 gap-6">
+            <div>
+              <label class="block text-sm mb-2 text-white">Your Name</label>
+              <input class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/30 transition" placeholder="John Doe" />
+            </div>
+            <div>
+              <label class="block text-sm mb-2 text-white">Email Address</label>
+              <input class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/30 transition" placeholder="john@example.com" />
+            </div>
+          </div>
+          <div class="mt-6">
+            <div class="button-container" style="--btn-pad: 12px 32px; --btn-size: 0.95rem;">
+              <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+              <div class="button-inner-border">
+                <button class="advertise-button w-full">Start Hunting! 🎯</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="progress-section" class="glass-card">
+        <div class="p-6 md:p-8">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 class="text-2xl font-bold">Welcome back, Ariana</h3>
+              <p class="text-white/60">Gold Explorer • 4-day scan streak</p>
+            </div>
+            <div class="button-container" style="--btn-pad: 10px 28px; --btn-size: 0.9rem;">
+              <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+              <div class="button-inner-border">
+                <button id="open-reward" class="advertise-button">Preview Reward</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mt-8">
+            <div class="text-center">
+              <div class="inline-flex p-4 rounded-full mb-3" style="background: rgba(255, 215, 0, 0.2);">
+                <i class="fas fa-trophy text-2xl" style="color: #FFD700;"></i>
+              </div>
+              <p class="text-sm text-white/60">Your Tier</p>
+              <p class="text-xl font-bold" style="color: #FFD700;">Gold Explorer</p>
+            </div>
+            <div class="text-center">
+              <i class="fas fa-crown text-2xl mx-auto mb-3" style="color: #F59E0B;"></i>
+              <p class="text-sm text-white/60">Your Rank</p>
+              <p class="text-3xl font-bold">#14</p>
+            </div>
+            <div class="text-center">
+              <i class="fas fa-bolt text-2xl mx-auto mb-3" style="color: #F59E0B;"></i>
+              <p class="text-sm text-white/60">Total Points</p>
+              <p class="text-3xl font-bold">420</p>
+            </div>
+            <div class="text-center">
+              <i class="fas fa-map-pin text-2xl mx-auto mb-3" style="color: #3B82F6;"></i>
+              <p class="text-sm text-white/60">Businesses Found</p>
+              <p class="text-3xl font-bold">28</p>
+            </div>
+          </div>
+
+          <div class="mt-6 pt-6 border-t border-white/10">
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-sm text-white/70">Progress to Platinum Explorer</p>
+              <p class="text-sm font-medium">420 / 500 points</p>
+            </div>
+            <div class="h-3 bg-white/10 rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-blue-500 to-purple-500" style="width: 84%;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="glass-card">
+        <div class="p-6 md:p-8 grid grid-cols-1 md:grid-cols-4 gap-6">
+          <div class="flex items-center gap-4">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center" style="background: rgba(99,102,241,0.2);">
+              <i class="fas fa-star" style="color: #a5b4fc;"></i>
+            </div>
+            <div>
+              <p class="text-xs uppercase text-white/40">Level</p>
+              <p class="text-2xl font-bold">8</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-4">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center" style="background: rgba(16,185,129,0.2);">
+              <i class="fas fa-fire" style="color: #34d399;"></i>
+            </div>
+            <div>
+              <p class="text-xs uppercase text-white/40">Streak</p>
+              <p class="text-2xl font-bold">4 days</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-4">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center" style="background: rgba(245,158,11,0.2);">
+              <i class="fas fa-bolt" style="color: #fbbf24;"></i>
+            </div>
+            <div>
+              <p class="text-xs uppercase text-white/40">XP Total</p>
+              <p class="text-2xl font-bold">12,420</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-4">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center" style="background: rgba(59,130,246,0.2);">
+              <i class="fas fa-coins" style="color: #60a5fa;"></i>
+            </div>
+            <div>
+              <p class="text-xs uppercase text-white/40">Points</p>
+              <p class="text-2xl font-bold">420</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="glass-card p-6 md:p-8">
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="text-xl font-bold">Stamp Board</h3>
+            <span class="text-sm text-white/60">Board 3 • 8/12 filled</span>
+          </div>
+          <div class="grid grid-cols-4 gap-3 mb-6">
+            <div class="stamp filled">✓</div>
+            <div class="stamp filled">✓</div>
+            <div class="stamp filled">✓</div>
+            <div class="stamp">4</div>
+            <div class="stamp filled">✓</div>
+            <div class="stamp filled">✓</div>
+            <div class="stamp">7</div>
+            <div class="stamp filled">✓</div>
+            <div class="stamp filled">✓</div>
+            <div class="stamp">10</div>
+            <div class="stamp">11</div>
+            <div class="stamp">12</div>
+          </div>
+          <div class="flex items-center justify-between">
+            <p class="text-white/70">Completed boards</p>
+            <p class="text-lg font-semibold">2</p>
+          </div>
+        </div>
+
+        <div class="glass-card p-6 md:p-8">
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="text-xl font-bold">Daily Missions</h3>
+            <span class="text-sm text-white/60">Resets in 9h</span>
+          </div>
+          <div class="space-y-4">
+            <div class="mission-card">
+              <div class="flex items-center justify-between mb-2">
+                <div>
+                  <p class="font-semibold">Cafe Explorer</p>
+                  <p class="text-sm text-white/60">Scan 2 coffee shops</p>
+                </div>
+                <span class="text-xs text-emerald-400 font-semibold">+25 XP</span>
+              </div>
+              <div class="h-2 bg-white/10 rounded-full overflow-hidden">
+                <div class="h-full bg-emerald-500" style="width: 50%;"></div>
+              </div>
+            </div>
+            <div class="mission-card">
+              <div class="flex items-center justify-between mb-2">
+                <div>
+                  <p class="font-semibold">Neighborhood Streak</p>
+                  <p class="text-sm text-white/60">Scan 3 unique blocks</p>
+                </div>
+                <span class="text-xs text-purple-300 font-semibold">+40 XP</span>
+              </div>
+              <div class="h-2 bg-white/10 rounded-full overflow-hidden">
+                <div class="h-full bg-purple-500" style="width: 66%;"></div>
+              </div>
+            </div>
+            <div class="mission-card">
+              <div class="flex items-center justify-between mb-2">
+                <div>
+                  <p class="font-semibold">Social Spot</p>
+                  <p class="text-sm text-white/60">Find 1 nightlife venue</p>
+                </div>
+                <span class="text-xs text-yellow-300 font-semibold">+15 XP</span>
+              </div>
+              <div class="h-2 bg-white/10 rounded-full overflow-hidden">
+                <div class="h-full bg-yellow-400" style="width: 100%;"></div>
+              </div>
+              <p class="text-xs text-emerald-400 mt-2">Completed</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="glass-card">
+        <div class="p-6 md:p-8">
+          <h3 class="text-xl font-bold mb-6">How It Works</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="text-center">
+              <div class="w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center" style="background: rgba(59, 130, 246, 0.1);">
+                <i class="fas fa-qrcode text-2xl" style="color: #3B82F6;"></i>
+              </div>
+              <h4 class="text-lg font-bold mb-2">1. Scan QR Codes</h4>
+              <p class="text-white/60">Find FlyerFi flyers around town and scan the QR codes.</p>
+            </div>
+            <div class="text-center">
+              <div class="w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center" style="background: rgba(245, 158, 11, 0.1);">
+                <i class="fas fa-bolt text-2xl" style="color: #F59E0B;"></i>
+              </div>
+              <h4 class="text-lg font-bold mb-2">2. Earn Points</h4>
+              <p class="text-white/60">Get 10 points per scan + bonus points for streaks and milestones.</p>
+            </div>
+            <div class="text-center">
+              <div class="w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center" style="background: rgba(16, 185, 129, 0.1);">
+                <i class="fas fa-gift text-2xl" style="color: #10B981;"></i>
+              </div>
+              <h4 class="text-lg font-bold mb-2">3. Win Prizes</h4>
+              <p class="text-white/60">Redeem points for discounts, freebies, and exclusive rewards.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="glass-card">
+        <div class="p-6 md:p-8">
+          <div class="flex items-center justify-between mb-6">
+            <h3 class="text-xl font-bold">🏆 Top Hunters</h3>
+            <span class="text-sm text-white/50">Updated 2 minutes ago</span>
+          </div>
+          <div class="space-y-3">
+            <div class="leader-row top1 flex items-center justify-between">
+              <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg" style="background: rgba(251,191,36,0.2); color: #FCD34D;">🥇</div>
+                <div>
+                  <p class="font-bold">Nia Collins</p>
+                  <div class="flex items-center gap-3 text-sm mt-1">
+                    <span style="color: #FFD700;">Gold Explorer</span>
+                    <span class="text-white/50">46 businesses</span>
+                  </div>
+                </div>
+              </div>
+              <div class="text-right">
+                <p class="font-bold text-2xl" style="color: #F59E0B;">880</p>
+                <p class="text-xs text-white/50">points</p>
+              </div>
+            </div>
+            <div class="leader-row top2 flex items-center justify-between">
+              <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg" style="background: rgba(229,231,235,0.2); color: #E5E7EB;">🥈</div>
+                <div>
+                  <p class="font-bold">Mark Li</p>
+                  <div class="flex items-center gap-3 text-sm mt-1">
+                    <span style="color: #C0C0C0;">Silver Explorer</span>
+                    <span class="text-white/50">39 businesses</span>
+                  </div>
+                </div>
+              </div>
+              <div class="text-right">
+                <p class="font-bold text-2xl" style="color: #F59E0B;">720</p>
+                <p class="text-xs text-white/50">points</p>
+              </div>
+            </div>
+            <div class="leader-row top3 flex items-center justify-between">
+              <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg" style="background: rgba(205,127,50,0.2); color: #CD7F32;">🥉</div>
+                <div>
+                  <p class="font-bold">Sasha Ortiz</p>
+                  <div class="flex items-center gap-3 text-sm mt-1">
+                    <span style="color: #CD7F32;">Bronze Explorer</span>
+                    <span class="text-white/50">31 businesses</span>
+                  </div>
+                </div>
+              </div>
+              <div class="text-right">
+                <p class="font-bold text-2xl" style="color: #F59E0B;">610</p>
+                <p class="text-xs text-white/50">points</p>
+              </div>
+            </div>
+            <div class="leader-row flex items-center justify-between">
+              <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg" style="background: rgba(255,255,255,0.05);">4</div>
+                <div>
+                  <p class="font-bold">Ariana Steele</p>
+                  <div class="flex items-center gap-3 text-sm mt-1">
+                    <span style="color: #FFD700;">Gold Explorer</span>
+                    <span class="text-white/50">28 businesses</span>
+                  </div>
+                </div>
+              </div>
+              <div class="text-right">
+                <p class="font-bold text-2xl" style="color: #F59E0B;">420</p>
+                <p class="text-xs text-white/50">points</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="glass-card">
+        <div class="p-6 md:p-8">
+          <h3 class="text-xl font-bold mb-6">🎁 Available Prizes</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Prize 1: VIP Coffee Pass -->
+            <div class="prize-card" style="border-color: rgba(255,215,0,0.3);">
+              <div class="relative">
+                <img src="https://replicate.delivery/xezq/m8C73y0DuoYpPhOuqjG3Jb17RCVZ9FmrGlo8pznLk2XEeBMLA/out.png" alt="VIP Coffee Pass" class="prize-img" />
+                <div class="absolute inset-0 bg-gradient-to-t from-[#0a0e1a] via-transparent to-transparent"></div>
+                <div class="absolute top-3 right-3 px-3 py-1.5 rounded-full text-xs font-bold" style="background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); color: #FFD700; border: 1px solid rgba(255,215,0,0.3);">
+                  <i class="fas fa-coins mr-1"></i>500 pts
+                </div>
+              </div>
+              <div class="prize-body">
+                <h4 class="font-bold text-lg mb-1">VIP Coffee Pass</h4>
+                <p class="text-sm mb-3 text-white/60">Unlimited brew upgrades for a week at any partner café.</p>
+                <div class="flex items-center justify-between mb-4">
+                  <p class="text-xl font-bold text-emerald-400">$25 <span class="text-sm font-normal text-white/40">value</span></p>
+                  <div class="flex items-center gap-1 text-xs text-white/40">
+                    <i class="fas fa-clock"></i> 12 left
+                  </div>
+                </div>
+                <div class="button-container w-full" style="--btn-pad: 10px 16px; --btn-size: 0.85rem;">
+                  <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+                  <div class="button-inner-border">
+                    <button class="advertise-button">Redeem Now</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Prize 2: City Ride Credit -->
+            <div class="prize-card" style="border-color: rgba(192,192,192,0.3);">
+              <div class="relative">
+                <img src="https://replicate.delivery/xezq/vyDucoH0DsI2Exf4wG4CbPJjsdRv589XGjynbNNMgv6I8BMLA/out.png" alt="City Ride Credit" class="prize-img" />
+                <div class="absolute inset-0 bg-gradient-to-t from-[#0a0e1a] via-transparent to-transparent"></div>
+                <div class="absolute top-3 right-3 px-3 py-1.5 rounded-full text-xs font-bold" style="background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); color: #C0C0C0; border: 1px solid rgba(192,192,192,0.3);">
+                  <i class="fas fa-coins mr-1"></i>250 pts
+                </div>
+              </div>
+              <div class="prize-body">
+                <h4 class="font-bold text-lg mb-1">City Ride Credit</h4>
+                <p class="text-sm mb-3 text-white/60">$10 off e-bike or scooter rentals around the city.</p>
+                <div class="flex items-center justify-between mb-4">
+                  <p class="text-xl font-bold text-emerald-400">$10 <span class="text-sm font-normal text-white/40">value</span></p>
+                  <div class="flex items-center gap-1 text-xs text-white/40">
+                    <i class="fas fa-clock"></i> 28 left
+                  </div>
+                </div>
+                <div class="w-full py-3 rounded-xl border border-white/10 text-center">
+                  <p class="text-sm text-white/50"><i class="fas fa-lock mr-1"></i> Need 80 more points</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Prize 3: Street Food Duo -->
+            <div class="prize-card" style="border-color: rgba(205,127,50,0.3);">
+              <div class="relative">
+                <img src="https://replicate.delivery/xezq/hCOot8qqkk6NFRujxESiu01Ei49j1NU8eq8c2KSyUtMA8BMLA/out.png" alt="Street Food Duo" class="prize-img" />
+                <div class="absolute inset-0 bg-gradient-to-t from-[#0a0e1a] via-transparent to-transparent"></div>
+                <div class="absolute top-3 right-3 px-3 py-1.5 rounded-full text-xs font-bold" style="background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); color: #CD7F32; border: 1px solid rgba(205,127,50,0.3);">
+                  <i class="fas fa-coins mr-1"></i>150 pts
+                </div>
+              </div>
+              <div class="prize-body">
+                <h4 class="font-bold text-lg mb-1">Street Food Duo</h4>
+                <p class="text-sm mb-3 text-white/60">Two free signature tacos from local food trucks.</p>
+                <div class="flex items-center justify-between mb-4">
+                  <p class="text-xl font-bold text-emerald-400">$12 <span class="text-sm font-normal text-white/40">value</span></p>
+                  <div class="flex items-center gap-1 text-xs text-white/40">
+                    <i class="fas fa-clock"></i> 5 left
+                  </div>
+                </div>
+                <div class="button-container w-full" style="--btn-pad: 10px 16px; --btn-size: 0.85rem;">
+                  <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+                  <div class="button-inner-border">
+                    <button class="advertise-button">Redeem Now</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="reward-modal" class="fixed inset-0 hidden items-center justify-center modal-backdrop z-50">
+    <div class="glass-card w-full max-w-md p-6 text-center mx-4">
+      <div class="text-5xl mb-4">🎉</div>
+      <h3 class="text-2xl font-bold mb-2 text-emerald-400">Reward Unlocked!</h3>
+      <p class="text-white/70 mb-4">You scanned a flyer at Aurora Coffee. Enjoy your bonus reward.</p>
+      <div class="bg-blue-500/10 border border-blue-400/40 rounded-xl py-3 mb-4 text-lg font-mono tracking-widest text-blue-300">HUNT-8Q4Z</div>
+      <p class="text-sm text-white/60 mb-6">Show at Aurora Coffee • Expires in 24h</p>
+      <button id="close-reward" class="w-full py-3 rounded-xl bg-gradient-to-r from-blue-500 to-purple-500 font-semibold cursor-pointer hover:opacity-90 transition">Awesome!</button>
+    </div>
+  </div>
+
+  <script>
+    const joinTab = document.getElementById('tab-join');
+    const joinedTab = document.getElementById('tab-joined');
+    const joinSection = document.getElementById('join-section');
+    const progressSection = document.getElementById('progress-section');
+
+    const setTab = (tab) => {
+      if (tab === 'join') {
+        joinTab.classList.add('active');
+        joinedTab.classList.remove('active');
+        joinSection.classList.remove('hidden');
+        progressSection.classList.add('hidden');
+      } else {
+        joinedTab.classList.add('active');
+        joinTab.classList.remove('active');
+        progressSection.classList.remove('hidden');
+        joinSection.classList.add('hidden');
+      }
+    };
+
+    joinTab.addEventListener('click', () => setTab('join'));
+    joinedTab.addEventListener('click', () => setTab('joined'));
+
+    const rewardModal = document.getElementById('reward-modal');
+    const openReward = document.getElementById('open-reward');
+    const closeReward = document.getElementById('close-reward');
+
+    openReward.addEventListener('click', () => {
+      rewardModal.classList.remove('hidden');
+      rewardModal.classList.add('flex');
+    });
+    closeReward.addEventListener('click', () => {
+      rewardModal.classList.add('hidden');
+      rewardModal.classList.remove('flex');
+    });
+
+    rewardModal.addEventListener('click', (e) => {
+      if (e.target === rewardModal) {
+        rewardModal.classList.add('hidden');
+        rewardModal.classList.remove('flex');
+      }
+    });
+  </script>
+</body>
+</html>
