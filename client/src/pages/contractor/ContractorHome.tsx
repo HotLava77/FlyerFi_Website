@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import ContractorLayout from "./ContractorLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,9 +7,20 @@ import { Badge } from "@/components/ui/badge";
 import { MapPin, DollarSign, Calendar } from "lucide-react";
 import { Link } from "wouter";
 import { useAuth } from "@/lib/auth";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
 
 export default function ContractorHome() {
   const { user } = useAuth();
+  const { subscribe, isSubscribed, isSupported } = usePushNotifications();
+
+  useEffect(() => {
+    if (!isSupported || isSubscribed) return;
+    const alreadyPrompted = sessionStorage.getItem("push_prompted");
+    if (alreadyPrompted) return;
+    sessionStorage.setItem("push_prompted", "1");
+    const t = setTimeout(() => { subscribe(); }, 1500);
+    return () => clearTimeout(t);
+  }, [isSupported, isSubscribed, subscribe]);
   
   const { data: wallet } = useQuery({
     queryKey: ["/api/contractor/wallet"],

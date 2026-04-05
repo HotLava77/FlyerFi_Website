@@ -1,5 +1,6 @@
 import { useState, useEffect, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
 
 const HUNT_CSS = `
   .hunt-glass {
@@ -203,6 +204,7 @@ function HeroBtn({ children, onClick, disabled, pad = "12px 36px", size = "1rem"
 export default function ScavengerHuntPage() {
   const queryClient = useQueryClient();
   const storedEmail = typeof window !== "undefined" ? localStorage.getItem("hunt_email") : null;
+  const { subscribe, isSubscribed, isSupported } = usePushNotifications();
 
   const [tab, setTab] = useState<"join" | "joined">(storedEmail ? "joined" : "join");
   const [name, setName] = useState("");
@@ -260,6 +262,9 @@ export default function ScavengerHuntPage() {
       setTab("joined");
       queryClient.invalidateQueries({ queryKey: ["hunt-progress"] });
       queryClient.invalidateQueries({ queryKey: ["hunt-leaderboard"] });
+      if (isSupported && !isSubscribed) {
+        setTimeout(() => { subscribe(); }, 800);
+      }
     },
   });
 
