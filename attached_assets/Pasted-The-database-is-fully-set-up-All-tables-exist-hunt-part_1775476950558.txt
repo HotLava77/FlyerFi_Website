@@ -1,0 +1,52 @@
+The database is fully set up. All tables exist:
+- `hunt_participants` ✅
+- `hunt_scans` ✅
+- `hunt_stamp_boards` ✅
+- `hunt_missions` ✅
+- `hunt_mission_progress` ✅
+- `hunt_prizes` ✅
+- `hunt_redemptions` ✅
+
+---
+
+The document you pasted is the **old version** with corner buttons still on the hero. The corrected version without corner buttons is in the file I produced earlier.
+
+The `cat > ... << 'ENDOFFILE'` command worked but you sent it empty — it created a blank file. Let's fix that properly:
+
+```bash
+curl -o ~/workspace/client/src/pages/public/scavenger-hunt.tsx https://raw.githubusercontent.com/placeholder
+```
+
+That won't work either without a URL. **The only reliable way given Replit's limitations:**
+
+Run this in Replit shell to confirm the file is currently blank:
+```bash
+wc -l ~/workspace/client/src/pages/public/scavenger-hunt.tsx
+```
+
+If it shows 0 lines, the fastest fix is to tell Replit Agent one single instruction:
+
+> *"The file `client/src/pages/public/scavenger-hunt.tsx` is blank. Replace it entirely with the contents of the file in document index 15 that was just shared in this conversation — but make these two changes only:*
+> *1. Remove the `HeroBtn` component entirely*
+> *2. Replace both hero buttons with these exact elements:*
+> ```tsx
+> <button
+>   className="glow-btn"
+>   onClick={() => document.getElementById('hunt-join')?.scrollIntoView({behavior:'smooth'})}
+> >Start Hunting</button>
+> <button
+>   className="glow-btn secondary"
+>   onClick={() => document.getElementById('hunt-leaderboard')?.scrollIntoView({behavior:'smooth'})}
+> >View Leaderboard</button>
+> ```
+> *3. Add these CSS classes to HUNT_CSS:*
+> ```css
+> .glow-btn { display:inline-block; padding:13px 36px; border-radius:14px; background:linear-gradient(135deg,#1a0533,#0d1a4a,#0a0e1a); border:1px solid rgba(120,80,255,0.5); color:#fff; font-weight:800; font-size:1rem; font-style:italic; letter-spacing:0.04em; cursor:pointer; font-family:inherit; text-shadow:0 0 10px rgba(255,255,255,0.5); animation:button-glow 3s ease-in-out infinite; }
+> .glow-btn.secondary { background:transparent; border:1px solid rgba(255,255,255,0.15); color:rgba(255,255,255,0.7); font-style:normal; text-shadow:none; animation:none; }
+> .glow-btn.secondary:hover { border-color:rgba(255,255,255,0.4); color:#fff; }
+> @keyframes button-glow { 0%{box-shadow:0 0 12px rgba(99,102,241,0.35)} 50%{box-shadow:0 0 24px rgba(236,72,153,0.5)} 100%{box-shadow:0 0 12px rgba(99,102,241,0.35)} }
+> ```
+> *4. Keep `HeroBtn` only for the join form "Start Hunting! 🎯" button and "Preview Reward" button — rename it `AccentBtn` to be clear*
+> *5. Section order must be: Hero → Push banner → Join/Progress → Stamp Board + Daily Missions → How It Works → Leaderboard → Prizes*
+> *6. Prizes section always shows — remove the `prizes && prizes.length > 0` condition and show placeholder cards when empty*
+> *Do not change any API calls, mutations, data fetching, or database logic."*
