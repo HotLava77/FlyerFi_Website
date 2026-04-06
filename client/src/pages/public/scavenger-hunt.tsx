@@ -106,6 +106,15 @@ const HUNT_CSS = `
   .hunt-input:focus { border-color: rgba(59,130,246,0.5); box-shadow: 0 0 0 1px rgba(59,130,246,0.3); }
   .hunt-input::placeholder { color: rgba(255,255,255,0.35); }
   .section-title { color: #fefefd; font-size: 1.5rem; font-weight: 800; }
+  .button-container { position: relative; display: inline-block; }
+  .corner { position: absolute; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.5); box-shadow: 0 0 12px rgba(120,80,255,0.35); }
+  .corner.tl { top: -6px; left: -6px; border-right: none; border-bottom: none; }
+  .corner.tr { top: -6px; right: -6px; border-left: none; border-bottom: none; }
+  .corner.bl { bottom: -6px; left: -6px; border-right: none; border-top: none; }
+  .corner.br { bottom: -6px; right: -6px; border-left: none; border-top: none; }
+  .button-inner-border { border-radius: 16px; padding: 3px; background: linear-gradient(135deg, rgba(255,255,255,0.3), rgba(120,80,255,0.4), rgba(255,50,180,0.3)); }
+  .advertise-button { background: linear-gradient(135deg, #1a0533, #0d1a4a, #0a0e1a); border-radius: 14px; font-weight: 800; letter-spacing: 0.04em; color: #fff; text-shadow: 0 0 10px rgba(255,255,255,0.5), 0 0 20px rgba(100,200,255,0.3); font-style: italic; padding: var(--btn-pad, 12px 32px); font-size: var(--btn-size, 1rem); animation: button-glow 3s ease-in-out infinite; border: none; cursor: pointer; width: 100%; }
+  @keyframes button-glow { 0% { box-shadow: 0 0 12px rgba(99,102,241,0.35); } 50% { box-shadow: 0 0 24px rgba(236,72,153,0.5); } 100% { box-shadow: 0 0 12px rgba(99,102,241,0.35); } }
 `;
 
 interface HuntParticipant {
@@ -305,7 +314,7 @@ export default function ScavengerHuntPage() {
     <div className="hunt-page">
 
       {/* ── Hero ── */}
-      <section style={{ position: "relative", overflow: "hidden" }}>
+      <section style={{ position: "relative", overflow: "hidden", backgroundImage: "url('https://replicate.delivery/xezq/UBFQSIraf22dKypQkgVDS1D00NqJoGckjkIMuvY1XnGA8BMLA/out.png')", backgroundSize: "cover", backgroundPosition: "center" }}>
         <div className="absolute inset-0 hero-bg" />
         <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgba(10,14,26,0.6), rgba(10,14,26,0.4), #0a0e1a)" }} />
         <div className="relative max-w-6xl mx-auto px-4 py-20 text-center">
