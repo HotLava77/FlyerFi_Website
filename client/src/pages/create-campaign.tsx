@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { GlowButton } from "@/components/shared/GlowButton";
 import { MapContainer, TileLayer, FeatureGroup } from "react-leaflet";
 import { EditControl } from "react-leaflet-draw";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -438,30 +439,22 @@ export default function CreateCampaignPage() {
                   Back
                 </button>
 
-                <div className="button-container">
-                  <div className="corner corner-tl"></div>
-                  <div className="corner corner-tr"></div>
-                  <div className="corner corner-bl"></div>
-                  <div className="corner corner-br"></div>
-                  <div className="button-inner-border">
-                    <button
-                      onClick={handleSubmit}
-                      disabled={createCampaignMutation.isPending || uploadFlyerMutation.isPending}
-                      className="advertise-button flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                      style={{ padding: "14px 36px", fontSize: "1rem" }}
-                      data-testid="button-submit-campaign"
-                    >
-                      {createCampaignMutation.isPending || uploadFlyerMutation.isPending ? (
-                        <>Processing...</>
-                      ) : (
-                        <>
-                          <DollarSign className="h-5 w-5" />
-                          Create Campaign
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
+                <GlowButton
+                  onClick={handleSubmit}
+                  disabled={createCampaignMutation.isPending || uploadFlyerMutation.isPending}
+                  padding="14px 36px"
+                  fontSize="1rem"
+                  data-testid="button-submit-campaign"
+                >
+                  {createCampaignMutation.isPending || uploadFlyerMutation.isPending ? (
+                    <>Processing...</>
+                  ) : (
+                    <>
+                      <DollarSign className="h-5 w-5" />
+                      Create Campaign
+                    </>
+                  )}
+                </GlowButton>
               </div>
             </CardContent>
           </Card>

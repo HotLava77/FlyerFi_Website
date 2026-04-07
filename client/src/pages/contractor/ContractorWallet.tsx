@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GlowButton } from "@/components/shared/GlowButton";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import ContractorLayout from "./ContractorLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -221,30 +222,21 @@ export default function ContractorWallet() {
               )}
             </div>
 
-            <div className="button-container">
-              <div className="corner corner-tl"></div>
-              <div className="corner corner-tr"></div>
-              <div className="corner corner-bl"></div>
-              <div className="corner corner-br"></div>
-              <div className="button-inner-border">
-                <button
-                  data-testid="button-request-withdrawal"
-                  onClick={handleWithdraw}
-                  disabled={withdrawMutation.isPending || !wallet || withdrawAmountNum <= 0}
-                  className="advertise-button flex items-center gap-2"
-                  style={{ padding: "12px 32px" }}
-                >
-                  {withdrawMutation.isPending ? (
-                    <>Processing...</>
-                  ) : (
-                    <>
-                      <ArrowUpRight className="h-5 w-5" />
-                      Request Withdrawal
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
+            <GlowButton
+              data-testid="button-request-withdrawal"
+              onClick={handleWithdraw}
+              disabled={withdrawMutation.isPending || !wallet || withdrawAmountNum <= 0}
+              padding="12px 32px"
+            >
+              {withdrawMutation.isPending ? (
+                <>Processing...</>
+              ) : (
+                <>
+                  <ArrowUpRight className="h-5 w-5" />
+                  Request Withdrawal
+                </>
+              )}
+            </GlowButton>
 
             {withdrawMutation.isError && (
               <p className="text-sm" style={{ color: "#EF4444" }}>
