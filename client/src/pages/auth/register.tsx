@@ -26,6 +26,14 @@ export default function RegisterPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (formData.password.length < 6) {
+      toast({
+        title: "Password too short",
+        description: "Password must be at least 6 characters.",
+        variant: "destructive",
+      });
+      return;
+    }
     if (formData.password !== formData.confirmPassword) {
       toast({
         title: "Registration failed",
@@ -211,6 +219,9 @@ export default function RegisterPage() {
                   className="bg-white/5 border-white/10 focus:border-primary/50"
                   data-testid="input-password"
                 />
+                {formData.password.length > 0 && formData.password.length < 6 && (
+                  <p className="text-xs text-red-400">Minimum 6 characters ({formData.password.length}/6)</p>
+                )}
               </div>
 
               <div className="space-y-2">

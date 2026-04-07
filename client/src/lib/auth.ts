@@ -67,7 +67,9 @@ export function useAuth() {
       });
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.message || "Registration failed");
+        const fieldErrors = err.errors?.fieldErrors ?? {};
+        const allMessages = Object.values(fieldErrors).flat() as string[];
+        throw new Error(allMessages.length ? allMessages.join(" • ") : err.message || "Registration failed");
       }
       return res.json();
     },
