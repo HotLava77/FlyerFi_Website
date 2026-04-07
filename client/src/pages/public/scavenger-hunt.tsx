@@ -329,7 +329,10 @@ export default function ScavengerHuntPage() {
       {/* ── HERO ── no corner accent buttons here */}
       <section
         style={{
-          position:"relative", overflow:"hidden",      minHeight:500, backgroundImage:
+          position: "relative",
+          overflow: "hidden",
+          minHeight: 500,
+          backgroundImage:
             "url('https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=1600&q=80')",
           backgroundSize: "cover",
           backgroundPosition: "center",
@@ -677,7 +680,10 @@ export default function ScavengerHuntPage() {
                     {
                       icon: "👑",
                       label: "Your Rank",
-                      value: `#${userProgress.rank}`,
+                      value:
+                        userProgress.totalScans > 0
+                          ? `#${userProgress.rank}`
+                          : "—",
                       color: "#fefefd",
                     },
                     {
