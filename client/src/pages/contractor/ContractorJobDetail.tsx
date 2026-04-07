@@ -3,7 +3,7 @@ import { useParams, useLocation } from "wouter";
 import ContractorLayout from "./ContractorLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { GlowButton } from "@/components/shared/GlowButton";
+import { HeroButton } from "@/components/hero-button";
 import { Badge } from "@/components/ui/badge";
 import { MapPin, DollarSign, Home, Calendar, Package, ArrowLeft } from "lucide-react";
 import { MapContainer, TileLayer, Polygon } from "react-leaflet";
@@ -125,7 +125,7 @@ export default function ContractorJobDetail() {
 
             <div className="space-y-4 pt-4">
               {job.status === "available" && (
-                <GlowButton
+                <HeroButton
                   fullWidth
                   onClick={() => acceptMutation.mutate()}
                   disabled={acceptMutation.isPending}
@@ -134,11 +134,11 @@ export default function ContractorJobDetail() {
                   fontSize="17px"
                 >
                   Accept Campaign
-                </GlowButton>
+                </HeroButton>
               )}
 
               {job.status === "accepted" && (
-                <GlowButton
+                <HeroButton
                   fullWidth
                   onClick={() => startMutation.mutate()}
                   disabled={startMutation.isPending}
@@ -147,7 +147,7 @@ export default function ContractorJobDetail() {
                   fontSize="17px"
                 >
                   Start Campaign
-                </GlowButton>
+                </HeroButton>
               )}
             </div>
           </CardContent>

@@ -1,7 +1,7 @@
 import { useState, useEffect, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ContractorLayout from "./ContractorLayout";
-import { GlowButton } from "@/components/shared/GlowButton";
+import { HeroButton } from "@/components/hero-button";
 import { useAuth } from "@/lib/auth";
 
 const PROFILE_CSS = `
@@ -302,16 +302,14 @@ function ProfileForm({ user, updateMutation, onSaved }: {
 
       {/* Action Buttons */}
       <div className="prof-animate" style={{ display: "flex", flexDirection: "column", gap: 12, animationDelay: "0.25s" }}>
-        <GlowButton
-          fullWidth
+        <button
+          className="prof-save-btn"
           onClick={handleSave}
           disabled={updateMutation.isPending}
           data-testid="button-save-profile"
-          padding="14px 32px"
-          fontSize="15px"
         >
           {updateMutation.isPending ? "Saving..." : "Save Changes"}
-        </GlowButton>
+        </button>
         <button
           onClick={() => logout.mutate()}
           data-testid="button-logout"

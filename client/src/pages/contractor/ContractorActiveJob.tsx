@@ -7,7 +7,7 @@ import "leaflet/dist/leaflet.css";
 import "leaflet.heat";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { GlowButton } from "@/components/shared/GlowButton";
+import { HeroButton } from "@/components/hero-button";
 import { Play, Pause, CheckCircle, Navigation, Flame } from "lucide-react";
 import ContractorLayout from "./ContractorLayout";
 
@@ -410,7 +410,7 @@ export default function ContractorActiveJob() {
               {/* Action Buttons */}
               <div className="flex gap-3">
                 {!isTracking ? (
-                  <GlowButton
+                  <HeroButton
                     onClick={startTracking}
                     data-testid="button-start-tracking"
                     fullWidth
@@ -419,10 +419,10 @@ export default function ContractorActiveJob() {
                   >
                     <Play className="h-5 w-5" />
                     Start Tracking
-                  </GlowButton>
+                  </HeroButton>
                 ) : (
                   <>
-                    <GlowButton
+                    <HeroButton
                       onClick={togglePause}
                       data-testid="button-pause-tracking"
                       fullWidth
@@ -431,8 +431,8 @@ export default function ContractorActiveJob() {
                     >
                       <Pause className="h-5 w-5" />
                       {isPaused ? "Resume" : "Pause"}
-                    </GlowButton>
-                    <GlowButton
+                    </HeroButton>
+                    <HeroButton
                       onClick={() => {
                         if (canComplete) {
                           stopTracking();
@@ -447,7 +447,7 @@ export default function ContractorActiveJob() {
                     >
                       <CheckCircle className="h-5 w-5" />
                       {completeJobMutation.isPending ? "Completing..." : "Complete Job"}
-                    </GlowButton>
+                    </HeroButton>
                   </>
                 )}
               </div>
