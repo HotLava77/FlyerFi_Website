@@ -30,6 +30,7 @@ interface CampaignFormData {
 export default function CreateCampaignPage() {
   const [, setLocation] = useLocation();
   const [step, setStep] = useState(1);
+  const [noAreaError, setNoAreaError] = useState(false);
   const [formData, setFormData] = useState<CampaignFormData>({
     name: "",
     businessType: "",
@@ -96,6 +97,7 @@ export default function CreateCampaignPage() {
     const geoJSON = layer.toGeoJSON();
     const pricing = calculatePricing(layer);
     setFormData((prev) => ({ ...prev, deliveryAreaGeo: geoJSON, ...pricing }));
+    setNoAreaError(false);
   };
 
   const handleSubmit = async () => {
@@ -273,11 +275,20 @@ export default function CreateCampaignPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="h-[500px] rounded-lg overflow-hidden">
+              <div
+                className="mb-3 flex items-center gap-2 rounded-lg px-4 py-3"
+                style={{ background: "rgba(59,130,246,0.1)", border: "1px solid rgba(59,130,246,0.2)" }}
+              >
+                <MapPin className="h-4 w-4 flex-shrink-0 text-blue-400" />
+                <p className="text-sm" style={{ color: "rgba(254,254,253,0.8)" }}>
+                  Click the <strong style={{ color: "#fefefd" }}>polygon icon</strong> in the top-right corner of the map, then click to place points around your delivery area. Click your starting point to close the shape.
+                </p>
+              </div>
+              <div className="rounded-lg" style={{ height: 500, position: "relative" }}>
                 <MapContainer
                   center={[TAMPA_CENTER.lat, TAMPA_CENTER.lng]}
                   zoom={12}
-                  style={{ height: "100%", width: "100%" }}
+                  style={{ height: "100%", width: "100%", borderRadius: 8 }}
                 >
                   <TileLayer
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -335,7 +346,13 @@ export default function CreateCampaignPage() {
                 </div>
               )}
 
-              <div className="flex justify-between pt-6">
+              {noAreaError && (
+                <p className="mt-4 text-center text-sm" style={{ color: "#f87171" }}>
+                  Please draw a delivery area on the map before continuing.
+                </p>
+              )}
+
+              <div className="flex justify-between pt-4">
                 <button
                   onClick={() => setStep(1)}
                   className="flex items-center gap-2 px-6 py-3 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
@@ -353,9 +370,15 @@ export default function CreateCampaignPage() {
                   <div className="corner corner-br"></div>
                   <div className="button-inner-border">
                     <button
-                      onClick={() => setStep(3)}
-                      disabled={!formData.deliveryAreaGeo}
-                      className="advertise-button flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                      onClick={() => {
+                        if (!formData.deliveryAreaGeo) {
+                          setNoAreaError(true);
+                        } else {
+                          setNoAreaError(false);
+                          setStep(3);
+                        }
+                      }}
+                      className="advertise-button flex items-center gap-2"
                       style={{ padding: "12px 32px", fontSize: "1rem" }}
                       data-testid="button-next-step-2"
                     >
