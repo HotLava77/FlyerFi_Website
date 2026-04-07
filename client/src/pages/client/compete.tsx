@@ -1,458 +1,358 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  Trophy, Award, Target, Zap, Crown, Medal,
-  TrendingUp, Users, ChevronUp, Sparkles, BarChart3, Flag,
-} from "lucide-react";
 
-interface ClientStats {
-  totalCampaigns: number;
-  totalHomesReached: number;
-  totalScans: number;
-  totalLeads: number;
-  avgRoi: number;
-  rank: number;
-}
+/* ─── CSS from compete.html ─────────────────────────────────────── */
+const CSS = `
+  .cmp-page { font-family:'Inter',system-ui,sans-serif; background:#0a0e1a; min-height:100vh; color:#fff; padding:16px 32px 48px; }
+  .glass-card { background:rgba(15,23,42,0.6); backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.08); border-radius:20px; }
+  .glass-card-sm { background:rgba(15,23,42,0.6); backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.08); border-radius:16px; }
+  @keyframes fadeInUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes shimmer { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
+  .afu { animation:fadeInUp 0.5s ease-out forwards; }
+  .d1{animation-delay:0.06s;opacity:0} .d2{animation-delay:0.12s;opacity:0} .d3{animation-delay:0.18s;opacity:0}
+  .d4{animation-delay:0.24s;opacity:0} .d5{animation-delay:0.30s;opacity:0} .d6{animation-delay:0.36s;opacity:0} .d7{animation-delay:0.42s;opacity:0}
+  .progress-shimmer { background:linear-gradient(90deg,#3b82f6,#8b5cf6,#2dd4bf,#3b82f6); background-size:200% 100%; animation:shimmer 2s linear infinite; }
+  .tab-btn { transition:all 0.2s ease; padding:8px 16px; border-radius:8px; font-size:14px; font-weight:500; border:none; cursor:pointer; background:transparent; color:rgba(254,254,253,0.6); font-family:inherit; }
+  .tab-btn:hover { background:rgba(255,255,255,0.06); color:#fefefd; }
+  .tab-btn.active { background:rgba(112,139,252,0.18); color:#fefefd; }
+  .badge-card { transition:transform 0.2s ease, box-shadow 0.2s ease; }
+  .badge-card:hover { transform:scale(1.03); }
+  .lb-row { transition:background 0.2s ease; }
+  .lb-row:hover { background:rgba(255,255,255,0.04) !important; }
+`;
 
-interface ClientLeaderboardEntry {
-  rank: number;
-  businessName: string;
-  totalCampaigns: number;
-  totalScans: number;
-  totalLeads: number;
-  avgRoi: number;
-  isCurrentUser: boolean;
-}
+/* ─── Types ──────────────────────────────────────────────────────── */
+interface Stats { totalCampaigns:number; totalHomesReached:number; totalScans:number; totalLeads:number; avgRoi:number; rank:number; }
+interface LBEntry { rank:number; businessName:string; totalCampaigns:number; totalScans:number; totalLeads:number; avgRoi:number; isCurrentUser?:boolean; }
+interface Achievement { id:string; name:string; description:string; icon:string; tier:string; }
+type Period = "all_time"|"monthly"|"weekly";
 
-interface ClientAchievement {
-  id: string;
-  type: string;
-  name: string;
-  description: string;
-  icon: string;
-  tier: string;
-  unlockedAt: string;
-}
-
-type Period = "all_time" | "monthly" | "weekly";
-
-const BADGE_CATALOG = [
-  { key: "first-campaign", name: "First Campaign", tier: "bronze", icon: "🎯", description: "Create your first campaign" },
-  { key: "century",        name: "Century",        tier: "silver", icon: "💯", description: "Reach 100 homes in one campaign" },
-  { key: "viral",          name: "Viral",          tier: "silver", icon: "📊", description: "Get 50+ QR scans on one campaign" },
-  { key: "five-star",      name: "5-Star Client",  tier: "gold",   icon: "🌟", description: "Maintain 5.0 avg contractor rating" },
-  { key: "hot-streak",     name: "Hot Streak",     tier: "gold",   icon: "🔥", description: "3 successful campaigns in a row" },
-  { key: "top-10",         name: "Top 10",         tier: "platinum", icon: "👑", description: "Reach top 10 on the leaderboard" },
+/* ─── Badge catalog (mirrors compete.html) ───────────────────────── */
+const BADGES = [
+  { name:"First Campaign", icon:"🎯", desc:"Create your first campaign",             tier:"bronze"   },
+  { name:"Century",        icon:"💯", desc:"Reach 100 homes in a single campaign",   tier:"silver"   },
+  { name:"Viral",          icon:"📊", desc:"Get 50+ QR scans on one campaign",       tier:"silver"   },
+  { name:"5-Star Client",  icon:"🌟", desc:"Maintain 5.0 average contractor rating", tier:"gold"     },
+  { name:"Hot Streak",     icon:"🔥", desc:"3 successful campaigns in a row",        tier:"gold"     },
+  { name:"Top 10",         icon:"👑", desc:"Reach top 10 on the leaderboard",        tier:"platinum" },
 ];
 
-const TIER_COLORS: Record<string, string> = {
-  bronze:   "from-amber-700 to-amber-500",
-  silver:   "from-slate-400 to-slate-200",
-  gold:     "from-yellow-500 to-yellow-300",
-  platinum: "from-cyan-400 to-purple-400",
-};
+function tierBorder(t:string){ return t==="bronze"?"rgba(205,127,50,0.19)":t==="silver"?"rgba(192,192,192,0.19)":t==="gold"?"rgba(255,215,0,0.19)":"rgba(167,139,250,0.19)"; }
+function tierGlow(t:string){ return t==="bronze"?"0 0 24px rgba(205,127,50,0.12)":t==="silver"?"0 0 24px rgba(192,192,192,0.12)":t==="gold"?"0 0 24px rgba(255,215,0,0.12)":"0 0 24px rgba(167,139,250,0.12)"; }
+function tierColor(t:string){ return t==="bronze"?"#CD7F32":t==="silver"?"#C0C0C0":t==="gold"?"#FFD700":"#a78bfa"; }
+function rankMedal(r:number){ return r===1?"🥇":r===2?"🥈":r===3?"🥉":String(r); }
+function rankBg(r:number,me?:boolean){ if(me) return "rgba(59,130,246,0.12)"; if(r===1) return "rgba(251,191,36,0.1)"; if(r===2) return "rgba(192,192,192,0.1)"; if(r===3) return "rgba(205,127,50,0.1)"; return "rgba(255,255,255,0.025)"; }
+function rankBadge(r:number){ if(r===1) return {bg:"rgba(251,191,36,0.2)",c:"#FCD34D"}; if(r===2) return {bg:"rgba(192,192,192,0.2)",c:"#E5E7EB"}; if(r===3) return {bg:"rgba(205,127,50,0.2)",c:"#CD7F32"}; return {bg:"rgba(255,255,255,0.05)",c:"#fefefd"}; }
 
-const TIER_GLOW: Record<string, string> = {
-  bronze:   "rgba(180,100,30,0.35)",
-  silver:   "rgba(180,190,200,0.3)",
-  gold:     "rgba(220,170,0,0.4)",
-  platinum: "rgba(100,200,255,0.45)",
-};
-
-export default function ClientGamificationPage() {
+export default function CompetePage() {
   const [period, setPeriod] = useState<Period>("all_time");
 
   useEffect(() => {
-    if (document.getElementById("compete-styles")) return;
-    const style = document.createElement("style");
-    style.id = "compete-styles";
-    style.textContent = `
-      .glass-card {
-        background: rgba(15,23,42,0.6);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border: 1px solid rgba(255,255,255,0.07);
-        border-radius: 16px;
-      }
-      .glass-card-sm {
-        background: rgba(15,23,42,0.55);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-        border: 1px solid rgba(255,255,255,0.06);
-        border-radius: 12px;
-      }
-      .animate-fade-in-up {
-        animation: fadeInUp 0.55s ease both;
-      }
-      @keyframes fadeInUp {
-        from { opacity:0; transform:translateY(18px); }
-        to   { opacity:1; transform:translateY(0); }
-      }
-      .delay-1 { animation-delay: 0.05s; }
-      .delay-2 { animation-delay: 0.10s; }
-      .delay-3 { animation-delay: 0.15s; }
-      .delay-4 { animation-delay: 0.20s; }
-      .delay-5 { animation-delay: 0.25s; }
-      .delay-6 { animation-delay: 0.30s; }
-      .delay-7 { animation-delay: 0.35s; }
-      @keyframes shimmer {
-        0%   { background-position: -400px 0; }
-        100% { background-position: 400px 0; }
-      }
-      .progress-shimmer {
-        background: linear-gradient(
-          90deg,
-          rgba(56,189,248,0.15) 25%,
-          rgba(56,189,248,0.4)  50%,
-          rgba(56,189,248,0.15) 75%
-        );
-        background-size: 400px 100%;
-        animation: shimmer 2s infinite linear;
-      }
-      .badge-card {
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
-        cursor: default;
-      }
-      .badge-card:hover {
-        transform: scale(1.06);
-      }
-      .leaderboard-row {
-        transition: background 0.15s ease;
-        border-radius: 10px;
-      }
-      .leaderboard-row:hover {
-        background: rgba(56,189,248,0.06);
-      }
-      .tab-btn {
-        padding: 6px 18px;
-        border-radius: 8px;
-        font-size: 13px;
-        font-weight: 500;
-        color: rgba(148,163,184,0.85);
-        background: transparent;
-        border: 1px solid transparent;
-        cursor: pointer;
-        transition: all 0.18s ease;
-      }
-      .tab-btn:hover {
-        color: #e2e8f0;
-        background: rgba(255,255,255,0.04);
-      }
-      .tab-btn.active {
-        color: #38bdf8;
-        background: rgba(56,189,248,0.1);
-        border-color: rgba(56,189,248,0.25);
-      }
-    `;
-    document.head.appendChild(style);
+    if (document.getElementById("cmp-css")) return;
+    const s = document.createElement("style");
+    s.id = "cmp-css";
+    s.textContent = CSS;
+    document.head.appendChild(s);
+    return () => { try { document.head.removeChild(s); } catch {} };
   }, []);
 
-  const { data: stats } = useQuery<ClientStats>({
+  const { data: stats } = useQuery<Stats>({
     queryKey: ["client-gamification-stats"],
     queryFn: async () => {
-      const res = await fetch("/api/client/gamification-stats", { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to fetch stats");
-      return res.json();
+      const r = await fetch("/api/client/gamification-stats", { credentials:"include" });
+      if (!r.ok) throw new Error("stats");
+      return r.json();
     },
   });
 
-  const { data: leaderboard } = useQuery<ClientLeaderboardEntry[]>({
+  const { data: leaderboard } = useQuery<LBEntry[]>({
     queryKey: ["client-leaderboard", period],
     queryFn: async () => {
-      const res = await fetch(`/api/client/leaderboard?period=${period}`, { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to fetch leaderboard");
-      return res.json();
+      const r = await fetch(`/api/client/leaderboard?period=${period}`, { credentials:"include" });
+      if (!r.ok) return [];
+      return r.json();
     },
   });
 
-  const { data: achievements } = useQuery<ClientAchievement[]>({
+  const { data: achievements } = useQuery<Achievement[]>({
     queryKey: ["client-achievements"],
     queryFn: async () => {
-      const res = await fetch("/api/client/achievements", { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to fetch achievements");
-      return res.json();
+      const r = await fetch("/api/client/achievements", { credentials:"include" });
+      if (!r.ok) return [];
+      return r.json();
     },
   });
 
-  const earnedIds = useMemo(() => new Set((achievements ?? []).map((a) => a.id.split("-").slice(0, -1).join("-"))), [achievements]);
+  const earned = useMemo(() => new Set((achievements??[]).map(a=>a.name)), [achievements]);
+  const meIdx = useMemo(() => (leaderboard??[]).findIndex(e=>e.isCurrentUser), [leaderboard]);
+  const me = meIdx >= 0 ? leaderboard![meIdx] : null;
+  const above = meIdx > 0 ? leaderboard![meIdx-1] : null;
+  const below = meIdx >= 0 && meIdx < (leaderboard?.length??0)-1 ? leaderboard![meIdx+1] : null;
 
-  const weeklyChallenge = useMemo(() => {
-    if (!stats || stats.totalCampaigns === 0)
-      return { label: "Launch First Campaign", desc: "Create your first campaign to get on the board", pct: 0, target: 1, current: 0 };
-    if (stats.totalScans < 50)
-      return { label: "Push for 50 Scans", desc: "Drive QR scan engagement across your campaigns", pct: Math.min(100, Math.round((stats.totalScans / 50) * 100)), target: 50, current: stats.totalScans };
-    if (stats.avgRoi < 3)
-      return { label: "Boost ROI to 3×", desc: "Optimize your campaign targeting for better returns", pct: Math.min(100, Math.round((stats.avgRoi / 3) * 100)), target: 3, current: +stats.avgRoi.toFixed(1) };
-    return { label: "Climb Top 10", desc: "You're close — push into the elite leaderboard tier", pct: Math.min(100, Math.max(0, Math.round(((50 - Math.min(stats.rank, 50)) / 40) * 100))), target: 10, current: stats.rank };
+  const nextBestMove = useMemo(() => {
+    if (!stats || stats.totalCampaigns===0) return "Create your first campaign to unlock your first badge and enter the leaderboard.";
+    if (stats.totalScans < 50) return "Your fastest win is more scans — improve flyer CTA and QR placement.";
+    if (stats.avgRoi < 3) return "Your biggest opportunity is ROI. Refine targeting and offer quality.";
+    if (stats.rank > 10) return "You're outside the Top 10. A stronger campaign run can push you into prestige territory.";
+    return "Protect your rank and chase premium badges by keeping campaign quality high.";
   }, [stats]);
 
-  const myIdx = (leaderboard ?? []).findIndex((e) => e.isCurrentUser);
-  const rivalAbove = myIdx > 0 ? leaderboard![myIdx - 1] : null;
-  const rivalBelow = myIdx >= 0 && myIdx < (leaderboard?.length ?? 0) - 1 ? leaderboard![myIdx + 1] : null;
-  const me = myIdx >= 0 ? leaderboard![myIdx] : null;
+  const challenge = useMemo(() => {
+    if (!stats || stats.totalCampaigns===0) return { title:"Launch Your First Campaign", desc:"Start competing by creating your first campaign this week.", prog:"0 / 1 campaigns", pct:0 };
+    if (stats.totalScans < 50) return { title:"Push for 50 Scans", desc:"Your next visibility milestone is 50 total QR scans.", prog:`${stats.totalScans} / 50 scans`, pct:Math.min(Math.round((stats.totalScans/50)*100),100) };
+    if (stats.avgRoi < 3) return { title:"Boost ROI to 3.0x", desc:"Optimize campaign targeting and creative to raise conversion efficiency.", prog:`${stats.avgRoi.toFixed(1)} / 3.0x ROI`, pct:Math.min(Math.round((stats.avgRoi/3)*100),100) };
+    return { title:"Climb Into the Top 10", desc:"You're in performance mode now. Push harder and move up the board.", prog:`Current rank: #${stats.rank}`, pct:stats.rank<=10?100:Math.max(10,100-stats.rank*3) };
+  }, [stats]);
 
-  const rivalPct = rivalAbove && me
-    ? Math.min(99, Math.round((me.totalScans / Math.max(1, rivalAbove.totalScans)) * 100))
-    : 0;
-
-  const statCards = [
-    { icon: <Trophy  className="w-5 h-5" />, label: "Leaderboard Rank",  value: stats ? `#${stats.rank}` : "—",        color: "#f59e0b", glow: "rgba(245,158,11,0.3)" },
-    { icon: <Flag    className="w-5 h-5" />, label: "Campaigns Run",     value: stats?.totalCampaigns ?? "—",          color: "#38bdf8", glow: "rgba(56,189,248,0.3)" },
-    { icon: <Users   className="w-5 h-5" />, label: "Homes Reached",     value: stats ? stats.totalHomesReached.toLocaleString() : "—", color: "#a78bfa", glow: "rgba(167,139,250,0.3)" },
-    { icon: <Target  className="w-5 h-5" />, label: "QR Scans",          value: stats?.totalScans ?? "—",              color: "#34d399", glow: "rgba(52,211,153,0.3)" },
-    { icon: <TrendingUp className="w-5 h-5"/>, label: "Avg ROI",         value: stats ? `${stats.avgRoi.toFixed(1)}×` : "—", color: "#fb7185", glow: "rgba(251,113,133,0.3)" },
-  ];
+  const unlockedCount = achievements?.length ?? 0;
+  const nextBadge = BADGES.find(b => !earned.has(b.name));
 
   return (
-    <div style={{ minHeight: "100vh", background: "#0a0e1a", padding: "32px 28px", fontFamily: "sans-serif", color: "#e2e8f0" }}>
+    <div className="cmp-page">
+      <div style={{ maxWidth:1280, margin:"0 auto" }}>
 
-      {/* ── Header ── */}
-      <div className="animate-fade-in-up" style={{ marginBottom: 32, display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 16 }}>
-        <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
-            <Sparkles className="w-6 h-6" style={{ color: "#38bdf8" }} />
-            <h1 style={{ fontSize: 26, fontWeight: 700, margin: 0, background: "linear-gradient(90deg,#e2e8f0,#38bdf8)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
-              Compete
-            </h1>
+        {/* ── HEADER ── */}
+        <div className="afu" style={{ position:"relative", overflow:"hidden", borderRadius:24, border:"1px solid rgba(255,255,255,0.1)", padding:"24px 32px", background:"rgba(255,255,255,0.03)", marginBottom:32 }}>
+          <div style={{ position:"absolute", inset:0, opacity:0.2, pointerEvents:"none", background:"radial-gradient(circle at top right,rgba(112,139,252,0.35),transparent 35%),radial-gradient(circle at bottom left,rgba(16,185,129,0.18),transparent 35%)" }} />
+          <div style={{ position:"relative", display:"flex", flexWrap:"wrap", alignItems:"flex-end", justifyContent:"space-between", gap:24 }}>
+            <div>
+              <div style={{ display:"inline-flex", alignItems:"center", gap:8, padding:"4px 12px", borderRadius:999, marginBottom:16, background:"rgba(59,130,246,0.1)", border:"1px solid rgba(59,130,246,0.2)" }}>
+                <span style={{ fontSize:14, color:"#93c5fd", fontWeight:500 }}>✨ Client Competition Mode</span>
+              </div>
+              <h1 style={{ fontSize:42, fontWeight:900, color:"#fefefd", margin:0, marginBottom:8 }}>Compete & Achieve</h1>
+              <p style={{ fontSize:17, color:"rgba(254,254,253,0.68)", margin:0, maxWidth:560 }}>Measure your business momentum, unlock prestige badges, and compete against other FlyerFi businesses.</p>
+            </div>
+            <div style={{ borderRadius:16, border:"1px solid rgba(255,255,255,0.1)", padding:"16px 20px", minWidth:260, background:"rgba(255,255,255,0.03)", flexShrink:0 }}>
+              <p style={{ fontSize:11, textTransform:"uppercase", letterSpacing:"0.1em", color:"rgba(255,255,255,0.5)", margin:"0 0 4px" }}>Next Best Move</p>
+              <p style={{ fontSize:14, lineHeight:1.6, color:"rgba(255,255,255,0.85)", margin:0 }}>{nextBestMove}</p>
+            </div>
           </div>
-          <p style={{ color: "#94a3b8", fontSize: 14, margin: 0 }}>Track your rank, unlock badges, and outpace the competition.</p>
         </div>
 
-        {/* Next Best Move */}
-        <div className="glass-card-sm animate-fade-in-up delay-1" style={{ padding: "14px 18px", minWidth: 260 }}>
-          <div style={{ fontSize: 11, letterSpacing: "0.08em", color: "#38bdf8", textTransform: "uppercase", marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
-            <Zap className="w-3 h-3" /> Next Best Move
-          </div>
-          <div style={{ fontWeight: 600, fontSize: 14, color: "#f1f5f9", marginBottom: 4 }}>{weeklyChallenge.label}</div>
-          <div style={{ fontSize: 12, color: "#64748b" }}>{weeklyChallenge.desc}</div>
-        </div>
-      </div>
-
-      {/* ── Stat Cards ── */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(160px,1fr))", gap: 14, marginBottom: 28 }}>
-        {statCards.map((s, i) => (
-          <div key={s.label} className={`glass-card animate-fade-in-up delay-${i + 1}`} style={{ padding: "20px 18px", boxShadow: `0 0 20px ${s.glow}` }}>
-            <div style={{ color: s.color, marginBottom: 10 }}>{s.icon}</div>
-            <div style={{ fontSize: 22, fontWeight: 700, color: "#f1f5f9", lineHeight: 1 }}>{s.value}</div>
-            <div style={{ fontSize: 11, color: "#64748b", marginTop: 5 }}>{s.label}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* ── Strategy Row ── */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 28 }}>
-
-        {/* Rival Watch */}
-        <div className="glass-card animate-fade-in-up delay-3" style={{ padding: "22px 20px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 18 }}>
-            <ChevronUp className="w-4 h-4" style={{ color: "#f59e0b" }} />
-            <span style={{ fontWeight: 600, fontSize: 14 }}>Rival Watch</span>
-          </div>
-
-          {rivalAbove && (
-            <div style={{ marginBottom: 12 }}>
-              <div style={{ fontSize: 11, color: "#64748b", marginBottom: 4 }}>#{rivalAbove.rank} — Above you</div>
-              <div style={{ fontWeight: 600, fontSize: 13, color: "#f8fafc", marginBottom: 6 }}>{rivalAbove.businessName}</div>
-              <div style={{ marginBottom: 4 }}>
-                <div style={{ height: 6, background: "rgba(255,255,255,0.07)", borderRadius: 99, overflow: "hidden" }}>
-                  <div style={{ height: "100%", width: `${rivalPct}%`, background: "linear-gradient(90deg,#38bdf8,#818cf8)", borderRadius: 99, transition: "width 0.6s ease" }} />
+        {/* ── STAT CARDS ── */}
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(5,1fr)", gap:16, marginBottom:32 }}>
+          {[
+            { label:"Your Rank",     value:stats?`#${stats.rank}`:"—",                           color:"#FFD700", bg:"rgba(255,215,0,0.09)",    border:"rgba(255,215,0,0.13)",    icon:"🏆" },
+            { label:"Campaigns",     value:stats?.totalCampaigns??"—",                            color:"#708bfc", bg:"rgba(112,139,252,0.09)", border:"rgba(112,139,252,0.13)", icon:"🚩" },
+            { label:"Homes Reached", value:stats?stats.totalHomesReached.toLocaleString():"—",   color:"#10B981", bg:"rgba(16,185,129,0.09)",   border:"rgba(16,185,129,0.13)",   icon:"👥" },
+            { label:"Total Scans",   value:stats?.totalScans??"—",                               color:"#F59E0B", bg:"rgba(245,158,11,0.09)",   border:"rgba(245,158,11,0.13)",   icon:"⚡" },
+            { label:"Avg ROI",       value:stats?`${stats.avgRoi.toFixed(1)}x`:"—",              color:"#34D399", bg:"rgba(52,211,153,0.09)",   border:"rgba(52,211,153,0.13)",   icon:"📈" },
+          ].map((s,i) => (
+            <div key={s.label} className={`glass-card-sm afu d${i+1}`} style={{ padding:20 }}>
+              <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+                <div style={{ width:44, height:44, borderRadius:12, display:"flex", alignItems:"center", justifyContent:"center", fontSize:20, background:s.bg, border:`1px solid ${s.border}`, flexShrink:0 }}>{s.icon}</div>
+                <div>
+                  <p style={{ fontSize:13, color:"rgba(254,254,253,0.6)", margin:"0 0 2px" }}>{s.label}</p>
+                  <p style={{ fontSize:24, fontWeight:700, color:"#fefefd", margin:0 }}>{s.value}</p>
                 </div>
               </div>
-              <div style={{ fontSize: 11, color: "#94a3b8" }}>You're at {rivalPct}% of their scan count ({me?.totalScans ?? 0} / {rivalAbove.totalScans})</div>
             </div>
-          )}
-
-          {me && (
-            <div style={{ padding: "10px 12px", borderRadius: 8, background: "rgba(56,189,248,0.08)", border: "1px solid rgba(56,189,248,0.2)", marginBottom: 10 }}>
-              <div style={{ fontSize: 11, color: "#38bdf8", marginBottom: 2 }}>You — #{me.rank}</div>
-              <div style={{ fontWeight: 600, fontSize: 13 }}>{me.businessName}</div>
-              <div style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>{me.totalScans} scans · {me.totalCampaigns} campaigns</div>
-            </div>
-          )}
-
-          {rivalBelow && (
-            <div>
-              <div style={{ fontSize: 11, color: "#64748b", marginBottom: 2 }}>#{rivalBelow.rank} — Behind you</div>
-              <div style={{ fontWeight: 500, fontSize: 13, color: "#94a3b8" }}>{rivalBelow.businessName}</div>
-              <div style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>{rivalBelow.totalScans} scans</div>
-            </div>
-          )}
-
-          {!me && (
-            <div style={{ color: "#64748b", fontSize: 13 }}>Run a campaign to appear on the leaderboard.</div>
-          )}
+          ))}
         </div>
 
-        {/* Weekly Focus Challenge */}
-        <div className="glass-card animate-fade-in-up delay-4" style={{ padding: "22px 20px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 18 }}>
-            <BarChart3 className="w-4 h-4" style={{ color: "#a78bfa" }} />
-            <span style={{ fontWeight: 600, fontSize: 14 }}>Weekly Focus Challenge</span>
-          </div>
-          <div style={{ fontWeight: 700, fontSize: 18, color: "#f1f5f9", marginBottom: 6 }}>{weeklyChallenge.label}</div>
-          <div style={{ fontSize: 12, color: "#64748b", marginBottom: 18 }}>{weeklyChallenge.desc}</div>
+        {/* ── STRATEGY ROW ── */}
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:24, marginBottom:32 }}>
 
-          {/* Shimmer progress bar */}
-          <div style={{ position: "relative", marginBottom: 10 }}>
-            <div style={{ height: 10, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden" }}>
-              <div
-                className="progress-shimmer"
-                style={{
-                  height: "100%",
-                  width: `${weeklyChallenge.pct}%`,
-                  borderRadius: 99,
-                  transition: "width 0.8s ease",
-                  position: "relative",
-                }}
-              />
+          {/* Rival Watch */}
+          <div className="glass-card afu d3" style={{ padding:24 }}>
+            <h2 style={{ fontSize:17, fontWeight:700, color:"#fefefd", margin:"0 0 20px" }}>Rival Watch</h2>
+            {!me ? (
+              <p style={{ color:"rgba(254,254,253,0.6)", fontSize:14 }}>Once you appear on the leaderboard, this panel will show who you need to catch and who is chasing you.</p>
+            ) : (
+              <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
+                <div style={{ borderRadius:12, padding:16, background:"rgba(59,130,246,0.1)", border:"1px solid rgba(59,130,246,0.2)" }}>
+                  <p style={{ fontSize:11, textTransform:"uppercase", letterSpacing:"0.1em", color:"#93c5fd", margin:"0 0 4px" }}>Your Position</p>
+                  <p style={{ fontSize:28, fontWeight:700, color:"#fff", margin:"0 0 4px" }}>#{me.rank}</p>
+                  <p style={{ fontSize:13, color:"rgba(255,255,255,0.7)", margin:0 }}>{me.totalCampaigns} campaigns · {me.totalScans} scans · {me.avgRoi.toFixed(1)}x ROI</p>
+                </div>
+                {above ? (
+                  <div style={{ borderRadius:12, padding:16, background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.1)" }}>
+                    <p style={{ fontSize:11, textTransform:"uppercase", letterSpacing:"0.1em", color:"rgba(255,255,255,0.5)", margin:"0 0 4px" }}>Above You — Catch Them</p>
+                    <p style={{ fontWeight:700, color:"#fff", margin:"0 0 2px" }}>{above.businessName}</p>
+                    <p style={{ fontSize:13, color:"rgba(255,255,255,0.65)", margin:"0 0 8px" }}>Rank #{above.rank} · {above.totalScans} scans · {above.avgRoi.toFixed(1)}x ROI</p>
+                    <div style={{ height:6, borderRadius:999, background:"rgba(255,255,255,0.08)", overflow:"hidden" }}>
+                      <div style={{ height:"100%", width:`${Math.min(Math.round((me.totalScans/Math.max(above.totalScans,1))*100),100)}%`, background:"linear-gradient(90deg,#3b82f6,#8b5cf6)", borderRadius:999 }} />
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ borderRadius:12, padding:16, background:"rgba(234,179,8,0.1)", border:"1px solid rgba(234,179,8,0.2)" }}>
+                    <p style={{ fontWeight:600, color:"#fde68a", margin:"0 0 4px" }}>You're at the top! 🏆</p>
+                    <p style={{ fontSize:13, color:"rgba(255,255,255,0.75)", margin:0 }}>Maintain campaign quality to protect your lead.</p>
+                  </div>
+                )}
+                {below && (
+                  <div style={{ borderRadius:12, padding:16, background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.1)" }}>
+                    <p style={{ fontSize:11, textTransform:"uppercase", letterSpacing:"0.1em", color:"rgba(255,255,255,0.5)", margin:"0 0 4px" }}>Behind You — Stay Ahead</p>
+                    <p style={{ fontWeight:700, color:"#fff", margin:"0 0 2px" }}>{below.businessName}</p>
+                    <p style={{ fontSize:13, color:"rgba(255,255,255,0.65)", margin:0 }}>Rank #{below.rank} · {below.totalScans} scans · {below.avgRoi.toFixed(1)}x ROI</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Weekly Focus Challenge */}
+          <div className="glass-card afu d4" style={{ padding:24 }}>
+            <h2 style={{ fontSize:17, fontWeight:700, color:"#fefefd", margin:"0 0 20px" }}>Weekly Focus Challenge</h2>
+            <p style={{ fontSize:20, fontWeight:700, color:"#fff", margin:"0 0 8px" }}>{challenge.title}</p>
+            <p style={{ fontSize:13, color:"rgba(255,255,255,0.65)", margin:"0 0 20px" }}>{challenge.desc}</p>
+            <div style={{ display:"flex", justifyContent:"space-between", marginBottom:8 }}>
+              <span style={{ fontSize:13, color:"rgba(255,255,255,0.65)" }}>Progress</span>
+              <span style={{ fontSize:13, fontWeight:500, color:"#fff" }}>{challenge.prog}</span>
+            </div>
+            <div style={{ height:12, borderRadius:999, background:"rgba(255,255,255,0.1)", overflow:"hidden", marginBottom:16 }}>
+              <div className="progress-shimmer" style={{ height:"100%", width:`${challenge.pct}%`, borderRadius:999 }} />
+            </div>
+            <div style={{ borderRadius:12, padding:16, background:"rgba(16,185,129,0.1)", border:"1px solid rgba(16,185,129,0.2)" }}>
+              <p style={{ fontSize:13, fontWeight:500, color:"#6ee7b7", margin:"0 0 4px" }}>Why it matters</p>
+              <p style={{ fontSize:13, color:"rgba(255,255,255,0.75)", margin:0 }}>The faster you improve scans and ROI, the more likely you are to move up the leaderboard and unlock premium recognition badges.</p>
             </div>
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#94a3b8" }}>
-            <span>{weeklyChallenge.current} / {weeklyChallenge.target}</span>
-            <span style={{ color: "#38bdf8", fontWeight: 600 }}>{weeklyChallenge.pct}%</span>
-          </div>
 
-          {/* Badge Progress teaser */}
-          <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-            <div style={{ fontSize: 11, color: "#64748b", marginBottom: 8 }}>Badge Progress</div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {BADGE_CATALOG.slice(0, 4).map((b) => {
-                const unlocked = earnedIds.has(b.key);
+          {/* Badge Progress */}
+          <div className="glass-card afu d5" style={{ padding:24 }}>
+            <h2 style={{ fontSize:17, fontWeight:700, color:"#fefefd", margin:"0 0 20px" }}>Badge Progress</h2>
+            <div style={{ marginBottom:16 }}>
+              <div style={{ display:"flex", justifyContent:"space-between", marginBottom:8 }}>
+                <span style={{ fontSize:13, color:"rgba(255,255,255,0.65)" }}>Unlocked</span>
+                <span style={{ fontSize:13, fontWeight:500, color:"#fff" }}>{unlockedCount} / {BADGES.length}</span>
+              </div>
+              <div style={{ height:12, borderRadius:999, background:"rgba(255,255,255,0.1)", overflow:"hidden" }}>
+                <div style={{ height:"100%", width:`${Math.min((unlockedCount/BADGES.length)*100,100)}%`, background:"linear-gradient(90deg,#facc15,#fb923c)", borderRadius:999, transition:"width 0.8s ease" }} />
+              </div>
+            </div>
+            {nextBadge ? (
+              <div style={{ borderRadius:12, padding:16, background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.1)" }}>
+                <p style={{ fontSize:11, textTransform:"uppercase", letterSpacing:"0.1em", color:"rgba(255,255,255,0.5)", margin:"0 0 8px" }}>Next Achievement</p>
+                <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+                  <span style={{ fontSize:28 }}>{nextBadge.icon}</span>
+                  <div>
+                    <p style={{ fontWeight:600, color:"#fff", margin:"0 0 2px" }}>{nextBadge.name}</p>
+                    <p style={{ fontSize:13, color:"rgba(255,255,255,0.65)", margin:0 }}>{nextBadge.desc}</p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div style={{ borderRadius:12, padding:16, background:"rgba(234,179,8,0.1)", border:"1px solid rgba(234,179,8,0.2)" }}>
+                <p style={{ fontWeight:600, color:"#fde68a", margin:"0 0 4px" }}>All core badges unlocked!</p>
+                <p style={{ fontSize:13, color:"rgba(255,255,255,0.75)", margin:0 }}>Time to dominate the leaderboard.</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ── ACHIEVEMENTS + BADGE GALLERY ── */}
+        <div className="glass-card afu d6" style={{ padding:24, marginBottom:32 }}>
+          <h2 style={{ fontSize:17, fontWeight:700, color:"#fefefd", margin:"0 0 24px" }}>Your Achievements</h2>
+
+          {/* Earned achievements */}
+          {achievements && achievements.length > 0 ? (
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(6,1fr)", gap:16, marginBottom:32 }}>
+              {achievements.map(a => (
+                <div key={a.id} className="badge-card" style={{ padding:16, borderRadius:20, textAlign:"center", background:"rgba(255,255,255,0.05)", border:`2px solid ${tierBorder(a.tier)}`, boxShadow:tierGlow(a.tier) }}>
+                  <div style={{ fontSize:40, marginBottom:8, filter:`drop-shadow(0 0 10px ${tierColor(a.tier)})` }}>{a.icon}</div>
+                  <p style={{ fontWeight:700, fontSize:13, color:"#fefefd", margin:"0 0 4px" }}>{a.name}</p>
+                  <p style={{ fontSize:11, color:"rgba(254,254,253,0.62)", margin:"0 0 10px" }}>{a.description}</p>
+                  <span style={{ display:"inline-block", padding:"2px 8px", borderRadius:4, fontSize:11, fontWeight:500, background:`${tierColor(a.tier)}22`, color:tierColor(a.tier) }}>{a.tier}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={{ textAlign:"center", padding:"40px 0 32px", marginBottom:16 }}>
+              <div style={{ fontSize:48, marginBottom:12, opacity:0.3 }}>🏆</div>
+              <p style={{ fontSize:16, color:"rgba(254,254,253,0.7)", margin:"0 0 6px" }}>No achievements yet</p>
+              <p style={{ fontSize:13, color:"rgba(254,254,253,0.45)", margin:0 }}>Create campaigns and improve performance to start unlocking prestige badges.</p>
+            </div>
+          )}
+
+          {/* Badge Gallery */}
+          <div style={{ paddingTop:24, borderTop:"1px solid rgba(255,255,255,0.1)" }}>
+            <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:16 }}>
+              <span style={{ fontSize:18 }}>📊</span>
+              <h3 style={{ fontSize:17, fontWeight:700, color:"#fefefd", margin:0 }}>Badge Gallery</h3>
+            </div>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:14 }}>
+              {BADGES.map((b,i) => {
+                const unlocked = earned.has(b.name);
                 return (
-                  <div key={b.key} title={b.description} style={{
-                    padding: "4px 10px", borderRadius: 99, fontSize: 11, fontWeight: 600,
-                    background: unlocked ? `rgba(56,189,248,0.12)` : "rgba(255,255,255,0.04)",
-                    border: `1px solid ${unlocked ? "rgba(56,189,248,0.25)" : "rgba(255,255,255,0.06)"}`,
-                    color: unlocked ? "#38bdf8" : "#475569",
-                  }}>
-                    {b.icon} {b.name}
+                  <div key={i} style={{ display:"flex", alignItems:"center", gap:12, padding:16, borderRadius:12, transition:"all 0.2s", background:unlocked?"rgba(255,255,255,0.04)":"rgba(255,255,255,0.025)", border:`1px solid ${unlocked?`${tierColor(b.tier)}35`:"rgba(255,255,255,0.08)"}`, opacity:unlocked?1:0.72 }}>
+                    <span style={{ fontSize:28, flexShrink:0, filter:unlocked?`drop-shadow(0 0 8px ${tierColor(b.tier)})`:"grayscale(100%) opacity(0.6)" }}>{b.icon}</span>
+                    <div style={{ flex:1, minWidth:0 }}>
+                      <p style={{ fontWeight:500, fontSize:13, color:"#fefefd", margin:"0 0 2px" }}>{b.name}</p>
+                      <p style={{ fontSize:11, color:"rgba(254,254,253,0.55)", margin:0 }}>{b.desc}</p>
+                    </div>
+                    {unlocked
+                      ? <span style={{ fontSize:11, color:"#4ade80", fontWeight:500, flexShrink:0 }}>✓ Unlocked</span>
+                      : <span style={{ fontSize:11, color:"rgba(255,255,255,0.4)", flexShrink:0 }}>Locked</span>
+                    }
                   </div>
                 );
               })}
             </div>
           </div>
         </div>
-      </div>
 
-      {/* ── Achievements + Badge Gallery ── */}
-      <div style={{ marginBottom: 28 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
-          <Award className="w-4 h-4" style={{ color: "#f59e0b" }} />
-          <span style={{ fontWeight: 600, fontSize: 15 }}>Achievements & Badge Gallery</span>
-          {achievements && achievements.length > 0 && (
-            <span style={{ marginLeft: 8, padding: "2px 10px", borderRadius: 99, background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.25)", fontSize: 11, color: "#f59e0b", fontWeight: 700 }}>
-              {achievements.length} Earned
-            </span>
-          )}
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 14 }}>
-          {BADGE_CATALOG.map((badge, i) => {
-            const unlocked = earnedIds.has(badge.key);
-            const achievement = (achievements ?? []).find((a) => a.id.startsWith(badge.key));
-            return (
-              <div
-                key={badge.key}
-                className={`badge-card glass-card animate-fade-in-up delay-${Math.min(i + 1, 7)}`}
-                style={{
-                  padding: "20px 16px",
-                  textAlign: "center",
-                  opacity: unlocked ? 1 : 0.45,
-                  boxShadow: unlocked ? `0 0 22px ${TIER_GLOW[badge.tier]}` : "none",
-                  position: "relative",
-                  overflow: "hidden",
-                }}
-              >
-                {unlocked && (
-                  <div style={{
-                    position: "absolute", top: 8, right: 8,
-                    background: "rgba(56,189,248,0.15)", borderRadius: 99, padding: "2px 6px",
-                    fontSize: 9, color: "#38bdf8", fontWeight: 700, letterSpacing: "0.06em",
-                  }}>✓ EARNED</div>
-                )}
-                <div style={{ fontSize: 34, marginBottom: 10 }}>{badge.icon}</div>
-                <div style={{
-                  fontSize: 11, fontWeight: 700, marginBottom: 4,
-                  background: `linear-gradient(90deg,var(--from),var(--to))`,
-                  WebkitBackgroundClip: "text",
-                  WebkitTextFillColor: unlocked ? "transparent" : "unset",
-                  color: unlocked ? "unset" : "#475569",
-                  backgroundImage: unlocked ? `linear-gradient(90deg,${TIER_COLORS[badge.tier].replace("from-","").split(" to-")[0]},${TIER_COLORS[badge.tier].replace("from-","").split(" to-")[1]})` : "none",
-                  letterSpacing: "0.04em",
-                }}>{badge.name}</div>
-                <div style={{ fontSize: 10, color: "#64748b", lineHeight: 1.4 }}>{badge.description}</div>
-                <div style={{
-                  marginTop: 10, padding: "2px 8px", borderRadius: 99, display: "inline-block",
-                  fontSize: 9, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase",
-                  background: unlocked ? `rgba(${badge.tier === "bronze" ? "180,100,30" : badge.tier === "silver" ? "180,190,200" : badge.tier === "gold" ? "220,170,0" : "100,200,255"},0.12)` : "rgba(255,255,255,0.04)",
-                  color: unlocked ? (badge.tier === "bronze" ? "#cd7f32" : badge.tier === "silver" ? "#c0c0c0" : badge.tier === "gold" ? "#ffd700" : "#a0f0ff") : "#334155",
-                }}>{badge.tier}</div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ── Leaderboard ── */}
-      <div className="glass-card animate-fade-in-up delay-5" style={{ padding: "24px" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Crown className="w-4 h-4" style={{ color: "#f59e0b" }} />
-            <span style={{ fontWeight: 600, fontSize: 15 }}>Leaderboard</span>
-          </div>
-          <div style={{ display: "flex", gap: 6 }}>
-            {(["all_time", "monthly", "weekly"] as Period[]).map((p) => (
-              <button key={p} onClick={() => setPeriod(p)} className={`tab-btn${period === p ? " active" : ""}`}>
-                {p === "all_time" ? "All Time" : p === "monthly" ? "Monthly" : "Weekly"}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Column headers */}
-        <div style={{ display: "grid", gridTemplateColumns: "48px 1fr 80px 80px 80px", gap: 8, padding: "0 12px 10px", borderBottom: "1px solid rgba(255,255,255,0.06)", fontSize: 11, color: "#475569", letterSpacing: "0.06em", textTransform: "uppercase" }}>
-          <span style={{ textAlign: "center" }}>#</span>
-          <span>Business</span>
-          <span style={{ textAlign: "right" }}>Scans</span>
-          <span style={{ textAlign: "right" }}>Campaigns</span>
-          <span style={{ textAlign: "right" }}>ROI</span>
-        </div>
-
-        {(leaderboard ?? []).length === 0 && (
-          <div style={{ padding: "32px 0", textAlign: "center", color: "#475569", fontSize: 14 }}>No data yet — run a campaign to appear here.</div>
-        )}
-
-        {(leaderboard ?? []).slice(0, 25).map((entry) => {
-          const rankIcon = entry.rank === 1 ? "🥇" : entry.rank === 2 ? "🥈" : entry.rank === 3 ? "🥉" : null;
-          return (
-            <div
-              key={entry.rank}
-              className="leaderboard-row"
-              style={{
-                display: "grid",
-                gridTemplateColumns: "48px 1fr 80px 80px 80px",
-                gap: 8,
-                padding: "10px 12px",
-                background: entry.isCurrentUser ? "rgba(56,189,248,0.06)" : "transparent",
-                border: entry.isCurrentUser ? "1px solid rgba(56,189,248,0.15)" : "1px solid transparent",
-                marginBottom: 2,
-              }}
-            >
-              <span style={{ textAlign: "center", fontSize: entry.rank <= 3 ? 18 : 13, fontWeight: 700, color: entry.rank <= 3 ? "#f59e0b" : "#64748b", lineHeight: "24px" }}>
-                {rankIcon ?? `#${entry.rank}`}
-              </span>
-              <span style={{ fontWeight: entry.isCurrentUser ? 700 : 500, color: entry.isCurrentUser ? "#38bdf8" : "#e2e8f0", fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}>
-                {entry.businessName}
-                {entry.isCurrentUser && <span style={{ fontSize: 9, padding: "1px 6px", borderRadius: 99, background: "rgba(56,189,248,0.15)", color: "#38bdf8", letterSpacing: "0.06em" }}>YOU</span>}
-              </span>
-              <span style={{ textAlign: "right", fontSize: 13, color: "#94a3b8" }}>{entry.totalScans.toLocaleString()}</span>
-              <span style={{ textAlign: "right", fontSize: 13, color: "#94a3b8" }}>{entry.totalCampaigns}</span>
-              <span style={{ textAlign: "right", fontSize: 13, color: entry.avgRoi >= 3 ? "#34d399" : "#94a3b8" }}>{entry.avgRoi.toFixed(1)}×</span>
+        {/* ── LEADERBOARD ── */}
+        <div className="glass-card afu d7" style={{ padding:24 }}>
+          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:16, marginBottom:24 }}>
+            <h2 style={{ fontSize:17, fontWeight:700, color:"#fefefd", margin:0 }}>Top Businesses</h2>
+            <div style={{ display:"inline-flex", borderRadius:12, padding:4, background:"rgba(255,255,255,0.05)", border:"1px solid rgba(255,255,255,0.1)" }}>
+              {(["all_time","monthly","weekly"] as Period[]).map(p => (
+                <button key={p} className={`tab-btn${period===p?" active":""}`} onClick={() => setPeriod(p)}>
+                  {p==="all_time"?"All Time":p==="monthly"?"Monthly":"Weekly"}
+                </button>
+              ))}
             </div>
-          );
-        })}
-      </div>
+          </div>
 
+          {!leaderboard || leaderboard.length === 0 ? (
+            <p style={{ textAlign:"center", padding:"40px 0", color:"rgba(254,254,253,0.5)" }}>No leaderboard data yet</p>
+          ) : (
+            <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
+              {leaderboard.map((e,i) => {
+                const medal = rankMedal(e.rank);
+                const badge = rankBadge(e.rank);
+                return (
+                  <div key={i} className="lb-row" style={{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:16, padding:16, borderRadius:20, background:rankBg(e.rank,e.isCurrentUser), border:e.isCurrentUser?"1px solid rgba(59,130,246,0.35)":"1px solid rgba(255,255,255,0.06)" }}>
+                    <div style={{ display:"flex", alignItems:"center", gap:16 }}>
+                      <div style={{ width:48, height:48, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:700, fontSize:e.rank<=3?20:15, background:badge.bg, color:badge.c, flexShrink:0 }}>{medal}</div>
+                      <div>
+                        <div style={{ display:"flex", flexWrap:"wrap", alignItems:"center", gap:8, marginBottom:4 }}>
+                          <p style={{ fontWeight:700, color:"#fefefd", margin:0 }}>{e.businessName}</p>
+                          {e.isCurrentUser && <span style={{ fontSize:11, padding:"2px 8px", borderRadius:4, background:"rgba(59,130,246,0.2)", color:"#60a5fa", border:"1px solid rgba(59,130,246,0.2)" }}>You</span>}
+                          {e.rank<=10 && <span style={{ fontSize:11, padding:"2px 8px", borderRadius:4, background:"rgba(245,158,11,0.15)", color:"#fcd34d", border:"1px solid rgba(245,158,11,0.2)" }}>Top 10</span>}
+                        </div>
+                        <div style={{ display:"flex", flexWrap:"wrap", gap:16, fontSize:13, color:"rgba(254,254,253,0.55)" }}>
+                          <span>{e.totalCampaigns} campaigns</span>
+                          <span>{e.totalScans} scans</span>
+                          <span>{e.totalLeads} leads</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ display:"grid", gridTemplateColumns:"repeat(3,80px)", gap:10 }}>
+                      {[{l:"ROI",v:`${e.avgRoi.toFixed(1)}x`,c:"#10B981"},{l:"Scans",v:String(e.totalScans),c:"#F59E0B"},{l:"Leads",v:String(e.totalLeads),c:"#708bfc"}].map(m => (
+                        <div key={m.l} style={{ borderRadius:12, padding:"10px 12px", background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.08)" }}>
+                          <p style={{ fontSize:11, color:"rgba(254,254,253,0.48)", margin:"0 0 4px" }}>{m.l}</p>
+                          <p style={{ fontWeight:700, color:m.c, margin:0 }}>{m.v}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div style={{ marginTop:24, borderRadius:12, padding:16, border:"1px solid rgba(255,255,255,0.1)", background:"rgba(255,255,255,0.03)" }}>
+            <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}>
+              <span style={{ color:"#4ade80" }}>↑</span>
+              <p style={{ fontWeight:500, color:"#fff", margin:0 }}>How to climb faster</p>
+            </div>
+            <p style={{ fontSize:13, color:"rgba(255,255,255,0.7)", margin:0 }}>Businesses rise faster when campaigns generate stronger scans and stronger ROI — not just more volume. Better creative, better offers, and better targeting win.</p>
+          </div>
+        </div>
+
+      </div>
     </div>
   );
 }
