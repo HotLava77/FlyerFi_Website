@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { MapContainer, TileLayer, FeatureGroup } from "react-leaflet";
 import { EditControl } from "react-leaflet-draw";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -9,6 +9,7 @@ import { DashboardSidebar } from "@/components/dashboard-sidebar";
 import { ArrowLeft, ArrowRight, Upload, MapPin, DollarSign } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useMutation } from "@tanstack/react-query";
+import { useAuth } from "@/lib/auth";
 import type { FeatureGroup as FeatureGroupType } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet-draw/dist/leaflet.draw.css";
@@ -29,8 +30,17 @@ interface CampaignFormData {
 
 export default function CreateCampaignPage() {
   const [, setLocation] = useLocation();
+  const { user, isLoading: authLoading } = useAuth();
   const [step, setStep] = useState(1);
   const [noAreaError, setNoAreaError] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      setLocation("/login");
+    }
+  }, [authLoading, user, setLocation]);
+
   const [formData, setFormData] = useState<CampaignFormData>({
     name: "",
     businessType: "",
@@ -101,6 +111,7 @@ export default function CreateCampaignPage() {
   };
 
   const handleSubmit = async () => {
+    setSubmitError(null);
     try {
       let flyerUrl = null;
       if (formData.flyerFile) {
@@ -118,10 +129,25 @@ export default function CreateCampaignPage() {
         scheduledDate: formData.scheduledDate || null,
         status: "pending_assignment",
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to create campaign:", error);
+      const msg = error?.message ?? "";
+      if (msg.toLowerCase().includes("authentication") || msg.toLowerCase().includes("401") || msg.toLowerCase().includes("unauthorized")) {
+        setSubmitError("You must be logged in to create a campaign. Redirecting to login...");
+        setTimeout(() => setLocation("/login"), 2000);
+      } else {
+        setSubmitError(msg || "Failed to create campaign. Please try again.");
+      }
     }
   };
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center" style={{ background: "#0a0e1a" }}>
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen" style={{ background: "#0a0e1a" }}>
@@ -446,8 +472,10 @@ export default function CreateCampaignPage() {
                 </div>
               </div>
 
-              {createCampaignMutation.isError && (
-                <p className="text-red-400 text-sm text-center">Failed to create campaign. Please try again.</p>
+              {(submitError || createCampaignMutation.isError) && (
+                <div className="rounded-lg px-4 py-3 text-center text-sm" style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.25)", color: "#f87171" }}>
+                  {submitError || "Failed to create campaign. Please try again."}
+                </div>
               )}
 
               <div className="flex justify-between pt-4">
