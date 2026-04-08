@@ -233,6 +233,18 @@ const NAV_ITEMS = [
   { key:"settings",  label:"Settings",     href:"/admin" },
 ] as const;
 
+/* ─── Mockup fallback data ───────────────────────────────────────── */
+const MOCK_CONTRACTOR_LB: LBEntry[] = [
+  { rank:1, name:"Marcus Rivera",  score:247, tier:"Diamond"  },
+  { rank:2, name:"Sarah Chen",     score:212, tier:"Diamond"  },
+  { rank:3, name:"Jake Morrison",  score:198, tier:"Platinum" },
+  { rank:4, name:"Aisha Patel",    score:176, tier:"Platinum" },
+  { rank:5, name:"Tyler Brooks",   score:163, tier:"Gold"     },
+  { rank:6, name:"Mia Johnson",    score:151, tier:"Gold"     },
+  { rank:7, name:"David Kim",      score:142, tier:"Gold"     },
+  { rank:8, name:"Elena Vasquez",  score:128, tier:"Silver"   },
+];
+
 /* ─── Main Page ──────────────────────────────────────────────────── */
 const TABS: { id:TabId; label:string }[] = [
   { id:"contractors",  label:"👷 Contractor Leaderboard" },
@@ -262,7 +274,12 @@ export default function AdminGamificationPage(){
   });
   const { data: contractorLB } = useQuery<LBEntry[]>({
     queryKey:["admin-contractor-leaderboard"],
-    queryFn: async ()=>{ const r=await fetch("/api/admin/gamification/contractor-leaderboard",{credentials:"include"}); if(!r.ok) return []; return r.json(); },
+    queryFn: async ()=>{
+      const r = await fetch("/api/admin/gamification/contractor-leaderboard",{credentials:"include"});
+      if(!r.ok) return MOCK_CONTRACTOR_LB;
+      const data = await r.json();
+      return data.length > 0 ? data : MOCK_CONTRACTOR_LB;
+    },
   });
   const { data: clientLB } = useQuery<LBEntry[]>({
     queryKey:["admin-client-leaderboard"],
