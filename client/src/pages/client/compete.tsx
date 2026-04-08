@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/lib/auth";
+import { Link } from "wouter";
 
 /* ─── CSS from compete.html ─────────────────────────────────────── */
 const CSS = `
@@ -46,6 +48,7 @@ function rankBadge(r:number){ if(r===1) return {bg:"rgba(251,191,36,0.2)",c:"#FC
 
 export default function CompetePage() {
   const [period, setPeriod] = useState<Period>("all_time");
+  const { user, isLoading: authLoading } = useAuth();
 
   useEffect(() => {
     if (document.getElementById("cmp-css")) return;
@@ -56,8 +59,11 @@ export default function CompetePage() {
     return () => { try { document.head.removeChild(s); } catch {} };
   }, []);
 
+  const isClient = !authLoading && user?.role === "client";
+
   const { data: stats } = useQuery<Stats>({
     queryKey: ["client-gamification-stats"],
+    enabled: isClient,
     queryFn: async () => {
       const r = await fetch("/api/client/gamification-stats", { credentials:"include" });
       if (!r.ok) throw new Error("stats");
@@ -67,6 +73,7 @@ export default function CompetePage() {
 
   const { data: leaderboard } = useQuery<LBEntry[]>({
     queryKey: ["client-leaderboard", period],
+    enabled: isClient,
     queryFn: async () => {
       const r = await fetch(`/api/client/leaderboard?period=${period}`, { credentials:"include" });
       if (!r.ok) return [];
@@ -76,6 +83,7 @@ export default function CompetePage() {
 
   const { data: achievements } = useQuery<Achievement[]>({
     queryKey: ["client-achievements"],
+    enabled: isClient,
     queryFn: async () => {
       const r = await fetch("/api/client/achievements", { credentials:"include" });
       if (!r.ok) return [];
@@ -106,6 +114,38 @@ export default function CompetePage() {
 
   const unlockedCount = achievements?.length ?? 0;
   const nextBadge = BADGES.find(b => !earned.has(b.name));
+
+  if (authLoading) {
+    return (
+      <div style={{ minHeight:"100vh", background:"#0a0e1a", display:"flex", alignItems:"center", justifyContent:"center" }}>
+        <div style={{ width:32, height:32, border:"3px solid rgba(59,130,246,0.3)", borderTopColor:"#3b82f6", borderRadius:"50%", animation:"spin 0.8s linear infinite" }} />
+        <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+      </div>
+    );
+  }
+
+  if (!user || user.role !== "client") {
+    return (
+      <div style={{ minHeight:"100vh", background:"#0a0e1a", display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"Inter,sans-serif" }}>
+        <div style={{ maxWidth:420, textAlign:"center", padding:"40px 32px", background:"rgba(15,23,42,0.7)", border:"1px solid rgba(255,255,255,0.08)", borderRadius:20 }}>
+          <div style={{ fontSize:48, marginBottom:16 }}>🔒</div>
+          <h2 style={{ color:"#fefefd", fontWeight:700, fontSize:22, marginBottom:8 }}>Client Access Only</h2>
+          <p style={{ color:"rgba(254,254,253,0.6)", fontSize:14, marginBottom:24, lineHeight:1.6 }}>
+            {!user
+              ? "You need to sign in with a client account to view the Compete page."
+              : `You're signed in as a ${user.role}. The Compete page requires a client account.`}
+          </p>
+          <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+            {!user
+              ? <Link href="/login"><a style={{ display:"block", padding:"12px 24px", borderRadius:10, background:"linear-gradient(135deg,#3b82f6,#6366f1)", color:"#fff", fontWeight:600, textDecoration:"none", fontSize:14 }}>Sign In</a></Link>
+              : <Link href="/logout"><a style={{ display:"block", padding:"12px 24px", borderRadius:10, background:"linear-gradient(135deg,#3b82f6,#6366f1)", color:"#fff", fontWeight:600, textDecoration:"none", fontSize:14 }}>Switch Account</a></Link>
+            }
+            <Link href="/register"><a style={{ display:"block", padding:"11px 24px", borderRadius:10, border:"1px solid rgba(255,255,255,0.12)", color:"rgba(254,254,253,0.7)", fontWeight:500, textDecoration:"none", fontSize:14 }}>Create Client Account</a></Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="cmp-page">
