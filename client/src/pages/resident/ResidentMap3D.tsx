@@ -17,6 +17,8 @@ import { useRewardSounds } from "../../hooks/useRewardSounds";
 import { useVisibilityState } from "../../hooks/useVisibilityState";
 import { track } from "../../services/analytics";
 import { log } from "../../services/logger";
+import { useFlyerFiGameModel } from "../../game/useFlyerFiGameModel";
+import type { GameSet, GameEvent } from "../../game/types";
 
 declare global {
   interface Window {
@@ -484,7 +486,8 @@ export default function ResidentMap3D() {
   const [ownedIds, setOwnedIds] = useState<Set<string>>(loadOwnedIds);
   const [activeCat, setActiveCat] = useState(-1);
   const [showSetBanner, setShowSetBanner] = useState(false);
-  const [activeEvents, setActiveEvents] = useState<any[]>([]);
+  const [activeEvents, setActiveEvents] = useState<GameEvent[]>([]);
+  const [sets, setSets] = useState<GameSet[]>([]);
   const [cardKey, setCardKey] = useState(0);
   const [cardX, setCardX] = useState(50);
   const [env] = useState(
@@ -559,9 +562,36 @@ export default function ResidentMap3D() {
   useEffect(() => {
     fetch("/api/public/ff/events")
       .then((r) => (r.ok ? r.json() : []))
-      .then(setActiveEvents)
+      .then((data) => setActiveEvents(data as GameEvent[]))
       .catch(() => {});
   }, []);
+
+  // Phase 5: Load sets from DB
+  useEffect(() => {
+    fetch("/api/ff/sets")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data: any[]) => {
+        const shaped: GameSet[] = data.map((s) => ({
+          id: s.id,
+          name: s.name,
+          color: s.color,
+          businessIds: [],
+          size: s.size,
+          bonus: { coins: s.bonusCoins ?? 0 },
+          active: s.active ?? true,
+        }));
+        setSets(shaped);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Phase 6: Wire game model — bootstraps game engine with live DB data
+  const gameModel = useFlyerFiGameModel({
+    businesses: businesses as any,
+    sets,
+    events: activeEvents,
+    userPosition: userPos ?? undefined,
+  });
 
   const haptics = useHaptics();
   const sounds = useRewardSounds();
@@ -1064,6 +1094,8 @@ export default function ResidentMap3D() {
         localStorage.setItem("ff_coins", String(result.total_coins));
       }
       if (bizId) {
+        // Phase 6: dispatch to game engine
+        gameModel.dispatch({ type: "SCAN_SUCCESS", payload: { businessId: bizId, scannedAt: new Date().toISOString() } });
         setOwnedIds((prev) => {
           const next = new Set(prev);
           next.add(bizId);

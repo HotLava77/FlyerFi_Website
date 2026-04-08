@@ -40,7 +40,7 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import * as schema from "@shared/schema";
-import { eq, desc, asc, and, inArray, sql } from "drizzle-orm";
+import { eq, desc, asc, and, inArray, sql, lte, gte } from "drizzle-orm";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -3151,6 +3151,55 @@ export async function registerRoutes(
   // ============================================
   // FLYERFI RESIDENT SCAN PLATFORM ROUTES
   // ============================================
+
+  // GET /api/ff/sets — return all active sets (Phase 5)
+  app.get("/api/ff/sets", async (req, res, next) => {
+    try {
+      const sets = await db
+        .select()
+        .from(schema.ffSets)
+        .where(eq(schema.ffSets.active, true));
+      res.json(sets);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // GET /api/ff/events — return currently active live events (Phase 6)
+  // GET /api/public/ff/events — public alias used by runtimeApi fallback
+  async function getActiveEvents(req: any, res: any, next: any) {
+    try {
+      const now = new Date();
+      const events = await db
+        .select()
+        .from(schema.ffEvents)
+        .where(
+          and(
+            eq(schema.ffEvents.active, true),
+            lte(schema.ffEvents.startTime, now),
+            gte(schema.ffEvents.endTime, now),
+          ),
+        );
+      // Map DB columns to GameEvent shape expected by the client
+      const shaped = events.map((e) => ({
+        id: e.id,
+        type: e.eventType as any,
+        title: e.name,
+        startAt: e.startTime.toISOString(),
+        endAt: e.endTime.toISOString(),
+        active: e.active,
+        config: {
+          multiplier: e.multiplier ?? 1,
+          bonusCoins: e.bonusCoins ?? 0,
+        },
+      }));
+      res.json(shaped);
+    } catch (err) {
+      next(err);
+    }
+  }
+  app.get("/api/ff/events", getActiveEvents);
+  app.get("/api/public/ff/events", getActiveEvents);
 
   // GET /api/businesses — return active businesses near location
   app.get("/api/businesses", async (req, res, next) => {

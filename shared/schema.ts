@@ -485,6 +485,22 @@ export type ChallengeParticipant = typeof challengeParticipants.$inferSelect;
 // FLYERFI RESIDENT SCAN PLATFORM
 // ============================================
 
+// Phase 5: Set Collection System
+export const ffSets = pgTable("ff_sets", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  color: text("color").notNull(),
+  size: integer("size").notNull(),
+  bonusCoins: integer("bonus_coins").default(0),
+  bonusMultiplier: real("bonus_multiplier").default(1.0),
+  active: boolean("active").default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+export type FfSet = typeof ffSets.$inferSelect;
+export const insertFfSetSchema = createInsertSchema(ffSets).omit({ createdAt: true });
+export type InsertFfSet = z.infer<typeof insertFfSetSchema>;
+
 export const ffBusinesses = pgTable("ff_businesses", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
   name: text("name").notNull(),
@@ -503,6 +519,9 @@ export const ffBusinesses = pgTable("ff_businesses", {
   dailyBudgetUsd: real("daily_budget_usd").notNull().default(50),
   isActive: boolean("is_active").notNull().default(true),
   env: text("env").notNull().default("prod"),
+  // Phase 5 additions
+  setId: text("set_id").references(() => ffSets.id),
+  rarity: text("rarity").default("common"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -575,6 +594,23 @@ export const ffEventConfigs = pgTable("ff_event_configs", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 export type FfEventConfig = typeof ffEventConfigs.$inferSelect;
+
+// Phase 6: Live Events (distinct from ffEventConfigs admin configs)
+export const ffEvents = pgTable("ff_events", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  name: text("name").notNull(),
+  description: text("description"),
+  eventType: text("event_type").notNull(),
+  multiplier: real("multiplier").default(1.0),
+  bonusCoins: integer("bonus_coins").default(0),
+  startTime: timestamp("start_time").notNull(),
+  endTime: timestamp("end_time").notNull(),
+  active: boolean("active").default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+export type FfEvent = typeof ffEvents.$inferSelect;
+export const insertFfEventSchema = createInsertSchema(ffEvents).omit({ id: true, createdAt: true });
+export type InsertFfEvent = z.infer<typeof insertFfEventSchema>;
 
 export type FfBusiness = typeof ffBusinesses.$inferSelect;
 export type FfQrNonce = typeof ffQrNonces.$inferSelect;
