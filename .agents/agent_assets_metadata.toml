@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "gGtAt198T11bXzE95AJvf"
+uri = "file://QA-TEST-PLAN.md"
+type = "text"
+title = "FlyerFi QA Test Plan"
