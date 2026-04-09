@@ -2,7 +2,7 @@
   "name": "FlyerFi - GPS-Verified Flyer Distribution",
   "short_name": "FlyerFi",
   "description": "GPS-verified flyer distribution platform for businesses and contractors",
-  "start_url": "/",
+  "start_url": "/resident/3d",
   "display": "standalone",
   "background_color": "#0a0e1a",
   "theme_color": "#0a0e1a",
@@ -49,7 +49,7 @@
       "name": "Hunt Map",
       "short_name": "Hunt",
       "description": "Find businesses and earn rewards",
-      "url": "/hunt",
+      "url": "/resident/3d",
       "icons": [{ "src": "/favicon.png", "sizes": "192x192" }]
     }
   ],

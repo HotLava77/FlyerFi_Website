@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'flyify-v1.0.0';
+const CACHE_VERSION = 'flyify-v1.1.0';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 const IMAGE_CACHE = `${CACHE_VERSION}-images`;
@@ -16,6 +16,9 @@ const OFFLINE_API_ROUTES = [
   '/api/contractor/wallet',
   '/api/client/dashboard-stats',
   '/api/client/campaigns',
+  '/api/businesses',
+  '/api/ff/sets',
+  '/api/public/ff/events',
 ];
 
 self.addEventListener('install', (event) => {

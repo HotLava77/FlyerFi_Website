@@ -50,6 +50,6 @@ mockupState = "FULLSTACK"
 [userenv]
 
 [userenv.shared]
-VAPID_PUBLIC_KEY = "BDVukLwRjMRITwdmuBfPpHt1aKHF4IJLZxJKwnaNMdvTYDydFTwq_yitKW6YP5zP9ppFE5Rgn8yuWXNhzoltYsw"
-VAPID_PRIVATE_KEY = "KBvMtPNFn5kDKQ4NIH6C0Yn88Z6Ujifg1fhCRoysUHc"
+VAPID_PUBLIC_KEY = "BNUic9BQ2F70YtUMOcoBY2LvwHXkKp73DZlXFKbftuXzrIDb2CAvdThD1gDfZm5zFcbmhqzafs74_5e8xMaSa_w"
+VAPID_PRIVATE_KEY = "MWTCijq8dt5qIT0J4c4_J7DfIBQB2nLzntsLxVzx7aQ"
 VAPID_EMAIL = "mailto:admin@flyerfi.com"
