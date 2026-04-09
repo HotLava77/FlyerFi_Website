@@ -332,7 +332,14 @@ const TABS: { id:TabId; label:string }[] = [
 
 export default function AdminGamificationPage(){
   const [tab, setTab] = useState<TabId>("contractors");
-  const { logout } = useAuth();
+  const { user, isLoading: authLoading, logout } = useAuth();
+  const [, navigate] = useLocation();
+
+  useEffect(()=>{
+    if (authLoading) return;
+    if (!user) { navigate("/login"); return; }
+    if (user.role !== "admin") { navigate("/login?denied=1"); return; }
+  }, [authLoading, user, navigate]);
 
   useEffect(()=>{
     const el = document.createElement("style");

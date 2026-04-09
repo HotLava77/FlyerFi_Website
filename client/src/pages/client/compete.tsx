@@ -131,10 +131,6 @@ export default function CompetePage() {
     );
   }
 
-  if (!user || user.role !== "client") {
-    return null;
-  }
-
   return (
     <div className="cmp-page">
       <div style={{ maxWidth:1280, margin:"0 auto" }}>

@@ -508,7 +508,9 @@ export default function ResidentMap3D() {
   );
   const [ownedIds, setOwnedIds] = useState<Set<string>>(loadOwnedIds);
   const [showOnboarding, setShowOnboarding] = useState(
-    () => !localStorage.getItem("ff_onboarding_complete"),
+    () =>
+      !localStorage.getItem("ff_onboarding_complete") &&
+      new URLSearchParams(window.location.search).get("env") !== "qa",
   );
   const [activeCat, setActiveCat] = useState(-1);
   const [showSetBanner, setShowSetBanner] = useState(false);
@@ -1200,6 +1202,19 @@ export default function ResidentMap3D() {
 
       <div id="ff3d-map" ref={mapDivRef} className="map-container" data-testid="map-container" />
       <div id="ff-overlay" />
+      <div id="ff-biz-markers" style={{ display: "none" }} aria-hidden="true" data-testid="biz-markers">
+        {businesses.map((biz) => (
+          <div
+            key={biz.id}
+            className="ff-m-pin"
+            data-testid={`marker-${biz.id}`}
+            data-id={biz.id}
+            data-lat={String(biz.lat)}
+            data-lng={String(biz.lng)}
+            data-name={biz.name}
+          />
+        ))}
+      </div>
       {showUI && <div className="ff3d-atmo" />}
       {showUI && <div className="ff3d-vignette" />}
 

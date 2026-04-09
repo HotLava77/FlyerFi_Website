@@ -477,7 +477,7 @@ export default function ContractorProfile() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<"profile" | "achievements">("profile");
+  const [tab, setTab] = useState<"profile" | "achievements">("achievements");
   const [toastVisible, setToastVisible] = useState(false);
 
   useEffect(() => {
