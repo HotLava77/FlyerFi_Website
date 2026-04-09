@@ -26,6 +26,11 @@ interface CampaignFormData {
   flyersNeeded: number;
   totalPriceCents: number;
   scheduledDate: string;
+  landingHeadline: string;
+  landingBody: string;
+  landingVideoUrl: string;
+  landingCtaText: string;
+  landingCtaUrl: string;
 }
 
 export default function CreateCampaignPage() {
@@ -50,6 +55,11 @@ export default function CreateCampaignPage() {
     flyersNeeded: 0,
     totalPriceCents: 0,
     scheduledDate: "",
+    landingHeadline: "",
+    landingBody: "",
+    landingVideoUrl: "",
+    landingCtaText: "",
+    landingCtaUrl: "",
   });
 
   const mapRef = useRef<FeatureGroupType | null>(null);
@@ -118,6 +128,11 @@ export default function CreateCampaignPage() {
         const uploadResult = await uploadFlyerMutation.mutateAsync(formData.flyerFile);
         flyerUrl = uploadResult.url;
       }
+      const slug = formData.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") + "-" + Date.now().toString(36);
+      const hasLp = formData.landingHeadline || formData.landingBody || formData.landingVideoUrl;
       await createCampaignMutation.mutateAsync({
         name: formData.name,
         businessType: formData.businessType,
@@ -128,6 +143,17 @@ export default function CreateCampaignPage() {
         totalPriceCents: formData.totalPriceCents,
         scheduledDate: formData.scheduledDate || null,
         status: "pending_assignment",
+        hasQr: hasLp ? true : false,
+        qrUrl: hasLp ? `/qr/${slug}` : null,
+        landingPageSlug: hasLp ? slug : null,
+        landingPageData: hasLp ? {
+          headline: formData.landingHeadline || formData.name,
+          body: formData.landingBody,
+          ctaText: formData.landingCtaText || "Get Started",
+          ctaUrl: formData.landingCtaUrl || null,
+          videoUrl: formData.landingVideoUrl || null,
+          businessName: formData.name,
+        } : null,
       });
     } catch (error: any) {
       console.error("Failed to create campaign:", error);
@@ -266,6 +292,77 @@ export default function CreateCampaignPage() {
                   className="mt-2 bg-white/5 border-white/10 text-white"
                   data-testid="input-scheduled-date"
                 />
+              </div>
+
+              {/* Landing Page Section */}
+              <div
+                className="pt-4 mt-4 border-t space-y-4"
+                style={{ borderColor: "rgba(59,130,246,0.2)" }}
+              >
+                <div>
+                  <p className="font-semibold text-sm mb-1" style={{ color: "#60a5fa" }}>
+                    Landing Page <span style={{ color: "rgba(255,255,255,0.35)", fontWeight: 400 }}>(optional — creates a QR-scannable page for residents)</span>
+                  </p>
+                </div>
+                <div>
+                  <Label htmlFor="landingHeadline" style={{ color: "#fefefd" }}>Headline</Label>
+                  <Input
+                    id="landingHeadline"
+                    placeholder="e.g. Get 20% Off Your First Order!"
+                    value={formData.landingHeadline}
+                    onChange={(e) => setFormData({ ...formData, landingHeadline: e.target.value })}
+                    className="mt-2 bg-white/5 border-white/10 text-white"
+                    data-testid="input-landing-headline"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="landingBody" style={{ color: "#fefefd" }}>Description</Label>
+                  <Input
+                    id="landingBody"
+                    placeholder="Short description of your offer or business"
+                    value={formData.landingBody}
+                    onChange={(e) => setFormData({ ...formData, landingBody: e.target.value })}
+                    className="mt-2 bg-white/5 border-white/10 text-white"
+                    data-testid="input-landing-body"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="landingVideoUrl" style={{ color: "#fefefd" }}>
+                    Video URL <span style={{ color: "rgba(255,255,255,0.35)", fontWeight: 400 }}>(optional)</span>
+                  </Label>
+                  <Input
+                    id="landingVideoUrl"
+                    placeholder="https://example.com/promo-video.mp4"
+                    value={formData.landingVideoUrl}
+                    onChange={(e) => setFormData({ ...formData, landingVideoUrl: e.target.value })}
+                    className="mt-2 bg-white/5 border-white/10 text-white"
+                    data-testid="input-landing-video-url"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="landingCtaText" style={{ color: "#fefefd" }}>Button Text</Label>
+                    <Input
+                      id="landingCtaText"
+                      placeholder="Claim Your Discount"
+                      value={formData.landingCtaText}
+                      onChange={(e) => setFormData({ ...formData, landingCtaText: e.target.value })}
+                      className="mt-2 bg-white/5 border-white/10 text-white"
+                      data-testid="input-landing-cta-text"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="landingCtaUrl" style={{ color: "#fefefd" }}>Button Link</Label>
+                    <Input
+                      id="landingCtaUrl"
+                      placeholder="https://yourbusiness.com/offer"
+                      value={formData.landingCtaUrl}
+                      onChange={(e) => setFormData({ ...formData, landingCtaUrl: e.target.value })}
+                      className="mt-2 bg-white/5 border-white/10 text-white"
+                      data-testid="input-landing-cta-url"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div className="flex justify-end pt-4">

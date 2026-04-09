@@ -19,6 +19,7 @@ import { track } from "../../services/analytics";
 import { log } from "../../services/logger";
 import { useFlyerFiGameModel } from "../../game/useFlyerFiGameModel";
 import type { GameSet, GameEvent } from "../../game/types";
+import ResidentOnboarding from "./ResidentOnboarding";
 
 declare global {
   interface Window {
@@ -484,6 +485,9 @@ export default function ResidentMap3D() {
     parseInt(localStorage.getItem("ff_coins") || "0"),
   );
   const [ownedIds, setOwnedIds] = useState<Set<string>>(loadOwnedIds);
+  const [showOnboarding, setShowOnboarding] = useState(
+    () => !localStorage.getItem("ff_onboarding_complete"),
+  );
   const [activeCat, setActiveCat] = useState(-1);
   const [showSetBanner, setShowSetBanner] = useState(false);
   const [activeEvents, setActiveEvents] = useState<GameEvent[]>([]);
@@ -1159,6 +1163,18 @@ export default function ResidentMap3D() {
   return (
     <div className="ff3d-root">
       <style>{css}</style>
+
+      {showOnboarding && (
+        <ResidentOnboarding
+          nearestBusiness={(() => {
+            const b = businesses.slice().sort((a, b) => (a.distanceM ?? Infinity) - (b.distanceM ?? Infinity))[0];
+            if (!b) return undefined;
+            return { name: b.name, distanceM: b.distanceM ?? 999999, rewardText: b.rewardText, coins: b.coins };
+          })()}
+          onComplete={() => setShowOnboarding(false)}
+        />
+      )}
+
       <div id="ff3d-map" ref={mapDivRef} />
       <div id="ff-overlay" />
       {showUI && <div className="ff3d-atmo" />}

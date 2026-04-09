@@ -1725,6 +1725,27 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/lp/:slug/join-hunt", async (req, res, next) => {
+    try {
+      const allCampaigns = await storage.getCampaigns();
+      const campaign = allCampaigns.find(
+        (c) => c.landingPageSlug === req.params.slug,
+      );
+      if (!campaign)
+        return res.status(404).json({ message: "Campaign not found" });
+
+      await storage.createQrScan({
+        campaignId: campaign.id,
+        deviceType: "resident_hunt_join",
+        ip: req.ip,
+      });
+
+      res.json({ ok: true, redirect: "/resident/3d" });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // ─── GAMIFICATION ────────────────────────────────────────────────────────────
   app.get(
     "/api/contractor/achievements",

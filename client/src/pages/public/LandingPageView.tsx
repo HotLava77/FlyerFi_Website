@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { CheckCircle2, MapPin } from "lucide-react";
+import { CheckCircle2, MapPin, Gamepad2 } from "lucide-react";
 
 const leadSchema = z.object({
   firstName: z.string().min(2, "First name is required"),
@@ -122,6 +122,19 @@ export default function LandingPageView() {
           </span>
         </div>
 
+        {/* Business Video */}
+        {landingPage.videoUrl && (
+          <div className="mb-10 rounded-xl overflow-hidden border border-white/10 shadow-2xl" data-testid="video-business">
+            <video
+              src={landingPage.videoUrl}
+              controls
+              playsInline
+              className="w-full"
+              poster={landingPage.imageUrl}
+            />
+          </div>
+        )}
+
         {/* Content */}
         <div className="text-center mb-12 space-y-6">
           <h1 className="text-4xl md:text-5xl font-display font-bold tracking-tight text-white leading-tight" data-testid="text-headline">
@@ -133,7 +146,7 @@ export default function LandingPageView() {
         </div>
 
         {/* Lead Capture Form */}
-        <Card className="glass-card p-8 border-primary/20 relative overflow-hidden">
+        <Card className="glass-card p-8 border-primary/20 relative overflow-hidden" data-testid="card-lead-form">
           <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 blur-3xl -mr-16 -mt-16" />
           
           <Form {...form}>
@@ -213,6 +226,47 @@ export default function LandingPageView() {
             </form>
           </Form>
         </Card>
+        {/* Join the Hunt CTA */}
+        <div
+          className="mt-8 p-6 rounded-xl border"
+          style={{
+            background: "linear-gradient(135deg, rgba(88,28,135,0.25) 0%, rgba(30,58,138,0.25) 100%)",
+            borderColor: "rgba(168,85,247,0.35)",
+          }}
+          data-testid="section-join-hunt"
+        >
+          <div className="flex items-start gap-4">
+            <div
+              className="flex-shrink-0 w-12 h-12 rounded-xl flex items-center justify-center"
+              style={{ background: "rgba(168,85,247,0.18)", border: "1px solid rgba(168,85,247,0.4)" }}
+            >
+              <Gamepad2 className="w-6 h-6" style={{ color: "#c084fc" }} />
+            </div>
+            <div className="flex-1">
+              <h3 className="font-display font-bold text-lg mb-1" style={{ color: "#e9d5ff" }} data-testid="text-hunt-headline">
+                🎮 Bonus: Join the Hunt
+              </h3>
+              <p className="text-sm mb-4" style={{ color: "rgba(255,255,255,0.6)" }} data-testid="text-hunt-body">
+                Scan more flyers around Tampa Bay, collect coins, and win real prizes!
+              </p>
+              <button
+                onClick={() => {
+                  fetch(`/api/lp/${slug}/join-hunt`, { method: "POST" }).catch(() => {});
+                  window.location.href = "/resident/3d";
+                }}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg font-semibold text-sm transition-all hover:scale-105"
+                style={{
+                  background: "linear-gradient(135deg, #7c3aed, #4f46e5)",
+                  color: "#fff",
+                  border: "1px solid rgba(255,255,255,0.15)",
+                }}
+                data-testid="button-join-hunt"
+              >
+                Start Hunting →
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
