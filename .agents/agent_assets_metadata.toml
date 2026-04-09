@@ -6,3 +6,9 @@ id = "gGtAt198T11bXzE95AJvf"
 uri = "file://QA-TEST-PLAN.md"
 type = "text"
 title = "FlyerFi QA Test Plan"
+
+[[outputs]]
+id = "cnkuxtBN0jmN2cu_GvfLz"
+uri = "file://PWA-ARCHITECTURE.md"
+type = "text"
+title = "FlyerFi PWA Architecture (644 lines)"
