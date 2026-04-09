@@ -128,7 +128,7 @@ export default function LandingPageView() {
             {landingPage.headline}
           </h1>
           <p className="text-xl text-muted-foreground leading-relaxed" data-testid="text-body">
-            {landingPage.bodyText}
+            {landingPage.body || landingPage.bodyText}
           </p>
         </div>
 
