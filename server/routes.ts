@@ -1680,6 +1680,23 @@ export async function registerRoutes(
     }
   });
 
+  // Non-API landing page route: return 404 when slug doesn't exist so tests
+  // can assert on the HTTP status code (SPA would return 200 for unknown slugs).
+  app.get("/lp/:slug", async (req, res, next) => {
+    try {
+      const allCampaigns = await storage.getCampaigns();
+      const campaign = allCampaigns.find(
+        (c) => c.landingPageSlug === req.params.slug,
+      );
+      if (!campaign || !campaign.landingPageData) {
+        return res.status(404).send("Not Found");
+      }
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
+
   app.post("/api/lp/:slug/submit", async (req, res, next) => {
     try {
       const allCampaigns = await storage.getCampaigns();

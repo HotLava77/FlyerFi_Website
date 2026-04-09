@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 
 /* ─── CSS from compete.html ─────────────────────────────────────── */
 const CSS = `
@@ -49,6 +49,7 @@ function rankBadge(r:number){ if(r===1) return {bg:"rgba(251,191,36,0.2)",c:"#FC
 export default function CompetePage() {
   const [period, setPeriod] = useState<Period>("all_time");
   const { user, isLoading: authLoading } = useAuth();
+  const [, navigate] = useLocation();
 
   useEffect(() => {
     if (document.getElementById("cmp-css")) return;
@@ -115,6 +116,12 @@ export default function CompetePage() {
   const unlockedCount = achievements?.length ?? 0;
   const nextBadge = BADGES.find(b => !earned.has(b.name));
 
+  useEffect(() => {
+    if (authLoading) return;
+    if (!user) { navigate("/login"); return; }
+    if (user.role !== "client") { navigate("/login?denied=1"); return; }
+  }, [authLoading, user, navigate]);
+
   if (authLoading) {
     return (
       <div style={{ minHeight:"100vh", background:"#0a0e1a", display:"flex", alignItems:"center", justifyContent:"center" }}>
@@ -125,26 +132,7 @@ export default function CompetePage() {
   }
 
   if (!user || user.role !== "client") {
-    return (
-      <div style={{ minHeight:"100vh", background:"#0a0e1a", display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"Inter,sans-serif" }}>
-        <div style={{ maxWidth:420, textAlign:"center", padding:"40px 32px", background:"rgba(15,23,42,0.7)", border:"1px solid rgba(255,255,255,0.08)", borderRadius:20 }}>
-          <div style={{ fontSize:48, marginBottom:16 }}>🔒</div>
-          <h2 style={{ color:"#fefefd", fontWeight:700, fontSize:22, marginBottom:8 }}>Client Access Only</h2>
-          <p style={{ color:"rgba(254,254,253,0.6)", fontSize:14, marginBottom:24, lineHeight:1.6 }}>
-            {!user
-              ? "You need to sign in with a client account to view the Compete page."
-              : `You're signed in as a ${user.role}. The Compete page requires a client account.`}
-          </p>
-          <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-            {!user
-              ? <Link href="/login"><a style={{ display:"block", padding:"12px 24px", borderRadius:10, background:"linear-gradient(135deg,#3b82f6,#6366f1)", color:"#fff", fontWeight:600, textDecoration:"none", fontSize:14 }}>Sign In</a></Link>
-              : <Link href="/logout"><a style={{ display:"block", padding:"12px 24px", borderRadius:10, background:"linear-gradient(135deg,#3b82f6,#6366f1)", color:"#fff", fontWeight:600, textDecoration:"none", fontSize:14 }}>Switch Account</a></Link>
-            }
-            <Link href="/register"><a style={{ display:"block", padding:"11px 24px", borderRadius:10, border:"1px solid rgba(255,255,255,0.12)", color:"rgba(254,254,253,0.7)", fontWeight:500, textDecoration:"none", fontSize:14 }}>Create Client Account</a></Link>
-          </div>
-        </div>
-      </div>
-    );
+    return null;
   }
 
   return (
@@ -180,7 +168,7 @@ export default function CompetePage() {
           ].map((s,i) => {
             const testId = `stat-card-${s.label.toLowerCase().replace(/\s+/g,"-")}`;
             return (
-            <div key={s.label} className={`glass-card-sm afu d${i+1}`} style={{ padding:20 }} data-testid={testId}>
+            <div key={s.label} className={`glass-card-sm stat-card afu d${i+1}`} style={{ padding:20 }} data-testid={testId}>
               <div style={{ display:"flex", alignItems:"center", gap:12 }}>
                 <div style={{ width:44, height:44, borderRadius:12, display:"flex", alignItems:"center", justifyContent:"center", fontSize:20, background:s.bg, border:`1px solid ${s.border}`, flexShrink:0 }}>{s.icon}</div>
                 <div>
@@ -243,7 +231,7 @@ export default function CompetePage() {
               <span style={{ fontSize:13, color:"rgba(255,255,255,0.65)" }}>Progress</span>
               <span style={{ fontSize:13, fontWeight:500, color:"#fff" }}>{challenge.prog}</span>
             </div>
-            <div style={{ height:12, borderRadius:999, background:"rgba(255,255,255,0.1)", overflow:"hidden", marginBottom:16 }} data-testid="progress-bar-challenge">
+            <div role="progressbar" className="progress-bar" style={{ height:12, borderRadius:999, background:"rgba(255,255,255,0.1)", overflow:"hidden", marginBottom:16 }} data-testid="progress-bar-challenge">
               <div className="progress-shimmer" style={{ height:"100%", width:`${challenge.pct}%`, borderRadius:999 }} />
             </div>
             <div style={{ borderRadius:12, padding:16, background:"rgba(16,185,129,0.1)", border:"1px solid rgba(16,185,129,0.2)" }}>
@@ -318,7 +306,7 @@ export default function CompetePage() {
               {BADGES.map((b,i) => {
                 const unlocked = earned.has(b.name);
                 return (
-                  <div key={i} data-testid={`badge-item-${i}`} style={{ display:"flex", alignItems:"center", gap:12, padding:16, borderRadius:12, transition:"all 0.2s", background:unlocked?"rgba(255,255,255,0.04)":"rgba(255,255,255,0.025)", border:`1px solid ${unlocked?`${tierColor(b.tier)}35`:"rgba(255,255,255,0.08)"}`, opacity:unlocked?1:0.72 }}>
+                  <div key={i} className="badge-item" data-testid={`badge-item-${i}`} style={{ display:"flex", alignItems:"center", gap:12, padding:16, borderRadius:12, transition:"all 0.2s", background:unlocked?"rgba(255,255,255,0.04)":"rgba(255,255,255,0.025)", border:`1px solid ${unlocked?`${tierColor(b.tier)}35`:"rgba(255,255,255,0.08)"}`, opacity:unlocked?1:0.72 }}>
                     <span style={{ fontSize:28, flexShrink:0, filter:unlocked?`drop-shadow(0 0 8px ${tierColor(b.tier)})`:"grayscale(100%) opacity(0.6)" }}>{b.icon}</span>
                     <div style={{ flex:1, minWidth:0 }}>
                       <p style={{ fontWeight:500, fontSize:13, color:"#fefefd", margin:"0 0 2px" }}>{b.name}</p>

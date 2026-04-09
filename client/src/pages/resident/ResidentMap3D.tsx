@@ -656,6 +656,10 @@ export default function ResidentMap3D() {
   });
 
   useEffect(() => {
+    if (showOnboarding) {
+      setLoading(false);
+      return;
+    }
     if (!userPos) return;
     const apiKey = (import.meta as any).env?.VITE_GOOGLE_MAPS_API_KEY;
     if (!apiKey) {
@@ -701,7 +705,7 @@ export default function ResidentMap3D() {
     script.onerror = handleError;
     document.head.appendChild(script);
     return () => window.clearTimeout(tid);
-  }, [userPos]);
+  }, [userPos, showOnboarding]);
 
   async function buildMap(_apiKey: string) {
     if (!mapDivRef.current || mapRef.current || !userPos) return;
@@ -1389,7 +1393,33 @@ export default function ResidentMap3D() {
 
       {showUI && businesses.length > 0 && (
         <div className="ff-bottom">
-          <div className="ff-cats">
+          <div className="ff-cats category-rail" data-testid="category-rail">
+            <div
+              className={`ff-cat${activeCat === -1 ? " active" : ""}`}
+              onClick={() => { setActiveCat(-1); setChosenBiz(null); }}
+              data-testid="category-all"
+              style={{
+                background: activeCat === -1 ? "rgba(255,255,255,0.04)" : "transparent",
+                borderColor: activeCat === -1 ? "rgba(255,255,255,0.3)" : "transparent",
+              }}
+            >
+              <div
+                className="ff-cat-ic"
+                style={{
+                  background: activeCat === -1 ? "rgba(255,255,255,0.15)" : "rgba(255,255,255,0.06)",
+                  borderColor: activeCat === -1 ? "rgba(255,255,255,0.4)" : "rgba(255,255,255,0.12)",
+                  boxShadow: activeCat === -1 ? "0 0 12px rgba(255,255,255,0.2)" : "none",
+                }}
+              >
+                🗺️
+              </div>
+              <div className="ff-cat-lbl" style={{ color: activeCat === -1 ? "#fff" : undefined }}>
+                All
+              </div>
+              {activeCat === -1 && (
+                <div className="ff-cat-dot" style={{ background: "#fff" }} />
+              )}
+            </div>
             {CATEGORIES.map((c, i) => {
               const isActive = activeCat === i;
               const theme = getCategoryTheme(c.label);

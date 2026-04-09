@@ -21,9 +21,9 @@ import { CheckCircle2, MapPin, Gamepad2 } from "lucide-react";
 
 const leadSchema = z.object({
   firstName: z.string().min(2, "First name is required"),
-  phone: z.string().min(10, "Phone number is required"),
+  phone: z.string().optional().default(""),
   email: z.string().email("Invalid email address"),
-  smsOptIn: z.boolean().refine((val) => val === true, "You must opt-in to SMS to continue"),
+  smsOptIn: z.boolean().default(false),
 });
 
 export default function LandingPageView() {
@@ -71,6 +71,17 @@ export default function LandingPageView() {
       smsOptIn: false,
     },
   });
+
+  // Set page title once landing page data is loaded
+  useEffect(() => {
+    if (landingPage) {
+      const biz = landingPage.businessName || "FlyerFi";
+      document.title = `${biz} | FlyerFi`;
+    } else {
+      document.title = "FlyerFi";
+    }
+    return () => { document.title = "FlyerFi"; };
+  }, [landingPage]);
 
   if (isLoading) {
     return (
@@ -245,7 +256,7 @@ export default function LandingPageView() {
             </div>
             <div className="flex-1">
               <h3 className="font-display font-bold text-lg mb-1" style={{ color: "#e9d5ff" }} data-testid="text-hunt-headline">
-                🎮 Bonus: Join the Hunt
+                🎮 Bonus: Earn Coins &amp; Win Prizes
               </h3>
               <p className="text-sm mb-4" style={{ color: "rgba(255,255,255,0.6)" }} data-testid="text-hunt-body">
                 Scan more flyers around Tampa Bay, collect coins, and win real prizes!

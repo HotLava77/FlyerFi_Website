@@ -39,14 +39,6 @@ export function NotificationBell() {
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
-  useEffect(() => {
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
-    ws.onmessage = () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
-    };
-    return () => ws.close();
-  }, [queryClient]);
 
   return (
     <div className="relative" ref={ref}>

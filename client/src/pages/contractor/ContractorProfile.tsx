@@ -106,6 +106,22 @@ function ProfileTab({ user, updateMutation, onSaved }: { user: any; updateMutati
 
   const score = user?.contractor?.reliabilityScore ?? 0;
 
+  const { data: gam } = useQuery<any>({
+    queryKey: ["contractor-gamification"],
+    queryFn: async () => {
+      const r = await fetch("/api/contractor/gamification-overview", { credentials:"include" });
+      if (!r.ok) throw new Error("Failed to load gamification data");
+      return r.json();
+    },
+  });
+
+  const level     = gam?.stats?.level ?? 1;
+  const deliveries = gam?.stats?.totalDeliveries ?? 0;
+  const avgRating  = gam?.stats?.avgRating ?? 0;
+  const territory  = gam?.territory;
+  const badgeCount = (gam?.badges ?? []).length;
+  const tier = getTierLabel(level);
+
   const toggle = (type: string) =>
     setData(p => ({
       ...p,
@@ -116,6 +132,53 @@ function ProfileTab({ user, updateMutation, onSaved }: { user: any; updateMutati
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+
+      {/* Performance Stats Summary */}
+      <div className="cp-glass cp-animate" style={{ animationDelay:"0s", padding:20 }} data-testid="card-performance-summary">
+        <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:14 }}>
+          <svg width="14" height="14" fill="none" stroke="#a78bfa" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          <span style={{ fontSize:10, fontWeight:700, color:"rgba(255,255,255,0.35)", textTransform:"uppercase", letterSpacing:"0.12em" }}>Performance Stats &amp; Achievements</span>
+        </div>
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+          <div style={{ background:"rgba(59,130,246,0.07)", borderRadius:12, padding:"10px 14px", border:"0.5px solid rgba(59,130,246,0.15)" }} data-testid="stat-level">
+            <p style={{ fontSize:9, fontWeight:700, color:"rgba(255,255,255,0.35)", textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4 }}>Level</p>
+            <p style={{ fontSize:20, fontWeight:900, color:"#60a5fa" }}>Level {level}</p>
+          </div>
+          <div style={{ background:"rgba(245,158,11,0.07)", borderRadius:12, padding:"10px 14px", border:"0.5px solid rgba(245,158,11,0.15)" }} data-testid="stat-tier">
+            <p style={{ fontSize:9, fontWeight:700, color:"rgba(255,255,255,0.35)", textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4 }}>Tier</p>
+            <p style={{ fontSize:16, fontWeight:900, color:tier.color }}>{tier.label}</p>
+          </div>
+          <div style={{ background:"rgba(16,185,129,0.07)", borderRadius:12, padding:"10px 14px", border:"0.5px solid rgba(16,185,129,0.15)" }} data-testid="stat-deliveries">
+            <p style={{ fontSize:9, fontWeight:700, color:"rgba(255,255,255,0.35)", textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4 }}>Total Deliveries</p>
+            <p style={{ fontSize:20, fontWeight:900, color:"#10b981" }}>{deliveries}</p>
+          </div>
+          <div style={{ background:"rgba(251,191,36,0.07)", borderRadius:12, padding:"10px 14px", border:"0.5px solid rgba(251,191,36,0.15)" }} data-testid="stat-rating">
+            <p style={{ fontSize:9, fontWeight:700, color:"rgba(255,255,255,0.35)", textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4 }}>⭐ Avg Rating</p>
+            <p style={{ fontSize:20, fontWeight:900, color:"#fbbf24" }}>{avgRating > 0 ? avgRating.toFixed(1) : "—"}</p>
+          </div>
+        </div>
+        <div style={{ marginTop:10, display:"flex", alignItems:"center", justifyContent:"space-between", padding:"8px 14px", background:"rgba(139,92,246,0.07)", borderRadius:12, border:"0.5px solid rgba(139,92,246,0.15)" }} data-testid="stat-achievements">
+          <div>
+            <p style={{ fontSize:9, fontWeight:700, color:"rgba(255,255,255,0.35)", textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:2 }}>Achievements &amp; Badges</p>
+            <p style={{ fontSize:14, fontWeight:700, color:"#a78bfa" }}>{badgeCount} badge{badgeCount !== 1 ? "s" : ""} earned</p>
+          </div>
+          <span style={{ fontSize:22 }}>🏆</span>
+        </div>
+        {territory && (
+          <div style={{ marginTop:10, padding:"8px 14px", background:"rgba(52,211,153,0.07)", borderRadius:12, border:"0.5px solid rgba(52,211,153,0.15)" }} data-testid="stat-territory">
+            <p style={{ fontSize:9, fontWeight:700, color:"rgba(255,255,255,0.35)", textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:2 }}>Delivery Zone / Territory</p>
+            <p style={{ fontSize:13, fontWeight:700, color:"#34d399" }}>
+              {territory.homeZone ?? "Tampa Bay Area"} — {territory.zonesCompleted ?? 0} zones completed
+            </p>
+          </div>
+        )}
+        {!territory && (
+          <div style={{ marginTop:10, padding:"8px 14px", background:"rgba(52,211,153,0.07)", borderRadius:12, border:"0.5px solid rgba(52,211,153,0.15)" }} data-testid="stat-territory">
+            <p style={{ fontSize:9, fontWeight:700, color:"rgba(255,255,255,0.35)", textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:2 }}>Delivery Zone / Territory</p>
+            <p style={{ fontSize:13, fontWeight:700, color:"#34d399" }}>Tampa Bay Area — Service Zone Active</p>
+          </div>
+        )}
+      </div>
 
       {/* Reliability Score */}
       <div className="cp-glass cp-animate" style={{ animationDelay:"0.05s", padding:20, position:"relative", overflow:"hidden" }}>
@@ -389,7 +452,7 @@ function AchievementsTab() {
         {STATIC_BADGES.map((b, i) => {
           const unlocked = earnedBadgeKeys.size > 0 ? earnedBadgeKeys.has(b.key) : deliveries > (i * 3);
           return (
-            <div key={b.key} className="cp-glass cp-animate" style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:8, padding:16, opacity:unlocked?1:0.35, animationDelay:`${0.22 + i * 0.04}s`, borderColor:unlocked&&b.color?`${b.color}33`:undefined }} data-testid={`badge-${b.key}`}>
+            <div key={b.key} className="cp-glass cp-animate badge-item" style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:8, padding:16, opacity:unlocked?1:0.35, animationDelay:`${0.22 + i * 0.04}s`, borderColor:unlocked&&b.color?`${b.color}33`:undefined }} data-testid={`badge-${b.key}`}>
               <div style={{ width:52, height:52, borderRadius:"50%", background:b.bg, display:"flex", alignItems:"center", justifyContent:"center", fontSize:unlocked?22:16 }}>
                 {unlocked ? b.emoji : "🔒"}
               </div>

@@ -51,7 +51,7 @@ export default function ResidentOnboarding({ nearestBusiness, onComplete }: Prop
   const fmtD = (d: number) => d < 1000 ? `${Math.round(d)}m away` : `${(d / 1000).toFixed(1)}km away`;
 
   return (
-    <div className="ob-root" data-testid="onboarding-screen">
+    <div className="ob-root onboarding-screen" data-testid="onboarding-screen">
       <style>{css}</style>
       <div className="ob-bg" />
 
