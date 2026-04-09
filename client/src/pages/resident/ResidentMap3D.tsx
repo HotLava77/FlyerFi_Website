@@ -455,6 +455,28 @@ const MissionCardInner = ({
   );
 };
 
+function clientHaversineM(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371000;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function applyDistances(
+  data: Business[],
+  pos: { lat: number; lng: number },
+): Business[] {
+  return data.map((b) => ({
+    ...b,
+    distanceM: clientHaversineM(pos.lat, pos.lng, b.lat, b.lng),
+  }));
+}
+
 export default function ResidentMap3D() {
   const mapDivRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
@@ -607,40 +629,36 @@ export default function ResidentMap3D() {
     }, []),
   });
 
-  const loadBiz = useCallback(
-    async (lat?: number, lng?: number) => {
-      try {
-        const url =
-          lat != null
-            ? `/api/businesses?lat=${lat}&lng=${lng}&radius=50000&env=${env}`
-            : `/api/businesses?env=${env}`;
-        const r = await fetch(url);
-        const data: Business[] = await r.json();
-        setBusinesses(data);
-        return data;
-      } catch (e) {
-        log("error", "fetch_businesses_failed", { error: String(e) });
-        return [];
-      }
-    },
-    [env],
-  );
+  const loadBiz = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/businesses?env=${env}`);
+      const data: Business[] = await r.json();
+      return data;
+    } catch (e) {
+      log("error", "fetch_businesses_failed", { error: String(e) });
+      return [];
+    }
+  }, [env]);
 
   useEffect(() => {
     navigator.geolocation.getCurrentPosition(
       async ({ coords: { latitude: lat, longitude: lng } }) => {
-        setUserPos({ lat, lng });
+        const pos = { lat, lng };
+        setUserPos(pos);
         setLoadMsg("Finding businesses near you...");
         setLoadPct(45);
-        await loadBiz(lat, lng);
+        const data = await loadBiz();
+        setBusinesses(applyDistances(data, pos));
         setLoadPct(70);
         track("app_open" as any, { lat, lng });
       },
       async () => {
         const lat = isDemo ? 27.854 : 27.9506,
           lng = isDemo ? -82.317 : -82.4572;
-        setUserPos({ lat, lng });
-        await loadBiz();
+        const pos = { lat, lng };
+        setUserPos(pos);
+        const data = await loadBiz();
+        setBusinesses(applyDistances(data, pos));
         setLoadPct(70);
         track("app_open_no_gps" as any, {});
       },
@@ -652,6 +670,7 @@ export default function ResidentMap3D() {
     minDistanceM: 8,
     onPosition: useCallback((pos) => {
       setUserPos(pos);
+      setBusinesses((prev) => applyDistances(prev, pos));
     }, []),
   });
 
