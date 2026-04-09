@@ -66,7 +66,9 @@ function Router() {
       <Route path="/how-it-works" component={HowItWorks} />
       <Route path="/lp/:slug" component={LandingPageView} />
       <Route path="/login" component={LoginPage} />
+      <Route path="/auth/login" component={LoginPage} />
       <Route path="/register" component={RegisterPage} />
+      <Route path="/auth/register" component={RegisterPage} />
       <Route path="/dashboard" component={DashboardPage} />
       <Route path="/dashboard/create" component={CreateCampaignPage} />
       <Route path="/dashboard/campaigns/:id/analytics" component={CampaignAnalytics} />
