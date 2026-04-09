@@ -275,23 +275,16 @@ function AchievementsTab() {
   const streakToNext = bonus >= 2 ? 0 : Math.max(0, 20 - streak);
   const streakBarPct = Math.min((streak / 20) * 100, 100);
 
-  if (isLoading) {
-    return (
-      <div style={{ display:"flex", flexDirection:"column", gap:16, paddingTop:8 }}>
-        <p style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.3em", color:"rgba(255,255,255,0.4)" }}>Loading…</p>
-        {[1,2,3].map(i => (
-          <div key={i} className="cp-glass" style={{ height:80, borderRadius:20, opacity:0.4 }} />
-        ))}
-      </div>
-    );
-  }
-
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
-      <div style={{ paddingTop:8 }}>
-        <p style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.3em", color:"rgba(255,255,255,0.4)" }}>Progression</p>
-        <h2 style={{ fontSize:24, fontWeight:900, color:"#fff", marginTop:2 }}>Achievements</h2>
+      <div style={{ paddingTop:8, display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+        <div>
+          <p style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.3em", color:"rgba(255,255,255,0.4)" }}>Progression</p>
+          <h2 style={{ fontSize:24, fontWeight:900, color:"#fff", marginTop:2 }}>Achievements</h2>
+        </div>
+        {isLoading && <div style={{ width:16, height:16, border:"2px solid rgba(59,130,246,0.3)", borderTopColor:"#3b82f6", borderRadius:"50%", animation:"spin 0.8s linear infinite" }} />}
       </div>
+      <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
 
       {/* Tier / Level Card */}
       <div className="cp-animate" style={{ borderRadius:24, border:"1px solid rgba(167,139,250,0.3)", background:"linear-gradient(135deg,rgba(88,28,135,0.4),rgba(15,23,42,0.8))", padding:24, position:"relative", overflow:"hidden", animationDelay:"0.05s" }}>

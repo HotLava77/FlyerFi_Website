@@ -1175,7 +1175,7 @@ export default function ResidentMap3D() {
         />
       )}
 
-      <div id="ff3d-map" ref={mapDivRef} />
+      <div id="ff3d-map" ref={mapDivRef} className="map-container" data-testid="map-container" />
       <div id="ff-overlay" />
       {showUI && <div className="ff3d-atmo" />}
       {showUI && <div className="ff3d-vignette" />}

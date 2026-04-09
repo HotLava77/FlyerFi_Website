@@ -177,53 +177,56 @@ export default function CompetePage() {
             { label:"Homes Reached", value:stats?stats.totalHomesReached.toLocaleString():"—",   color:"#10B981", bg:"rgba(16,185,129,0.09)",   border:"rgba(16,185,129,0.13)",   icon:"👥" },
             { label:"Total Scans",   value:stats?.totalScans??"—",                               color:"#F59E0B", bg:"rgba(245,158,11,0.09)",   border:"rgba(245,158,11,0.13)",   icon:"⚡" },
             { label:"Avg ROI",       value:stats?`${stats.avgRoi.toFixed(1)}x`:"—",              color:"#34D399", bg:"rgba(52,211,153,0.09)",   border:"rgba(52,211,153,0.13)",   icon:"📈" },
-          ].map((s,i) => (
-            <div key={s.label} className={`glass-card-sm afu d${i+1}`} style={{ padding:20 }}>
+          ].map((s,i) => {
+            const testId = `stat-card-${s.label.toLowerCase().replace(/\s+/g,"-")}`;
+            return (
+            <div key={s.label} className={`glass-card-sm afu d${i+1}`} style={{ padding:20 }} data-testid={testId}>
               <div style={{ display:"flex", alignItems:"center", gap:12 }}>
                 <div style={{ width:44, height:44, borderRadius:12, display:"flex", alignItems:"center", justifyContent:"center", fontSize:20, background:s.bg, border:`1px solid ${s.border}`, flexShrink:0 }}>{s.icon}</div>
                 <div>
                   <p style={{ fontSize:13, color:"rgba(254,254,253,0.6)", margin:"0 0 2px" }}>{s.label}</p>
-                  <p style={{ fontSize:24, fontWeight:700, color:"#fefefd", margin:0 }}>{s.value}</p>
+                  <p style={{ fontSize:24, fontWeight:700, color:"#fefefd", margin:0 }} data-testid={`value-${testId}`}>{s.value}</p>
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* ── STRATEGY ROW ── */}
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:24, marginBottom:32 }}>
 
           {/* Rival Watch */}
-          <div className="glass-card afu d3" style={{ padding:24 }}>
+          <div className="glass-card afu d3" style={{ padding:24 }} data-testid="card-rival-watch">
             <h2 style={{ fontSize:17, fontWeight:700, color:"#fefefd", margin:"0 0 20px" }}>Rival Watch</h2>
             {!me ? (
               <p style={{ color:"rgba(254,254,253,0.6)", fontSize:14 }}>Once you appear on the leaderboard, this panel will show who you need to catch and who is chasing you.</p>
             ) : (
               <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
-                <div style={{ borderRadius:12, padding:16, background:"rgba(59,130,246,0.1)", border:"1px solid rgba(59,130,246,0.2)" }}>
+                <div style={{ borderRadius:12, padding:16, background:"rgba(59,130,246,0.1)", border:"1px solid rgba(59,130,246,0.2)" }} data-testid="rival-your-position">
                   <p style={{ fontSize:11, textTransform:"uppercase", letterSpacing:"0.1em", color:"#93c5fd", margin:"0 0 4px" }}>Your Position</p>
                   <p style={{ fontSize:28, fontWeight:700, color:"#fff", margin:"0 0 4px" }}>#{me.rank}</p>
                   <p style={{ fontSize:13, color:"rgba(255,255,255,0.7)", margin:0 }}>{me.totalCampaigns} campaigns · {me.totalScans} scans · {me.avgRoi.toFixed(1)}x ROI</p>
                 </div>
                 {above ? (
-                  <div style={{ borderRadius:12, padding:16, background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.1)" }}>
+                  <div style={{ borderRadius:12, padding:16, background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.1)" }} data-testid="rival-above">
                     <p style={{ fontSize:11, textTransform:"uppercase", letterSpacing:"0.1em", color:"rgba(255,255,255,0.5)", margin:"0 0 4px" }}>Above You — Catch Them</p>
-                    <p style={{ fontWeight:700, color:"#fff", margin:"0 0 2px" }}>{above.businessName}</p>
+                    <p style={{ fontWeight:700, color:"#fff", margin:"0 0 2px" }} data-testid="rival-above-name">{above.businessName}</p>
                     <p style={{ fontSize:13, color:"rgba(255,255,255,0.65)", margin:"0 0 8px" }}>Rank #{above.rank} · {above.totalScans} scans · {above.avgRoi.toFixed(1)}x ROI</p>
                     <div style={{ height:6, borderRadius:999, background:"rgba(255,255,255,0.08)", overflow:"hidden" }}>
                       <div style={{ height:"100%", width:`${Math.min(Math.round((me.totalScans/Math.max(above.totalScans,1))*100),100)}%`, background:"linear-gradient(90deg,#3b82f6,#8b5cf6)", borderRadius:999 }} />
                     </div>
                   </div>
                 ) : (
-                  <div style={{ borderRadius:12, padding:16, background:"rgba(234,179,8,0.1)", border:"1px solid rgba(234,179,8,0.2)" }}>
+                  <div style={{ borderRadius:12, padding:16, background:"rgba(234,179,8,0.1)", border:"1px solid rgba(234,179,8,0.2)" }} data-testid="rival-at-top">
                     <p style={{ fontWeight:600, color:"#fde68a", margin:"0 0 4px" }}>You're at the top! 🏆</p>
                     <p style={{ fontSize:13, color:"rgba(255,255,255,0.75)", margin:0 }}>Maintain campaign quality to protect your lead.</p>
                   </div>
                 )}
                 {below && (
-                  <div style={{ borderRadius:12, padding:16, background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.1)" }}>
+                  <div style={{ borderRadius:12, padding:16, background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.1)" }} data-testid="rival-below">
                     <p style={{ fontSize:11, textTransform:"uppercase", letterSpacing:"0.1em", color:"rgba(255,255,255,0.5)", margin:"0 0 4px" }}>Behind You — Stay Ahead</p>
-                    <p style={{ fontWeight:700, color:"#fff", margin:"0 0 2px" }}>{below.businessName}</p>
+                    <p style={{ fontWeight:700, color:"#fff", margin:"0 0 2px" }} data-testid="rival-below-name">{below.businessName}</p>
                     <p style={{ fontSize:13, color:"rgba(255,255,255,0.65)", margin:0 }}>Rank #{below.rank} · {below.totalScans} scans · {below.avgRoi.toFixed(1)}x ROI</p>
                   </div>
                 )}
@@ -232,7 +235,7 @@ export default function CompetePage() {
           </div>
 
           {/* Weekly Focus Challenge */}
-          <div className="glass-card afu d4" style={{ padding:24 }}>
+          <div className="glass-card afu d4" style={{ padding:24 }} data-testid="card-challenge">
             <h2 style={{ fontSize:17, fontWeight:700, color:"#fefefd", margin:"0 0 20px" }}>Weekly Focus Challenge</h2>
             <p style={{ fontSize:20, fontWeight:700, color:"#fff", margin:"0 0 8px" }}>{challenge.title}</p>
             <p style={{ fontSize:13, color:"rgba(255,255,255,0.65)", margin:"0 0 20px" }}>{challenge.desc}</p>
@@ -240,7 +243,7 @@ export default function CompetePage() {
               <span style={{ fontSize:13, color:"rgba(255,255,255,0.65)" }}>Progress</span>
               <span style={{ fontSize:13, fontWeight:500, color:"#fff" }}>{challenge.prog}</span>
             </div>
-            <div style={{ height:12, borderRadius:999, background:"rgba(255,255,255,0.1)", overflow:"hidden", marginBottom:16 }}>
+            <div style={{ height:12, borderRadius:999, background:"rgba(255,255,255,0.1)", overflow:"hidden", marginBottom:16 }} data-testid="progress-bar-challenge">
               <div className="progress-shimmer" style={{ height:"100%", width:`${challenge.pct}%`, borderRadius:999 }} />
             </div>
             <div style={{ borderRadius:12, padding:16, background:"rgba(16,185,129,0.1)", border:"1px solid rgba(16,185,129,0.2)" }}>
@@ -311,19 +314,19 @@ export default function CompetePage() {
               <span style={{ fontSize:18 }}>📊</span>
               <h3 style={{ fontSize:17, fontWeight:700, color:"#fefefd", margin:0 }}>Badge Gallery</h3>
             </div>
-            <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:14 }}>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:14 }} data-testid="badge-gallery">
               {BADGES.map((b,i) => {
                 const unlocked = earned.has(b.name);
                 return (
-                  <div key={i} style={{ display:"flex", alignItems:"center", gap:12, padding:16, borderRadius:12, transition:"all 0.2s", background:unlocked?"rgba(255,255,255,0.04)":"rgba(255,255,255,0.025)", border:`1px solid ${unlocked?`${tierColor(b.tier)}35`:"rgba(255,255,255,0.08)"}`, opacity:unlocked?1:0.72 }}>
+                  <div key={i} data-testid={`badge-item-${i}`} style={{ display:"flex", alignItems:"center", gap:12, padding:16, borderRadius:12, transition:"all 0.2s", background:unlocked?"rgba(255,255,255,0.04)":"rgba(255,255,255,0.025)", border:`1px solid ${unlocked?`${tierColor(b.tier)}35`:"rgba(255,255,255,0.08)"}`, opacity:unlocked?1:0.72 }}>
                     <span style={{ fontSize:28, flexShrink:0, filter:unlocked?`drop-shadow(0 0 8px ${tierColor(b.tier)})`:"grayscale(100%) opacity(0.6)" }}>{b.icon}</span>
                     <div style={{ flex:1, minWidth:0 }}>
                       <p style={{ fontWeight:500, fontSize:13, color:"#fefefd", margin:"0 0 2px" }}>{b.name}</p>
                       <p style={{ fontSize:11, color:"rgba(254,254,253,0.55)", margin:0 }}>{b.desc}</p>
                     </div>
                     {unlocked
-                      ? <span style={{ fontSize:11, color:"#4ade80", fontWeight:500, flexShrink:0 }}>✓ Unlocked</span>
-                      : <span style={{ fontSize:11, color:"rgba(255,255,255,0.4)", flexShrink:0 }}>Locked</span>
+                      ? <span style={{ fontSize:11, color:"#4ade80", fontWeight:500, flexShrink:0 }} data-testid={`badge-unlocked-${i}`}>✓ Unlocked</span>
+                      : <span style={{ fontSize:11, color:"rgba(255,255,255,0.4)", flexShrink:0 }} data-testid={`badge-locked-${i}`}>Locked</span>
                     }
                   </div>
                 );

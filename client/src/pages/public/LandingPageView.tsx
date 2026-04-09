@@ -129,6 +129,7 @@ export default function LandingPageView() {
               src={landingPage.videoUrl}
               controls
               playsInline
+              preload="none"
               className="w-full"
               poster={landingPage.imageUrl}
             />

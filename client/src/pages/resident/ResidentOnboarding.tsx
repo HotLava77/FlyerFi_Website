@@ -51,7 +51,7 @@ export default function ResidentOnboarding({ nearestBusiness, onComplete }: Prop
   const fmtD = (d: number) => d < 1000 ? `${Math.round(d)}m away` : `${(d / 1000).toFixed(1)}km away`;
 
   return (
-    <div className="ob-root">
+    <div className="ob-root" data-testid="onboarding-screen">
       <style>{css}</style>
       <div className="ob-bg" />
 
@@ -105,11 +105,11 @@ export default function ResidentOnboarding({ nearestBusiness, onComplete }: Prop
         </div>
       </div>
 
-      <button className="ob-cta" onClick={handleComplete}>
+      <button className="ob-cta" onClick={handleComplete} data-testid="btn-start-hunting">
         <span>🗺️</span>
         <span>Start Hunting</span>
       </button>
-      <button className="ob-skip" onClick={handleComplete}>Skip intro</button>
+      <button className="ob-skip" onClick={handleComplete} data-testid="btn-skip-intro">Skip intro</button>
     </div>
   );
 }
