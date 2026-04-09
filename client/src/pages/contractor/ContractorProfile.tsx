@@ -92,14 +92,6 @@ const CSS = `
 
 const TRANSPORT_OPTIONS = ["Walking", "Bicycle", "E-Bike", "Scooter", "Car"];
 
-const BADGES_DATA = [
-  { emoji:"🚀", label:"EARLY ADOPTER", color:"#3b82f6", bg:"rgba(59,130,246,0.1)",  unlocked:true },
-  { emoji:"⚡", label:"SPEED DEMON",   color:"#a855f7", bg:"rgba(168,85,247,0.1)",  unlocked:true },
-  { emoji:"💎", label:"PERFECT WEEK",  color:"#ffb800", bg:"rgba(255,184,0,0.1)",   unlocked:true },
-  { emoji:"🔒", label:"NIGHT OWL",     color:null,      bg:"rgba(255,255,255,0.05)", unlocked:false },
-  { emoji:"🔒", label:"MARATHON",      color:null,      bg:"rgba(255,255,255,0.05)", unlocked:false },
-  { emoji:"🔒", label:"LEGENDARY",     color:null,      bg:"rgba(255,255,255,0.05)", unlocked:false },
-];
 
 /* ─── Profile Form ──────────────────────────────────────────────── */
 function ProfileTab({ user, updateMutation, onSaved }: { user: any; updateMutation: any; onSaved: () => void }) {
@@ -238,12 +230,61 @@ function ProfileTab({ user, updateMutation, onSaved }: { user: any; updateMutati
 }
 
 /* ─── Achievements Tab ──────────────────────────────────────────── */
-function AchievementsTab({ user }: { user: any }) {
-  const streak   = user?.contractor?.currentStreak ?? 18;
-  const level    = user?.contractor?.level ?? 42;
-  const xp       = user?.contractor?.xpTotal ?? 2450;
-  const xpTarget = 3000;
-  const xpPct    = Math.min((xp / xpTarget) * 100, 100);
+const STATIC_BADGES = [
+  { key:"early_adopter",  emoji:"🚀", label:"EARLY ADOPTER", color:"#3b82f6", bg:"rgba(59,130,246,0.12)" },
+  { key:"speed_demon",    emoji:"⚡", label:"SPEED DEMON",   color:"#a855f7", bg:"rgba(168,85,247,0.12)" },
+  { key:"perfect_week",   emoji:"💎", label:"PERFECT WEEK",  color:"#ffb800", bg:"rgba(255,184,0,0.12)"  },
+  { key:"night_owl",      emoji:"🌙", label:"NIGHT OWL",     color:null,      bg:"rgba(255,255,255,0.05)" },
+  { key:"marathon",       emoji:"🏃", label:"MARATHON",      color:null,      bg:"rgba(255,255,255,0.05)" },
+  { key:"legendary",      emoji:"👑", label:"LEGENDARY",     color:null,      bg:"rgba(255,255,255,0.05)" },
+];
+
+function getTierLabel(level: number) {
+  if (level >= 50) return { label:"LEGENDARY", color:"#ffb800", bg:"rgba(255,184,0,0.1)" };
+  if (level >= 30) return { label:"PLATINUM",  color:"#a78bfa", bg:"rgba(139,92,246,0.1)" };
+  if (level >= 15) return { label:"GOLD",       color:"#eab308", bg:"rgba(234,179,8,0.1)" };
+  if (level >= 5)  return { label:"SILVER",     color:"#94a3b8", bg:"rgba(148,163,184,0.1)" };
+  return                 { label:"BRONZE",     color:"#cd7f32", bg:"rgba(205,127,50,0.1)"  };
+}
+
+function AchievementsTab() {
+  const { data: gam, isLoading } = useQuery<any>({
+    queryKey: ["contractor-gamification"],
+    queryFn: async () => {
+      const r = await fetch("/api/contractor/gamification-overview", { credentials:"include" });
+      if (!r.ok) throw new Error("Failed to load gamification data");
+      return r.json();
+    },
+  });
+
+  const streak    = gam?.streak?.currentStreak  ?? 0;
+  const longest   = gam?.streak?.longestStreak  ?? 0;
+  const bonus     = gam?.streak?.bonusMultiplier ?? 1.0;
+  const level     = gam?.stats?.level            ?? 1;
+  const xp        = gam?.stats?.xpTotal          ?? 0;
+  const xpTarget  = level * 300;
+  const xpPct     = Math.min((xp % xpTarget) / xpTarget * 100, 100);
+  const deliveries = gam?.stats?.totalDeliveries ?? 0;
+  const reliability = gam?.stats?.reliabilityScore ?? 100;
+  const avgRating  = gam?.stats?.avgRating ?? 0;
+  const ratingsCount = gam?.stats?.ratingsCount ?? 0;
+  const territory = gam?.territory;
+  const earnedBadgeKeys = new Set<string>((gam?.badges ?? []).map((b: any) => b.badgeType ?? b.type ?? b.name ?? ""));
+  const tier = getTierLabel(level);
+  const streakBoostPct = Math.round((bonus - 1) * 100);
+  const streakToNext = bonus >= 2 ? 0 : Math.max(0, 20 - streak);
+  const streakBarPct = Math.min((streak / 20) * 100, 100);
+
+  if (isLoading) {
+    return (
+      <div style={{ display:"flex", flexDirection:"column", gap:16, paddingTop:8 }}>
+        <p style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.3em", color:"rgba(255,255,255,0.4)" }}>Loading…</p>
+        {[1,2,3].map(i => (
+          <div key={i} className="cp-glass" style={{ height:80, borderRadius:20, opacity:0.4 }} />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
@@ -252,61 +293,117 @@ function AchievementsTab({ user }: { user: any }) {
         <h2 style={{ fontSize:24, fontWeight:900, color:"#fff", marginTop:2 }}>Achievements</h2>
       </div>
 
-      {/* Platinum Card */}
-      <div style={{ borderRadius:24, border:"1px solid rgba(167,139,250,0.3)", background:"linear-gradient(135deg,rgba(88,28,135,0.4),rgba(15,23,42,0.8))", padding:24, position:"relative", overflow:"hidden" }}>
-        <div style={{ position:"absolute", right:-16, top:-16, fontSize:80, fontWeight:900, fontStyle:"italic", color:"rgba(167,139,250,0.1)", userSelect:"none", lineHeight:1 }}>PLATINUM</div>
+      {/* Tier / Level Card */}
+      <div className="cp-animate" style={{ borderRadius:24, border:"1px solid rgba(167,139,250,0.3)", background:"linear-gradient(135deg,rgba(88,28,135,0.4),rgba(15,23,42,0.8))", padding:24, position:"relative", overflow:"hidden", animationDelay:"0.05s" }}>
+        <div style={{ position:"absolute", right:-16, top:-16, fontSize:80, fontWeight:900, fontStyle:"italic", color:"rgba(167,139,250,0.08)", userSelect:"none", lineHeight:1 }}>{tier.label}</div>
         <div style={{ position:"relative" }}>
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16 }}>
             <div style={{ display:"flex", alignItems:"center", gap:12 }}>
-              <div style={{ width:48, height:48, borderRadius:16, background:"rgba(167,139,250,0.2)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:22, border:"1px solid rgba(167,139,250,0.4)" }}>👑</div>
+              <div style={{ width:48, height:48, borderRadius:16, background:tier.bg, display:"flex", alignItems:"center", justifyContent:"center", fontSize:22, border:`1px solid ${tier.color}55` }}>👑</div>
               <div>
-                <h3 style={{ fontSize:16, fontWeight:700, color:"#fff" }}>Platinum Tier</h3>
-                <p style={{ fontSize:10, color:"rgba(167,139,250,0.6)", fontWeight:600, letterSpacing:"0.1em", textTransform:"uppercase" }}>TOP 3% OF CONTRACTORS</p>
+                <h3 style={{ fontSize:16, fontWeight:700, color:"#fff" }}>{tier.label} Tier</h3>
+                <p style={{ fontSize:10, color:tier.color, fontWeight:600, letterSpacing:"0.1em", textTransform:"uppercase", opacity:0.8 }}>{deliveries} DELIVERIES TOTAL</p>
               </div>
             </div>
             <span style={{ fontSize:12, fontWeight:700, color:"#a78bfa" }}>LEVEL {level}</span>
           </div>
           <div style={{ display:"flex", justifyContent:"space-between", marginBottom:8 }}>
-            <span style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.1em", color:"rgba(255,255,255,0.4)" }}>Next Reward: Pro Badge</span>
-            <span style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.1em", color:"rgba(255,255,255,0.4)" }}>{xp.toLocaleString()} / {xpTarget.toLocaleString()} XP</span>
+            <span style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.1em", color:"rgba(255,255,255,0.4)" }}>Progress to Level {level + 1}</span>
+            <span style={{ fontSize:10, fontWeight:700, color:"rgba(255,255,255,0.35)" }}>{xp.toLocaleString()} / {xpTarget.toLocaleString()} XP</span>
           </div>
           <div style={{ height:10, borderRadius:99, background:"rgba(88,28,135,0.5)", padding:2, border:"1px solid rgba(167,139,250,0.2)" }}>
-            <div style={{ height:"100%", width:`${xpPct}%`, borderRadius:99, background:"linear-gradient(90deg,#7c3aed,#a855f7,#818cf8)" }} />
+            <div style={{ height:"100%", width:`${xpPct}%`, borderRadius:99, background:"linear-gradient(90deg,#7c3aed,#a855f7,#818cf8)", transition:"width 1s cubic-bezier(0.34,1.56,0.64,1)" }} />
           </div>
         </div>
       </div>
 
-      {/* Streak Card */}
-      <div className="cp-glass" style={{ padding:20 }}>
+      {/* Delivery Streak Card */}
+      <div className="cp-glass cp-animate" style={{ padding:20, animationDelay:"0.1s" }} data-testid="card-streak">
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
           <div style={{ display:"flex", alignItems:"center", gap:16 }}>
             <span style={{ fontSize:28 }}>🔥</span>
             <div>
               <h3 style={{ fontSize:16, fontWeight:700, color:"#fff" }}>{streak}-Day Streak</h3>
-              <p style={{ fontSize:12, color:"rgba(255,255,255,0.4)", marginTop:2 }}>Keep it up! 2 days to Gold Bonus</p>
+              <p style={{ fontSize:12, color:"rgba(255,255,255,0.4)", marginTop:2 }}>
+                {streakToNext > 0 ? `${streakToNext} days to max bonus` : "Max bonus active! 🎉"}
+              </p>
             </div>
           </div>
-          <span style={{ fontSize:22, fontWeight:900, color:"#ffb800" }}>+20%</span>
+          <div style={{ textAlign:"right" }}>
+            <div style={{ fontSize:22, fontWeight:900, color:"#ffb800" }}>+{streakBoostPct}%</div>
+            <div style={{ fontSize:10, color:"rgba(255,255,255,0.3)", fontWeight:600 }}>BONUS</div>
+          </div>
         </div>
-        <div style={{ marginTop:16, height:6, borderRadius:99, background:"rgba(255,255,255,0.05)" }}>
-          <div style={{ height:"100%", width:"90%", borderRadius:99, background:"linear-gradient(90deg,#ffb800,#f97316)" }} />
+        <div style={{ marginTop:14, height:6, borderRadius:99, background:"rgba(255,255,255,0.05)" }}>
+          <div style={{ height:"100%", width:`${streakBarPct}%`, borderRadius:99, background:"linear-gradient(90deg,#ffb800,#f97316)", transition:"width 1s cubic-bezier(0.34,1.56,0.64,1)" }} />
+        </div>
+        <div style={{ display:"flex", justifyContent:"space-between", marginTop:8 }}>
+          <span style={{ fontSize:10, color:"rgba(255,255,255,0.25)", fontWeight:600 }}>Current: {streak} days</span>
+          <span style={{ fontSize:10, color:"rgba(255,255,255,0.25)", fontWeight:600 }}>Best: {longest} days</span>
         </div>
       </div>
 
-      {/* Badges */}
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", paddingInline:4, marginBottom:4 }}>
-        <h3 style={{ fontSize:12, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.15em", color:"rgba(255,255,255,0.4)" }}>Unlocked Badges</h3>
-        <span style={{ fontSize:12, fontWeight:700, color:"#60a5fa", cursor:"pointer" }}>View All</span>
-      </div>
-      <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:16 }}>
-        {BADGES_DATA.map((b, i) => (
-          <div key={i} className="cp-glass" style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:8, padding:16, opacity:b.unlocked?1:0.4, borderColor:b.color?`${b.color}33`:undefined }}>
-            <div style={{ width:56, height:56, borderRadius:"50%", background:b.bg, display:"flex", alignItems:"center", justifyContent:"center", fontSize:b.unlocked?24:16, color:b.unlocked?(b.color??"#fff"):"rgba(255,255,255,0.3)" }}>
-              {b.emoji}
-            </div>
-            <span style={{ fontSize:10, fontWeight:700, textAlign:"center", lineHeight:1.3, color:b.unlocked?"#fff":"rgba(255,255,255,0.4)" }}>{b.label}</span>
+      {/* Territory Mastery */}
+      <div className="cp-glass cp-animate" style={{ padding:20, animationDelay:"0.15s" }} data-testid="card-territory">
+        <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:14 }}>
+          <svg width="14" height="14" fill="none" stroke="#10b981" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span style={{ fontSize:10, fontWeight:700, color:"rgba(255,255,255,0.35)", textTransform:"uppercase", letterSpacing:"0.12em" }}>Territory Mastery</span>
+        </div>
+        <div style={{ display:"flex", alignItems:"baseline", gap:8, marginBottom:12 }}>
+          <span style={{ fontSize:32, fontWeight:900, color:"#10b981", lineHeight:1 }}>{territory?.zonesCompleted ?? 0}</span>
+          <span style={{ fontSize:14, color:"rgba(255,255,255,0.4)", fontWeight:600 }}>zones completed</span>
+        </div>
+        <div style={{ fontSize:12, color:"rgba(255,255,255,0.3)", marginBottom:12 }}>
+          Home Base: <span style={{ color:"#fff", fontWeight:600 }}>{territory?.homeZone ?? "—"}</span>
+        </div>
+        {territory?.zoneLabels && territory.zoneLabels.length > 0 && (
+          <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
+            {territory.zoneLabels.map((z: string, i: number) => (
+              <span key={i} style={{ fontSize:10, fontWeight:700, padding:"3px 10px", borderRadius:99, background:"rgba(16,185,129,0.1)", border:"0.5px solid rgba(16,185,129,0.25)", color:"#34d399" }}>{z}</span>
+            ))}
           </div>
-        ))}
+        )}
+      </div>
+
+      {/* Performance Stats */}
+      <div className="cp-glass cp-animate" style={{ padding:20, animationDelay:"0.2s" }} data-testid="card-performance">
+        <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:14 }}>
+          <svg width="14" height="14" fill="none" stroke="#60a5fa" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          <span style={{ fontSize:10, fontWeight:700, color:"rgba(255,255,255,0.35)", textTransform:"uppercase", letterSpacing:"0.12em" }}>Performance Stats</span>
+        </div>
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+          {[
+            { label:"Total Deliveries", value:deliveries.toLocaleString(), color:"#60a5fa", icon:"📦" },
+            { label:"Reliability",      value:`${reliability.toFixed(0)}%`, color:reliability >= 90 ? "#10b981" : reliability >= 70 ? "#ffb800" : "#ef4444", icon:"⭐" },
+            { label:"Avg Rating",       value:avgRating > 0 ? `${avgRating.toFixed(1)} ★` : "No ratings", color:"#ffb800", icon:"🌟" },
+            { label:"Reviews",          value:ratingsCount.toString(), color:"rgba(255,255,255,0.6)", icon:"💬" },
+          ].map(s => (
+            <div key={s.label} style={{ background:"rgba(255,255,255,0.03)", borderRadius:14, padding:14, border:"0.5px solid rgba(255,255,255,0.06)" }} data-testid={`stat-${s.label.toLowerCase().replace(/\s/g,"-")}`}>
+              <div style={{ fontSize:18, marginBottom:4 }}>{s.icon}</div>
+              <div style={{ fontSize:20, fontWeight:900, color:s.color, lineHeight:1 }}>{s.value}</div>
+              <div style={{ fontSize:10, color:"rgba(255,255,255,0.3)", fontWeight:600, marginTop:4, textTransform:"uppercase", letterSpacing:"0.06em" }}>{s.label}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Badge Gallery */}
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", paddingInline:4, marginBottom:4 }}>
+        <h3 style={{ fontSize:12, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.15em", color:"rgba(255,255,255,0.4)" }}>Badge Gallery</h3>
+        <span style={{ fontSize:12, fontWeight:700, color:"#a78bfa" }}>{(gam?.badges ?? []).length} earned</span>
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:12 }} data-testid="badge-gallery">
+        {STATIC_BADGES.map((b, i) => {
+          const unlocked = earnedBadgeKeys.size > 0 ? earnedBadgeKeys.has(b.key) : deliveries > (i * 3);
+          return (
+            <div key={b.key} className="cp-glass cp-animate" style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:8, padding:16, opacity:unlocked?1:0.35, animationDelay:`${0.22 + i * 0.04}s`, borderColor:unlocked&&b.color?`${b.color}33`:undefined }} data-testid={`badge-${b.key}`}>
+              <div style={{ width:52, height:52, borderRadius:"50%", background:b.bg, display:"flex", alignItems:"center", justifyContent:"center", fontSize:unlocked?22:16 }}>
+                {unlocked ? b.emoji : "🔒"}
+              </div>
+              <span style={{ fontSize:9, fontWeight:700, textAlign:"center", lineHeight:1.3, color:unlocked?(b.color??"#fff"):"rgba(255,255,255,0.3)", textTransform:"uppercase", letterSpacing:"0.06em" }}>{b.label}</span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -386,7 +483,7 @@ export default function ContractorProfile() {
         <main style={{ position:"relative", zIndex:10, flex:1, padding:"0 16px 120px", display:"flex", flexDirection:"column", gap:16 }}>
           {tab === "profile"
             ? <ProfileTab user={user} updateMutation={updateMutation} onSaved={() => {}} />
-            : <AchievementsTab user={user} />
+            : <AchievementsTab />
           }
         </main>
 

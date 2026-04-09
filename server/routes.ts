@@ -1809,6 +1809,56 @@ export async function registerRoutes(
     },
   );
 
+  app.get(
+    "/api/contractor/gamification-overview",
+    requireAuth,
+    requireRole("contractor"),
+    async (req, res, next) => {
+      try {
+        const contractor = await storage.getContractorByUserId(req.user!.id);
+        if (!contractor) return res.status(404).json({ message: "Contractor not found" });
+
+        const [achievements, streak, ratings, assignments] = await Promise.all([
+          storage.getAchievementsByContractorId(contractor.id),
+          storage.getStreak(contractor.id),
+          storage.getRatingsByContractorId(contractor.id),
+          storage.getAssignmentsByContractorId(contractor.id),
+        ]);
+
+        const avgRating = ratings.length
+          ? ratings.reduce((s, r) => s + r.rating, 0) / ratings.length
+          : 0;
+
+        const completedAssignments = assignments.filter(a => a.status === "completed");
+        const uniqueCampaignIds = [...new Set(completedAssignments.map(a => a.campaignId))];
+        const zones = uniqueCampaignIds.length > 0
+          ? uniqueCampaignIds.map((_, i) => `Zone ${String.fromCharCode(65 + (i % 26))}`)
+          : [contractor.city || "Home Zone"];
+
+        res.json({
+          badges: achievements,
+          streak: streak || { currentStreak: 0, longestStreak: 0, bonusMultiplier: 1.0 },
+          territory: {
+            homeZone: `${contractor.city}, ${contractor.state}`,
+            zonesCompleted: completedAssignments.length,
+            uniqueZones: Math.min(zones.length, 5),
+            zoneLabels: zones.slice(0, 5),
+          },
+          stats: {
+            totalDeliveries: contractor.totalJobsCompleted,
+            reliabilityScore: contractor.reliabilityScore,
+            avgRating: parseFloat(avgRating.toFixed(2)),
+            ratingsCount: ratings.length,
+            level: Math.floor(contractor.totalJobsCompleted / 10) + 1,
+            xpTotal: contractor.totalJobsCompleted * 50,
+          },
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
   app.post(
     "/api/client/campaigns/:id/rate",
     requireRole("client"),
@@ -3163,6 +3213,81 @@ export async function registerRoutes(
           tier: p.tier,
         }));
         res.json(enriched);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  app.get(
+    "/api/admin/gamification-overview",
+    requireAuth,
+    requireRole("admin"),
+    async (req, res, next) => {
+      try {
+        const now = new Date();
+        const oneDayAgo  = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+        const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+        const [allResidents, allScans, fraudScans, allContractors, allStreaks] = await Promise.all([
+          db.select().from(schema.ffResidents),
+          db.select().from(schema.ffScans).where(
+            sql`${schema.ffScans.createdAt} >= ${todayStart.toISOString()}`
+          ),
+          db.select({
+            id: schema.ffScans.id,
+            deviceId: schema.ffScans.deviceId,
+            businessId: schema.ffScans.businessId,
+            fraudReason: schema.ffScans.fraudReason,
+            distanceM: schema.ffScans.distanceM,
+            createdAt: schema.ffScans.createdAt,
+          }).from(schema.ffScans).where(
+            and(
+              eq(schema.ffScans.fraudBlocked, true),
+              sql`${schema.ffScans.createdAt} >= ${sevenDaysAgo.toISOString()}`
+            )
+          ).orderBy(desc(schema.ffScans.createdAt)).limit(20),
+          db.select().from(schema.contractors),
+          db.select().from(schema.streaks),
+        ]);
+
+        const dauCount = allResidents.filter(r => r.lastActive && r.lastActive >= oneDayAgo).length;
+        const wauCount = allResidents.filter(r => r.lastActive && r.lastActive >= sevenDaysAgo).length;
+        const retentionRate = allResidents.length > 0
+          ? Math.round((wauCount / allResidents.length) * 100)
+          : 0;
+        const avgStreak = allResidents.length > 0
+          ? parseFloat((allResidents.reduce((s, r) => s + (r.streak || 0), 0) / allResidents.length).toFixed(1))
+          : 0;
+        const avgContractorStreak = allStreaks.length > 0
+          ? parseFloat((allStreaks.reduce((s, r) => s + r.currentStreak, 0) / allStreaks.length).toFixed(1))
+          : 0;
+        const activeContractors = allContractors.filter(c => c.status === "approved").length;
+
+        const alerts = fraudScans.map(s => ({
+          id: s.id,
+          deviceId: s.deviceId ? `${s.deviceId.slice(0, 8)}…` : "unknown",
+          businessId: s.businessId,
+          reason: s.fraudReason || "Unknown fraud pattern",
+          distanceM: s.distanceM,
+          createdAt: s.createdAt,
+          severity: s.distanceM !== null && s.distanceM > 500 ? "high" : "medium",
+        }));
+
+        res.json({
+          gameHealth: {
+            dauCount,
+            wauCount,
+            totalResidents: allResidents.length,
+            retentionRate,
+            avgResidentStreak: avgStreak,
+            avgContractorStreak,
+            totalScansToday: allScans.length,
+            activeContractors,
+          },
+          alerts,
+        });
       } catch (err) {
         next(err);
       }

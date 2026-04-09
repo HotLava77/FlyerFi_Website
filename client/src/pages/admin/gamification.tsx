@@ -110,7 +110,9 @@ interface GamStats {
   residents:   { totalParticipants:number; totalScans:number; avgPointsPerParticipant:number; prizesRedeemed:number; };
 }
 interface LBEntry { rank:number; name:string; score:number; tier?:string; }
-type TabId = "contractors" | "clients" | "residents" | "achievements";
+interface GameHealth { dauCount:number; wauCount:number; totalResidents:number; retentionRate:number; avgResidentStreak:number; avgContractorStreak:number; totalScansToday:number; activeContractors:number; }
+interface FraudAlert { id:string; deviceId:string; businessId:string|null; reason:string; distanceM:number|null; createdAt:string; severity:"high"|"medium"; }
+type TabId = "contractors" | "clients" | "residents" | "achievements" | "fraud";
 
 /* ─── Helpers ────────────────────────────────────────────────────── */
 function rankColors(r:number){ if(r===1) return {bg:"rgba(255,184,0,0.08)",border:"rgba(255,184,0,0.15)",badge:"rgba(255,184,0,0.15)",badgeText:"#ffb800",scoreColor:"#ffb800",bar:"linear-gradient(90deg,#ffb800,#fde68a)"}; if(r===2) return {bg:"rgba(148,163,184,0.06)",border:"rgba(148,163,184,0.12)",badge:"rgba(148,163,184,0.12)",badgeText:"#94a3b8",scoreColor:"#cbd5e1",bar:"linear-gradient(90deg,#64748b,#94a3b8)"}; if(r===3) return {bg:"rgba(205,127,50,0.06)",border:"rgba(205,127,50,0.12)",badge:"rgba(205,127,50,0.12)",badgeText:"#cd7f32",scoreColor:"#cd7f32",bar:"linear-gradient(90deg,#92400e,#cd7f32)"}; return {bg:"rgba(255,255,255,0.01)",border:"rgba(255,255,255,0.04)",badge:"rgba(255,255,255,0.05)",badgeText:"rgba(255,255,255,0.5)",scoreColor:"rgba(255,255,255,0.7)",bar:"linear-gradient(90deg,rgba(59,130,246,0.5),rgba(59,130,246,0.25))"}; }
@@ -266,12 +268,66 @@ const MOCK_RESIDENT_LB: LBEntry[] = [
   { rank:8, name:"ScanQueen",          score: 980, tier:"Rising" },
 ];
 
+/* ─── Fraud Alerts Panel ─────────────────────────────────────────── */
+function FraudAlertsPanel({ alerts }:{ alerts?:FraudAlert[] }){
+  if(!alerts||alerts.length===0){
+    return (
+      <div style={{textAlign:"center",padding:"56px 0"}}>
+        <div style={{fontSize:40,marginBottom:12}}>🛡️</div>
+        <p style={{color:"rgba(255,255,255,0.5)",fontSize:14,fontWeight:700}}>No fraud alerts in the last 7 days</p>
+        <p style={{color:"rgba(255,255,255,0.25)",fontSize:12,marginTop:4}}>System is clean</p>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:18}}>
+        <h3 style={{fontSize:18,fontWeight:800,color:"#fff",letterSpacing:-0.3}}>Suspicious Scan Patterns</h3>
+        <span className="ag-tier-pill" style={{background:"rgba(239,68,68,0.1)",color:"#f87171",borderColor:"rgba(239,68,68,0.25)",fontSize:11,padding:"4px 12px"}}>⚠️ {alerts.length} Alerts</span>
+      </div>
+      <div style={{display:"flex",flexDirection:"column",gap:10}}>
+        {alerts.map((a,i)=>{
+          const isHigh = a.severity==="high";
+          const bg  = isHigh?"rgba(239,68,68,0.07)":"rgba(245,158,11,0.06)";
+          const bc  = isHigh?"rgba(239,68,68,0.18)":"rgba(245,158,11,0.15)";
+          const col = isHigh?"#f87171":"#fbbf24";
+          const dt  = new Date(a.createdAt);
+          const ago = Math.round((Date.now()-dt.getTime())/60000);
+          const agoStr = ago<60?`${ago}m ago`:ago<1440?`${Math.round(ago/60)}h ago`:`${Math.round(ago/1440)}d ago`;
+          return (
+            <div key={a.id} style={{background:bg,border:`0.5px solid ${bc}`,borderRadius:14,padding:"14px 18px",animationDelay:`${i*0.05}s`}} className="ag-fade-up" data-testid={`alert-row-${i}`}>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8}}>
+                <div style={{display:"flex",alignItems:"center",gap:10}}>
+                  <div style={{width:8,height:8,borderRadius:"50%",background:col,flexShrink:0,boxShadow:`0 0 6px ${col}`}}/>
+                  <span style={{fontSize:12,fontWeight:800,color:"#fff"}}>Device: {a.deviceId}</span>
+                  <span className="ag-tier-pill" style={{background:isHigh?"rgba(239,68,68,0.12)":"rgba(245,158,11,0.1)",color:col,borderColor:bc,fontSize:9}}>{a.severity.toUpperCase()}</span>
+                </div>
+                <span style={{fontSize:10,color:"rgba(255,255,255,0.3)",fontWeight:600}}>{agoStr}</span>
+              </div>
+              <p style={{fontSize:12,color:"rgba(255,255,255,0.6)",lineHeight:1.5,marginBottom:a.distanceM!==null?6:0}}>{a.reason}</p>
+              {a.distanceM!==null&&(
+                <div style={{display:"flex",gap:16}}>
+                  <span style={{fontSize:10,color:"rgba(255,255,255,0.3)",fontWeight:600}}>
+                    📍 Distance from QR: <span style={{color:isHigh?"#f87171":"#fbbf24"}}>{Math.round(a.distanceM)}m</span>
+                  </span>
+                  {a.businessId&&<span style={{fontSize:10,color:"rgba(255,255,255,0.25)",fontWeight:600}}>Business: {a.businessId.slice(0,8)}…</span>}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /* ─── Main Page ──────────────────────────────────────────────────── */
 const TABS: { id:TabId; label:string }[] = [
   { id:"contractors",  label:"👷 Contractor Leaderboard" },
   { id:"clients",      label:"🏢 Client Leaderboard" },
   { id:"residents",    label:"🎯 Scavenger Hunt" },
   { id:"achievements", label:"🏅 Achievements" },
+  { id:"fraud",        label:"🚨 Fraud Alerts" },
 ];
 
 export default function AdminGamificationPage(){
@@ -290,6 +346,15 @@ export default function AdminGamificationPage(){
     queryFn: async ()=>{
       const r = await fetch("/api/admin/gamification/stats",{credentials:"include"});
       if(!r.ok) throw new Error("stats");
+      return r.json();
+    },
+  });
+
+  const { data: overview } = useQuery<{gameHealth:GameHealth; alerts:FraudAlert[]}>({
+    queryKey:["admin-gamification-overview"],
+    queryFn: async ()=>{
+      const r = await fetch("/api/admin/gamification-overview",{credentials:"include"});
+      if(!r.ok) throw new Error("overview");
       return r.json();
     },
   });
@@ -378,6 +443,50 @@ export default function AdminGamificationPage(){
                 <h1 style={{fontSize:28,fontWeight:900,letterSpacing:-0.5,color:"#fff",lineHeight:1.1}}>Gamification Dashboard</h1>
                 <p style={{fontSize:13,color:"rgba(255,255,255,0.38)",fontWeight:500,marginTop:4}}>Monitor achievements, leaderboards, and engagement across all user types</p>
               </div>
+            </div>
+          </div>
+
+          {/* Game Health Dashboard */}
+          <div className="ag-glass ag-fade-up ag-d1" style={{padding:0,marginBottom:28,overflow:"hidden"}}>
+            <div style={{padding:"16px 20px",borderBottom:"0.5px solid rgba(255,255,255,0.04)",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+              <div style={{display:"flex",alignItems:"center",gap:10}}>
+                <div style={{width:32,height:32,borderRadius:10,background:"rgba(16,185,129,0.12)",border:"0.5px solid rgba(16,185,129,0.25)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16}}>📊</div>
+                <span style={{fontSize:14,fontWeight:800,color:"#fff",letterSpacing:-0.2}}>Game Health</span>
+              </div>
+              <div style={{display:"flex",alignItems:"center",gap:6}}>
+                <div style={{width:6,height:6,borderRadius:"50%",background:"#10b981",animation:"ag-dotPulse 2s infinite"}}/>
+                <span style={{fontSize:11,color:"rgba(255,255,255,0.4)",fontWeight:600}}>Live</span>
+              </div>
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:0}}>
+              {[
+                { label:"DAU",           val:overview?.gameHealth.dauCount??0,             suffix:"",   color:"#60a5fa", icon:"👥",   desc:"Active today" },
+                { label:"7-Day Retention", val:overview?.gameHealth.retentionRate??0,     suffix:"%",  color:"#10b981", icon:"🔁",   desc:"Weekly retention" },
+                { label:"Avg Resident Streak", val:overview?.gameHealth.avgResidentStreak??0, suffix:"d", color:"#ffb800", icon:"🔥", desc:"Hunt streak avg" },
+                { label:"Scans Today",   val:overview?.gameHealth.totalScansToday??0,       suffix:"",  color:"#a78bfa", icon:"📲",   desc:"QR scans" },
+              ].map((m,i)=>(
+                <div key={m.label} style={{padding:"20px 20px",borderRight:i<3?"0.5px solid rgba(255,255,255,0.04)":undefined}} data-testid={`health-${m.label.toLowerCase().replace(/\s/g,"-")}`}>
+                  <div style={{fontSize:22,marginBottom:6}}>{m.icon}</div>
+                  <div style={{display:"flex",alignItems:"baseline",gap:2,marginBottom:4}}>
+                    <span style={{fontSize:28,fontWeight:900,color:m.color,lineHeight:1}}>{m.val}</span>
+                    <span style={{fontSize:14,fontWeight:700,color:"rgba(255,255,255,0.4)"}}>{m.suffix}</span>
+                  </div>
+                  <div style={{fontSize:11,fontWeight:700,color:"rgba(255,255,255,0.5)",textTransform:"uppercase",letterSpacing:"0.08em"}}>{m.label}</div>
+                  <div style={{fontSize:10,color:"rgba(255,255,255,0.25)",marginTop:2}}>{m.desc}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:0,borderTop:"0.5px solid rgba(255,255,255,0.04)"}}>
+              {[
+                { label:"Total Residents",       val:overview?.gameHealth.totalResidents??0,        color:"rgba(255,255,255,0.7)" },
+                { label:"Active Contractors",     val:overview?.gameHealth.activeContractors??0,     color:"rgba(255,255,255,0.7)" },
+                { label:"Avg Contractor Streak",  val:`${overview?.gameHealth.avgContractorStreak??0}d`, color:"#ffb800" },
+              ].map((m,i)=>(
+                <div key={m.label} style={{padding:"12px 20px",borderRight:i<2?"0.5px solid rgba(255,255,255,0.04)":undefined,display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+                  <span style={{fontSize:11,color:"rgba(255,255,255,0.35)",fontWeight:600}}>{m.label}</span>
+                  <span style={{fontSize:14,fontWeight:800,color:m.color}}>{m.val}</span>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -491,6 +600,7 @@ export default function AdminGamificationPage(){
                 </div>
               )}
               {tab==="achievements"&&<AchievementsPanel/>}
+              {tab==="fraud"&&<FraudAlertsPanel alerts={overview?.alerts}/> }
             </div>
           </div>
         </main>
