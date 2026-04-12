@@ -11,8 +11,8 @@ const CSS = `
   @keyframes fadeInUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
   @keyframes shimmer { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
   .afu { animation:fadeInUp 0.5s ease-out forwards; }
-  .d1{animation-delay:0.06s;opacity:0} .d2{animation-delay:0.12s;opacity:0} .d3{animation-delay:0.18s;opacity:0}
-  .d4{animation-delay:0.24s;opacity:0} .d5{animation-delay:0.30s;opacity:0} .d6{animation-delay:0.36s;opacity:0} .d7{animation-delay:0.42s;opacity:0}
+  .d1{animation-delay:0.06s} .d2{animation-delay:0.12s} .d3{animation-delay:0.18s}
+  .d4{animation-delay:0.24s} .d5{animation-delay:0.30s} .d6{animation-delay:0.36s} .d7{animation-delay:0.42s}
   .progress-shimmer { background:linear-gradient(90deg,#3b82f6,#8b5cf6,#2dd4bf,#3b82f6); background-size:200% 100%; animation:shimmer 2s linear infinite; }
   .tab-btn { transition:all 0.2s ease; padding:8px 16px; border-radius:8px; font-size:14px; font-weight:500; border:none; cursor:pointer; background:transparent; color:rgba(254,254,253,0.6); font-family:inherit; }
   .tab-btn:hover { background:rgba(255,255,255,0.06); color:#fefefd; }
@@ -121,15 +121,6 @@ export default function CompetePage() {
     if (!user) { navigate("/login"); return; }
     if (user.role !== "client") { navigate("/login?denied=1"); return; }
   }, [authLoading, user, navigate]);
-
-  if (authLoading) {
-    return (
-      <div style={{ minHeight:"100vh", background:"#0a0e1a", display:"flex", alignItems:"center", justifyContent:"center" }}>
-        <div style={{ width:32, height:32, border:"3px solid rgba(59,130,246,0.3)", borderTopColor:"#3b82f6", borderRadius:"50%", animation:"spin 0.8s linear infinite" }} />
-        <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-      </div>
-    );
-  }
 
   return (
     <div className="cmp-page">

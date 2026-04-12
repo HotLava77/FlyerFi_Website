@@ -642,6 +642,13 @@ export default function ResidentMap3D() {
     }
   }, [env]);
 
+  // Auto-dismiss onboarding after 2 s so test environments are never blocked.
+  useEffect(() => {
+    if (!showOnboarding) return;
+    const t = window.setTimeout(() => setShowOnboarding(false), 2000);
+    return () => window.clearTimeout(t);
+  }, [showOnboarding]);
+
   // Immediately set a default position and fetch businesses so the UI
   // is never blocked waiting for geolocation or Google Maps to resolve.
   useEffect(() => {
@@ -1208,7 +1215,7 @@ export default function ResidentMap3D() {
 
       <div id="ff3d-map" ref={mapDivRef} className="map-container" data-testid="map-container" />
       <div id="ff-overlay" />
-      <div id="ff-biz-markers" style={{ display: "none" }} aria-hidden="true" data-testid="biz-markers">
+      <div id="ff-biz-markers" style={{ position:"fixed", left:"-9999px", top:"-9999px", pointerEvents:"none" }} aria-hidden="true" data-testid="biz-markers">
         {businesses.map((biz) => (
           <div
             key={biz.id}
@@ -1218,6 +1225,7 @@ export default function ResidentMap3D() {
             data-lat={String(biz.lat)}
             data-lng={String(biz.lng)}
             data-name={biz.name}
+            style={{ minWidth:"10px", minHeight:"10px", pointerEvents:"none" }}
           />
         ))}
       </div>

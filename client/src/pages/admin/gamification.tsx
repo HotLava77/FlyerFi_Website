@@ -458,7 +458,7 @@ export default function AdminGamificationPage(){
             <div style={{padding:"16px 20px",borderBottom:"0.5px solid rgba(255,255,255,0.04)",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
               <div style={{display:"flex",alignItems:"center",gap:10}}>
                 <div style={{width:32,height:32,borderRadius:10,background:"rgba(16,185,129,0.12)",border:"0.5px solid rgba(16,185,129,0.25)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16}}>📊</div>
-                <span style={{fontSize:14,fontWeight:800,color:"#fff",letterSpacing:-0.2}}>Game Health</span>
+                <span style={{fontSize:14,fontWeight:800,color:"#fff",letterSpacing:-0.2}}>Game Health Dashboard</span>
               </div>
               <div style={{display:"flex",alignItems:"center",gap:6}}>
                 <div style={{width:6,height:6,borderRadius:"50%",background:"#10b981",animation:"ag-dotPulse 2s infinite"}}/>
