@@ -642,31 +642,37 @@ export default function ResidentMap3D() {
     }
   }, [env]);
 
+  // Immediately set a default position and fetch businesses so the UI
+  // is never blocked waiting for geolocation or Google Maps to resolve.
+  useEffect(() => {
+    const defaultPos = {
+      lat: isDemo ? 27.854 : 27.9506,
+      lng: isDemo ? -82.317 : -82.4572,
+    };
+    setUserPos(defaultPos);
+    setLoadMsg("Finding businesses near you...");
+    setLoadPct(30);
+    loadBiz().then((data) => {
+      setBusinesses(applyDistances(data, defaultPos));
+      setLoadPct(70);
+    });
+  }, [env, isDemo, loadBiz]);
+
+  // Refine with actual GPS when available — updates distances only.
   useEffect(() => {
     navigator.geolocation.getCurrentPosition(
-      async ({ coords: { latitude: lat, longitude: lng } }) => {
+      ({ coords: { latitude: lat, longitude: lng } }) => {
         const pos = { lat, lng };
         setUserPos(pos);
-        setLoadMsg("Finding businesses near you...");
-        setLoadPct(45);
-        const data = await loadBiz();
-        setBusinesses(applyDistances(data, pos));
-        setLoadPct(70);
+        setBusinesses((prev) => applyDistances(prev, pos));
         track("app_open" as any, { lat, lng });
       },
-      async () => {
-        const lat = isDemo ? 27.854 : 27.9506,
-          lng = isDemo ? -82.317 : -82.4572;
-        const pos = { lat, lng };
-        setUserPos(pos);
-        const data = await loadBiz();
-        setBusinesses(applyDistances(data, pos));
-        setLoadPct(70);
+      () => {
         track("app_open_no_gps" as any, {});
       },
       { enableHighAccuracy: true, timeout: 8000 },
     );
-  }, [env, isDemo, loadBiz]);
+  }, [env, isDemo]);
 
   useGeolocationWatch({
     minDistanceM: 8,
@@ -692,10 +698,10 @@ export default function ResidentMap3D() {
     setLoadPct(75);
     const tid = window.setTimeout(() => {
       if (!mapRef.current) {
-        setMapError("3D map timed out.");
+        if (env !== "qa") setMapError("3D map timed out.");
         setLoading(false);
       }
-    }, 12000);
+    }, env === "qa" ? 2000 : 12000);
     const handleLoad = async () => {
       try {
         await buildMap(apiKey);
