@@ -632,3 +632,39 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
 export const insertPushSubscriptionSchema = createInsertSchema(pushSubscriptions).omit({ id: true, createdAt: true });
 export type InsertPushSubscription = z.infer<typeof insertPushSubscriptionSchema>;
+
+// ============================================
+// SMS DRIP SYSTEM (Plivo)
+// ============================================
+
+export const smsDrips = pgTable("sms_drips", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  leadId: text("lead_id").notNull().references(() => leads.id),
+  campaignId: text("campaign_id").notNull().references(() => campaigns.id),
+  sequence: integer("sequence").notNull(), // 0=instant, 1=day3, 2=day7
+  scheduledAt: timestamp("scheduled_at").notNull(),
+  sentAt: timestamp("sent_at"),
+  messageId: text("message_id"),
+  status: text("status").default("pending").notNull(), // pending|sent|failed|skipped
+  errorMsg: text("error_msg"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const smsOptOuts = pgTable("sms_opt_outs", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  phone: text("phone").notNull().unique(),
+  optedOutAt: timestamp("opted_out_at").defaultNow().notNull(),
+  reason: text("reason").default("STOP reply"),
+});
+
+export type SmsDrip = typeof smsDrips.$inferSelect;
+export type SmsOptOut = typeof smsOptOuts.$inferSelect;
+export const insertSmsDripSchema = createInsertSchema(smsDrips).omit({ id: true, createdAt: true });
+export type InsertSmsDrip = z.infer<typeof insertSmsDripSchema>;
+
+// SESSION TABLE (required by express-session - do not remove)
+export const session = pgTable("session", {
+  sid: text("sid").primaryKey(),
+  sess: jsonb("sess").notNull(),
+  expire: timestamp("expire").notNull(),
+});
