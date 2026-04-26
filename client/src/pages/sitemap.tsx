@@ -87,6 +87,7 @@ const SECTIONS: Section[] = [
       { path: "/app", name: "Home", desc: "Daily summary + quick actions", badge: "PWA" },
       { path: "/app/jobs", name: "Available Jobs", desc: "Browse open jobs" },
       { path: "/app/jobs/1", name: "Job Detail (Sample)", desc: "View a specific job", badge: "DEMO" },
+      { path: "/app/jobs/1/active", name: "Active Job (Sample)", desc: "Start / pause / complete in-progress job", badge: "DEMO" },
       { path: "/app/wallet", name: "Wallet", desc: "Earnings & withdrawals" },
       { path: "/app/profile", name: "Profile", desc: "Achievements, streak, territory mastery" },
       { path: "/app/leaderboard", name: "Leaderboard", desc: "Top contractors ranked" },
@@ -126,6 +127,19 @@ const SECTIONS: Section[] = [
       { path: "/admin/scan/residents", name: "Residents", desc: "View resident scan accounts" },
       { path: "/admin/scan/rewards", name: "Rewards", desc: "Configure scan rewards" },
       { path: "/admin/scan/events", name: "Surprise Events", desc: "Schedule double-coin / drop events" },
+    ],
+  },
+  {
+    key: "dynamic",
+    title: "Dynamic Route Templates",
+    subtitle: "URL patterns that accept any ID or slug",
+    color: "#94a3b8",
+    emoji: "🔀",
+    routes: [
+      { path: "/app/jobs/:id", name: "Contractor Job Detail", desc: "Replace :id with any contractor job ID" },
+      { path: "/app/jobs/:id/active", name: "Contractor Active Job", desc: "In-progress job view for any :id" },
+      { path: "/dashboard/campaigns/:id/analytics", name: "Client Campaign Analytics", desc: "Per-campaign analytics for any :id" },
+      { path: "/lp/:slug", name: "Public Landing Page", desc: "Any business landing page (e.g. summer-roll, demo-pizza)" },
     ],
   },
 ];
