@@ -12,6 +12,7 @@ import DashboardPage from "@/pages/dashboard";
 import CreateCampaignPage from "@/pages/create-campaign";
 import LoginPage from "@/pages/auth/login";
 import RegisterPage from "@/pages/auth/register";
+import SitemapPage from "@/pages/sitemap";
 
 // Contractor Pages
 import ContractorHome from "@/pages/contractor/ContractorHome";
@@ -62,6 +63,8 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={LandingPage} />
+      <Route path="/sitemap" component={SitemapPage} />
+      <Route path="/demo" component={SitemapPage} />
       <Route path="/become-a-contractor" component={BecomeContractor} />
       <Route path="/how-it-works" component={HowItWorks} />
       <Route path="/lp/:slug" component={LandingPageView} />
