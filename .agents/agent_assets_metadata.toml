@@ -12,3 +12,9 @@ id = "cnkuxtBN0jmN2cu_GvfLz"
 uri = "file://PWA-ARCHITECTURE.md"
 type = "text"
 title = "FlyerFi PWA Architecture (644 lines)"
+
+[[outputs]]
+id = "YUSIbsqPQQhY3LcH9KsRP"
+uri = "file://FlyerFi_Requirements_Spec.md"
+type = "text"
+title = "FlyerFi Requirements Spec v2.0 — Complete UI/UX Specification"
