@@ -53,6 +53,47 @@ export async function registerRoutes(
     res.json({ status: "ok" });
   });
 
+  app.post("/api/campaigns/estimate-homes", (req, res) => {
+    try {
+      const zones = Array.isArray(req.body?.zones) ? req.body.zones : null;
+      if (!zones || zones.length === 0) {
+        return res.status(400).json({ error: "zones array is required" });
+      }
+
+      const toRad = (d: number) => (d * Math.PI) / 180;
+      const polygonAreaM2 = (coords: number[][]): number => {
+        if (!Array.isArray(coords) || coords.length < 3) return 0;
+        const R = 6378137;
+        let total = 0;
+        for (let i = 0; i < coords.length; i++) {
+          const [lng1, lat1] = coords[i];
+          const [lng2, lat2] = coords[(i + 1) % coords.length];
+          if (
+            typeof lng1 !== "number" || typeof lat1 !== "number" ||
+            typeof lng2 !== "number" || typeof lat2 !== "number"
+          ) return 0;
+          total += toRad(lng2 - lng1) * (2 + Math.sin(toRad(lat1)) + Math.sin(toRad(lat2)));
+        }
+        return Math.abs((total * R * R) / 2);
+      };
+
+      let totalAreaM2 = 0;
+      for (const zone of zones) {
+        const ring = zone?.coordinates?.[0];
+        if (Array.isArray(ring)) totalAreaM2 += polygonAreaM2(ring);
+      }
+
+      const HOMES_PER_KM2 = 1500;
+      const areaKm2 = totalAreaM2 / 1_000_000;
+      const homes = Math.max(0, Math.round(areaKm2 * HOMES_PER_KM2));
+      const flyers = Math.max(homes, Math.ceil(homes * 1.05));
+
+      res.json({ homes, flyers, source: "estimated" });
+    } catch (err) {
+      res.status(400).json({ error: "invalid payload" });
+    }
+  });
+
   if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
     webpush.setVapidDetails(
       process.env.VAPID_EMAIL || "mailto:admin@flyerfi.com",
@@ -1075,12 +1116,23 @@ export async function registerRoutes(
     "/api/contractor/jobs/:assignmentId/gps-ping",
     requireAuth,
     requireRole("contractor"),
-    async (req, res, next) => {
+    async (req, res) => {
       try {
         const { lat, lng, speed, timestamp, sessionId } = req.body;
 
+        if (typeof lat !== "number" || typeof lng !== "number") {
+          return res.status(400).json({ message: "lat and lng required" });
+        }
+
+        const assignment = await storage
+          .getAssignment(req.params.assignmentId)
+          .catch(() => null);
+        if (!assignment) {
+          return res.status(404).json({ message: "Assignment not found" });
+        }
+
         if (sessionId) {
-          const session = await storage.getGpsSession(sessionId);
+          const session = await storage.getGpsSession(sessionId).catch(() => null);
           if (!session)
             return res.status(404).json({ message: "Session not found" });
           const coords = (session.pathCoords || []) as Array<{
@@ -1137,7 +1189,8 @@ export async function registerRoutes(
 
         res.json({ ok: true });
       } catch (err) {
-        next(err);
+        console.error("gps-ping error:", err);
+        res.status(500).json({ message: "gps-ping failed" });
       }
     },
   );
@@ -1167,8 +1220,15 @@ export async function registerRoutes(
     "/api/contractor/jobs/:assignmentId/resume",
     requireAuth,
     requireRole("contractor"),
-    async (req, res, next) => {
+    async (req, res) => {
       try {
+        const assignment = await storage
+          .getAssignment(req.params.assignmentId)
+          .catch(() => null);
+        if (!assignment) {
+          return res.status(404).json({ message: "Assignment not found" });
+        }
+
         const existingSessions = await storage.getGpsSessionsByAssignmentId(
           req.params.assignmentId,
         );
@@ -1178,16 +1238,14 @@ export async function registerRoutes(
           dayNumber: existingSessions.length + 1,
         });
 
-        const assignment = await storage.getAssignment(req.params.assignmentId);
-        if (assignment) {
-          await storage.updateCampaign(assignment.campaignId, {
-            status: "in_progress",
-          });
-        }
+        await storage.updateCampaign(assignment.campaignId, {
+          status: "in_progress",
+        });
 
         res.json({ sessionId: session.id });
       } catch (err) {
-        next(err);
+        console.error("resume error:", err);
+        res.status(500).json({ message: "resume failed" });
       }
     },
   );
@@ -1710,18 +1768,21 @@ export async function registerRoutes(
       if (!campaign)
         return res.status(404).json({ message: "Campaign not found" });
 
-      const { firstName, phone, email, optedInSms } = req.body;
+      const { firstName, phone, email } = req.body;
+      const optedInSms = Boolean(req.body?.optedInSms ?? req.body?.smsOptIn);
+
       await storage.createLead({
         campaignId: campaign.id,
         firstName,
         phone,
         email,
-        optedInSms: optedInSms || false,
+        optedInSms,
       });
 
       res.json({ success: true, message: `Thanks ${firstName}!` });
     } catch (err) {
-      next(err);
+      console.error("lp submit error:", err);
+      res.status(500).json({ message: "submit failed" });
     }
   });
 

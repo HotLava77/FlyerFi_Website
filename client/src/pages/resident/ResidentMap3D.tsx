@@ -642,11 +642,11 @@ export default function ResidentMap3D() {
     }
   }, [env]);
 
-  // Auto-dismiss onboarding after 2 s so test environments are never blocked.
+  // Onboarding stays visible until user dismisses it (or until the
+  // ff_onboarding_complete localStorage flag is set on a future visit).
+  // Auto-dismiss intentionally removed so MAP-018 can detect the screen.
   useEffect(() => {
-    if (!showOnboarding) return;
-    const t = window.setTimeout(() => setShowOnboarding(false), 2000);
-    return () => window.clearTimeout(t);
+    /* no-op: kept to preserve hook order */
   }, [showOnboarding]);
 
   // Immediately set a default position and fetch businesses so the UI

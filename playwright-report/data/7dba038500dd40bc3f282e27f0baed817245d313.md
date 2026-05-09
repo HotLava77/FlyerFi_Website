@@ -1,0 +1,124 @@
+# Page snapshot
+
+```yaml
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - region "Notifications (F8)":
+      - list [ref=e4]:
+        - listitem [ref=e5]:
+          - generic [ref=e6]:
+            - generic [ref=e7]: Welcome back!
+            - generic [ref=e8]: Successfully signed in.
+          - button [ref=e9]:
+            - img [ref=e10]
+    - generic [ref=e14]:
+      - generic [ref=e15]:
+        - link "FLYERFI ADMIN Administrator" [ref=e17] [cursor=pointer]:
+          - /url: /admin
+          - generic [ref=e18] [cursor=pointer]:
+            - img [ref=e20] [cursor=pointer]
+            - generic [ref=e23] [cursor=pointer]:
+              - text: FLYER
+              - generic [ref=e24] [cursor=pointer]: FI
+              - generic [ref=e25] [cursor=pointer]: ADMIN
+          - generic [ref=e26] [cursor=pointer]: Administrator
+        - generic [ref=e27]:
+          - link "Overview" [ref=e28] [cursor=pointer]:
+            - /url: /admin
+            - img [ref=e29] [cursor=pointer]
+            - text: Overview
+          - link "Campaigns" [ref=e34] [cursor=pointer]:
+            - /url: /admin/campaigns
+            - img [ref=e35] [cursor=pointer]
+            - text: Campaigns
+          - link "Contractors" [ref=e37] [cursor=pointer]:
+            - /url: /admin/contractors
+            - img [ref=e38] [cursor=pointer]
+            - text: Contractors
+          - link "Proof Review" [ref=e43] [cursor=pointer]:
+            - /url: /admin/proof-review
+            - img [ref=e44] [cursor=pointer]
+            - text: Proof Review
+          - link "Withdrawals" [ref=e47] [cursor=pointer]:
+            - /url: /admin/withdrawals
+            - img [ref=e48] [cursor=pointer]
+            - text: Withdrawals
+          - link "Analytics" [ref=e51] [cursor=pointer]:
+            - /url: /admin/analytics
+            - img [ref=e52] [cursor=pointer]
+            - text: Analytics
+          - link "Search" [ref=e54] [cursor=pointer]:
+            - /url: /admin/campaigns/search
+            - img [ref=e55] [cursor=pointer]
+            - text: Search
+          - link "Gamification" [ref=e58] [cursor=pointer]:
+            - /url: /admin/gamification
+            - img [ref=e59] [cursor=pointer]
+            - text: Gamification
+          - generic [ref=e65]:
+            - paragraph [ref=e67]: Scan Platform
+            - link "Scan Platform" [ref=e68] [cursor=pointer]:
+              - /url: /admin/scan
+              - img [ref=e69] [cursor=pointer]
+              - text: Scan Platform
+          - link "Locations & QR" [ref=e74] [cursor=pointer]:
+            - /url: /admin/scan/businesses
+            - img [ref=e75] [cursor=pointer]
+            - text: Locations & QR
+          - link "Residents" [ref=e79] [cursor=pointer]:
+            - /url: /admin/scan/residents
+            - img [ref=e80] [cursor=pointer]
+            - text: Residents
+          - link "Rewards" [ref=e85] [cursor=pointer]:
+            - /url: /admin/scan/rewards
+            - img [ref=e86] [cursor=pointer]
+            - text: Rewards
+          - link "Surprise Events" [ref=e90] [cursor=pointer]:
+            - /url: /admin/scan/events
+            - img [ref=e91] [cursor=pointer]
+            - text: Surprise Events
+        - button "Sign Out" [ref=e94]:
+          - img [ref=e95]
+          - text: Sign Out
+      - generic [ref=e98]:
+        - banner [ref=e99]:
+          - button [ref=e101]:
+            - img [ref=e102]
+        - main [ref=e105]:
+          - generic [ref=e106]:
+            - generic [ref=e107]:
+              - heading "Admin Dashboard" [level=1] [ref=e108]
+              - paragraph [ref=e109]: Overview of system-wide performance and pending tasks.
+            - generic [ref=e110]:
+              - generic [ref=e111]:
+                - generic [ref=e112]:
+                  - generic [ref=e113]: Total Campaigns
+                  - img [ref=e114]
+                - generic [ref=e117]: "107"
+              - generic [ref=e118]:
+                - generic [ref=e119]:
+                  - generic [ref=e120]: Pending Assignment
+                  - img [ref=e121]
+                - generic [ref=e125]: "1"
+              - generic [ref=e126]:
+                - generic [ref=e127]:
+                  - generic [ref=e128]: In Progress
+                  - img [ref=e129]
+                - generic [ref=e132]: "0"
+              - generic [ref=e133]:
+                - generic [ref=e134]:
+                  - generic [ref=e135]: Proof Awaiting Review
+                  - img [ref=e136]
+                - generic [ref=e140]: "0"
+              - generic [ref=e141]:
+                - generic [ref=e142]:
+                  - generic [ref=e143]: Pending Contractors
+                  - img [ref=e144]
+                - generic [ref=e150]: "0"
+              - generic [ref=e151]:
+                - generic [ref=e152]:
+                  - generic [ref=e153]: Total Revenue
+                  - img [ref=e154]
+                - generic [ref=e157]: $1,390
+  - status [ref=e158]: Notification Welcome back!Successfully signed in.
+```

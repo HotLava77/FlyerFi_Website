@@ -1,0 +1,91 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e2]:
+  - region "Notifications (F8)":
+    - list [ref=e4]:
+      - listitem [ref=e5]:
+        - generic [ref=e6]:
+          - generic [ref=e7]: Welcome back!
+          - generic [ref=e8]: Successfully signed in.
+        - button [ref=e9]:
+          - img [ref=e10]
+  - generic [ref=e15]:
+    - banner [ref=e16]:
+      - link "FLYERFI" [ref=e17] [cursor=pointer]:
+        - /url: /app
+        - generic [ref=e18] [cursor=pointer]:
+          - text: FLYER
+          - generic [ref=e19] [cursor=pointer]: FI
+      - button "2" [ref=e21]:
+        - img [ref=e22]
+        - generic [ref=e25]: "2"
+    - main [ref=e26]:
+      - generic [ref=e27]:
+        - generic [ref=e28]:
+          - generic [ref=e29]: 🔔
+          - paragraph [ref=e30]: Enable notifications to get job alerts
+          - button "Enable" [ref=e31] [cursor=pointer]
+          - button "Dismiss" [ref=e32] [cursor=pointer]: ×
+        - generic [ref=e34]:
+          - generic [ref=e35]:
+            - heading "Accepting Jobs" [level=3] [ref=e36]
+            - paragraph [ref=e37]: You are currently online
+          - switch [checked] [ref=e38] [cursor=pointer]
+        - generic [ref=e39]:
+          - generic [ref=e40]:
+            - generic [ref=e42]: Current Balance
+            - generic [ref=e44]: $0.00
+          - generic [ref=e45]:
+            - generic [ref=e46]:
+              - generic [ref=e48]: This Month
+              - generic [ref=e50]: $0.00
+            - generic [ref=e51]:
+              - generic [ref=e53]: Total Earned
+              - generic [ref=e55]: $0.00
+        - generic [ref=e56]:
+          - generic [ref=e57]:
+            - heading "Recent Jobs" [level=3] [ref=e58]
+            - link "View All" [ref=e59] [cursor=pointer]:
+              - /url: /app/jobs
+              - generic [ref=e60] [cursor=pointer]: View All
+          - generic [ref=e61]:
+            - link "$NaN" [ref=e62] [cursor=pointer]:
+              - /url: /app/jobs/e5eacef5-cb74-425b-89e1-0655c37e445d
+              - generic [ref=e64] [cursor=pointer]:
+                - img [ref=e66] [cursor=pointer]
+                - generic:
+                  - heading [level=4]
+                  - paragraph
+                - generic [ref=e70] [cursor=pointer]: $NaN
+            - link "$NaN" [ref=e72] [cursor=pointer]:
+              - /url: /app/jobs/0247426a-51f5-42be-8d4e-9f6fa0292eb3
+              - generic [ref=e74] [cursor=pointer]:
+                - img [ref=e76] [cursor=pointer]
+                - generic:
+                  - heading [level=4]
+                  - paragraph
+                - generic [ref=e80] [cursor=pointer]: $NaN
+    - navigation [ref=e82]:
+      - generic [ref=e83]:
+        - link "Home" [ref=e84] [cursor=pointer]:
+          - /url: /app
+          - img [ref=e85] [cursor=pointer]
+          - generic [ref=e88] [cursor=pointer]: Home
+        - link "Jobs" [ref=e89] [cursor=pointer]:
+          - /url: /app/jobs
+          - img [ref=e90] [cursor=pointer]
+          - generic [ref=e93] [cursor=pointer]: Jobs
+        - link "Ranks" [ref=e94] [cursor=pointer]:
+          - /url: /app/leaderboard
+          - img [ref=e95] [cursor=pointer]
+          - generic [ref=e101] [cursor=pointer]: Ranks
+        - link "Wallet" [ref=e102] [cursor=pointer]:
+          - /url: /app/wallet
+          - img [ref=e103] [cursor=pointer]
+          - generic [ref=e106] [cursor=pointer]: Wallet
+        - link "Profile" [ref=e107] [cursor=pointer]:
+          - /url: /app/profile
+          - img [ref=e108] [cursor=pointer]
+          - generic [ref=e111] [cursor=pointer]: Profile
+```

@@ -1,0 +1,112 @@
+Fix the remaining FlyerFi Playwright failures. Do not change unrelated features. Keep existing routes and UI behavior intact.
+
+Current failing areas:
+
+1. /api/campaigns/estimate-homes returns HTML instead of JSON
+Resolution:
+- Ensure POST /api/campaigns/estimate-homes is registered before any frontend SPA fallback route.
+- It must return JSON, not index.html.
+- For a valid polygon payload, return HTTP 200 with:
+  {
+    homes: number >= 0,
+    flyers: number >= homes,
+    source: string
+  }
+- Acceptable source examples: "estimated", "parcel", "census", "manual".
+- If invalid payload, return 400 JSON with an error message.
+- Do not return a 200 HTML page for this API route.
+
+2. Contractor active delivery endpoints return 500
+Affected endpoints:
+- POST /api/contractor/jobs/:jobId/gps-ping
+- POST /api/contractor/jobs/:jobId/resume
+
+Resolution:
+- Add defensive error handling so these endpoints never crash.
+- For test-job-id or missing job, return 404 JSON instead of 500.
+- If unauthenticated, return 401 JSON.
+- If payload is invalid, return 400 JSON.
+- If accepted, return 200 JSON.
+- Valid test statuses are 200, 400, 401, or 404. Do not return 500.
+
+3. Landing page SMS checkbox cannot be checked
+Affected page:
+- /lp/summer-roll
+
+Resolution:
+- Add a real enabled HTML checkbox input:
+  <input type="checkbox" name="optedInSms" />
+- It must be unchecked by default.
+- It must be checkable by Playwright using input[type="checkbox"].
+- If a custom visual checkbox exists, bind it to the real input instead of replacing the input.
+- Keep TCPA text visible near the checkbox.
+
+4. SMS opt-in form submit hangs
+Affected page:
+- /lp/summer-roll
+
+Resolution:
+- When SMS opt-in is checked, the lead form must still submit successfully.
+- The lead form submit endpoint should save the lead first and return quickly.
+- Do not block the HTTP response on Plivo/SMS delivery.
+- SMS sending should be async/non-blocking or safely caught.
+- If SMS provider credentials are missing or Plivo fails, still return a successful lead-form response.
+- Show visible success text after submit, such as "Thank you", "Success", "Received", or "We'll be in touch".
+
+5. Admin gamification heading missing
+Affected page:
+- /admin/gamification
+
+Resolution:
+- Add a visible h1 or h2 heading containing "Gamification" or "Monitor".
+- Example:
+  <h1>Gamification Monitor</h1>
+
+6. Client compete Weekly Challenge card missing
+Affected page:
+- /dashboard/compete
+
+Resolution:
+- Render a visible Weekly Challenge card or section.
+- The visible text should include "Weekly", "Challenge", or "Goal".
+- Include a progress element if possible:
+  <progress>
+  or role="progressbar"
+  or class="progress-bar"
+- If no weekly challenge data exists, show an empty/default state instead of hiding the section.
+
+7. Resident 3D onboarding missing
+Affected page:
+- /resident/3d
+
+Resolution:
+- On first visit, when localStorage key ff_onboarding_complete is missing, show onboarding UI.
+- The onboarding container must include class "onboarding" or a class containing "onboarding".
+- Add a dismiss button with text like "Start Hunting", "Got it", "Close", or "Dismiss".
+- On dismiss, set localStorage.setItem("ff_onboarding_complete", "1") and hide the onboarding.
+- If ff_onboarding_complete is already set, do not show onboarding.
+
+8. Resident 3D map performance too slow
+Affected page:
+- /resident/3d
+
+Resolution:
+- Improve initial page load performance.
+- Target under 15 seconds for hosted Replit.
+- Lazy-load heavy 3D/map assets where possible.
+- Render basic page shell, HUD, category rail, and onboarding before heavy map work completes.
+- Avoid blocking initial load on non-critical APIs.
+- Ensure /api/businesses, /api/ff/sets, and /api/ff/events respond quickly.
+
+After changes, run:
+- npm run test:chrome
+or the equivalent Playwright Chromium command.
+
+Expected result:
+- No HTML returned from API JSON endpoints.
+- No 500s from contractor GPS/resume endpoints.
+- SMS checkbox can be checked and form submits.
+- Admin page has visible Gamification heading.
+- Client compete page has Weekly Challenge section.
+- Resident 3D onboarding appears on first visit.
+- Resident 3D performance improves.

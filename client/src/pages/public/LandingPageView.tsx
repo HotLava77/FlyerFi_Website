@@ -16,7 +16,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { CheckCircle2, MapPin, Gamepad2 } from "lucide-react";
 
 const leadSchema = z.object({
@@ -209,9 +208,12 @@ export default function LandingPageView() {
                 render={({ field }) => (
                   <FormItem className="flex flex-row items-start space-x-3 space-y-0 pt-2">
                     <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
+                      <input
+                        type="checkbox"
+                        name="optedInSms"
+                        checked={!!field.value}
+                        onChange={(e) => field.onChange(e.target.checked)}
+                        className="mt-1 h-4 w-4 rounded border-white/20 bg-white/5 accent-primary cursor-pointer"
                         data-testid="checkbox-sms-opt-in"
                       />
                     </FormControl>
