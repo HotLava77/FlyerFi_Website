@@ -10,6 +10,9 @@ async function seed() {
   console.log("Seeding database...");
 
   const adminPasswordHash = await bcrypt.hash("Admin123!", 10);
+  // Demo client uses FlyerFi2026! (matches Playwright test fixtures)
+  const clientPasswordHash = await bcrypt.hash("FlyerFi2026!", 10);
+  // Demo contractor still uses Demo123!
   const demoPasswordHash = await bcrypt.hash("Demo123!", 10);
 
   const [adminUser] = await db.insert(users).values({
@@ -23,7 +26,7 @@ async function seed() {
 
   const [clientUser] = await db.insert(users).values({
     email: "demo@tampabaysushi.com",
-    passwordHash: demoPasswordHash,
+    passwordHash: clientPasswordHash,
     role: "client",
     firstName: "Mike",
     lastName: "Chen",

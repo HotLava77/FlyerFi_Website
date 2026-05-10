@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { useLocation, Link } from "wouter";
+import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { HeroButton } from "@/components/hero-button";
@@ -14,7 +14,6 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const { login } = useAuth();
-  const [, setLocation] = useLocation();
   const { toast } = useToast();
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -25,14 +24,19 @@ export default function LoginPage() {
         title: "Welcome back!",
         description: "Successfully signed in.",
       });
-      
-      if (user.role === "admin") {
-        setLocation("/admin");
-      } else if (user.role === "contractor") {
-        setLocation("/app");
-      } else {
-        setLocation("/dashboard");
-      }
+
+      const dest =
+        user.role === "admin"
+          ? "/admin"
+          : user.role === "contractor"
+          ? "/app/jobs"
+          : "/dashboard";
+
+      // Full page navigation guarantees:
+      //  - the fresh session cookie is sent on the very next request
+      //  - Playwright's waitForLoadState('networkidle') sees a real load event
+      //  - downstream pages re-run their auth queries with a clean cache
+      window.location.assign(dest);
     } catch (error: any) {
       toast({
         title: "Login failed",

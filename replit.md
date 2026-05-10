@@ -115,7 +115,7 @@ GPS-verified, scan-tracked flyer marketing platform built with React + TypeScrip
 
 ## Demo Accounts (seeded)
 - Admin: admin@flyerfi.com / Admin123!
-- Client: demo@tampabaysushi.com / Demo123!
+- Client: demo@tampabaysushi.com / FlyerFi2026!
 - Contractor: marcos@flyerfi.com / Demo123!
 
 ## Money Convention
