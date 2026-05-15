@@ -1,3 +1,4 @@
+import { registerHomeEstimateRoutes } from "./home-estimate-routes";
 import type { Express } from "express";
 import type { Server } from "http";
 import type { UploadedFile } from "express-fileupload";
@@ -48,50 +49,10 @@ export async function registerRoutes(
 ): Promise<Server> {
   setupAuth(app);
   setupWebSocket(httpServer);
+  registerHomeEstimateRoutes(app);
 
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
-  });
-
-  app.post("/api/campaigns/estimate-homes", (req, res) => {
-    try {
-      const zones = Array.isArray(req.body?.zones) ? req.body.zones : null;
-      if (!zones || zones.length === 0) {
-        return res.status(400).json({ error: "zones array is required" });
-      }
-
-      const toRad = (d: number) => (d * Math.PI) / 180;
-      const polygonAreaM2 = (coords: number[][]): number => {
-        if (!Array.isArray(coords) || coords.length < 3) return 0;
-        const R = 6378137;
-        let total = 0;
-        for (let i = 0; i < coords.length; i++) {
-          const [lng1, lat1] = coords[i];
-          const [lng2, lat2] = coords[(i + 1) % coords.length];
-          if (
-            typeof lng1 !== "number" || typeof lat1 !== "number" ||
-            typeof lng2 !== "number" || typeof lat2 !== "number"
-          ) return 0;
-          total += toRad(lng2 - lng1) * (2 + Math.sin(toRad(lat1)) + Math.sin(toRad(lat2)));
-        }
-        return Math.abs((total * R * R) / 2);
-      };
-
-      let totalAreaM2 = 0;
-      for (const zone of zones) {
-        const ring = zone?.coordinates?.[0];
-        if (Array.isArray(ring)) totalAreaM2 += polygonAreaM2(ring);
-      }
-
-      const HOMES_PER_KM2 = 1500;
-      const areaKm2 = totalAreaM2 / 1_000_000;
-      const homes = Math.max(0, Math.round(areaKm2 * HOMES_PER_KM2));
-      const flyers = Math.max(homes, Math.ceil(homes * 1.05));
-
-      res.json({ homes, flyers, source: "estimated" });
-    } catch (err) {
-      res.status(400).json({ error: "invalid payload" });
-    }
   });
 
   if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {

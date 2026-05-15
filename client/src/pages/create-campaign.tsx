@@ -94,30 +94,37 @@ export default function CreateCampaignPage() {
     },
   });
 
-  const calculatePricing = (layer: any) => {
-    const coords = layer.getLatLngs()[0];
-    let area = 0;
-    for (let i = 0; i < coords.length; i++) {
-      const j = (i + 1) % coords.length;
-      area += coords[i].lat * coords[j].lng;
-      area -= coords[j].lat * coords[i].lng;
-    }
-    area = Math.abs(area / 2);
-    const areaKm2 = area * 12000 * Math.cos((28 * Math.PI) / 180);
-    const estimatedHomes = Math.max(1, Math.round(areaKm2 * 100));
-    const flyersNeeded = Math.round(estimatedHomes * 1.1);
-    const basePrice = estimatedHomes * BASE_RATE_PER_HOME;
-    const printingCost = flyersNeeded * 0.15;
-    const totalPrice = basePrice + printingCost;
-    return { estimatedHomes, flyersNeeded, totalPriceCents: Math.round(totalPrice * 100) };
-  };
+  const estimateHomesMutation = useMutation({
+    mutationFn: async (deliveryAreaGeo: any) => {
+      const res = await fetch("/api/campaigns/estimate-homes", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deliveryAreaGeo }),
+      });
+      if (!res.ok) throw new Error("Failed to estimate homes");
+      return res.json();
+    },
+  });
 
-  const handleCreated = (e: any) => {
+  const handleCreated = async (e: any) => {
     const { layer } = e;
     const geoJSON = layer.toGeoJSON();
-    const pricing = calculatePricing(layer);
-    setFormData((prev) => ({ ...prev, deliveryAreaGeo: geoJSON, ...pricing }));
     setNoAreaError(false);
+    setSubmitError(null);
+    setFormData(prev => ({ ...prev, deliveryAreaGeo: geoJSON }));
+    try {
+      const estimate = await estimateHomesMutation.mutateAsync(geoJSON);
+      setFormData(prev => ({
+        ...prev,
+        deliveryAreaGeo:  geoJSON,
+        estimatedHomes:   estimate.estimatedHomes,
+        flyersNeeded:     estimate.flyersNeeded,
+        totalPriceCents:  estimate.totalPriceCents,
+      }));
+    } catch (err: any) {
+      setSubmitError("Could not estimate delivery area. Please try again.");
+    }
   };
 
   const handleSubmit = async () => {
