@@ -1,12 +1,12 @@
 import { useState, useRef, useEffect } from "react";
-import { MapContainer, TileLayer, FeatureGroup } from "react-leaflet";
+import { MapContainer, TileLayer, FeatureGroup, useMap } from "react-leaflet";
 import { EditControl } from "react-leaflet-draw";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DashboardSidebar } from "@/components/dashboard-sidebar";
-import { ArrowLeft, ArrowRight, Upload, MapPin, DollarSign } from "lucide-react";
+import { ArrowLeft, ArrowRight, Upload, MapPin, DollarSign, Search } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
@@ -16,6 +16,30 @@ import "leaflet-draw/dist/leaflet.draw.css";
 
 const TAMPA_CENTER = { lat: 27.9506, lng: -82.4572 };
 const BASE_RATE_PER_HOME = 0.68;
+
+// ── ADDITION 1: Service area ZIP codes ──────────────────────────────────────
+const SERVED_ZIPS = new Set([
+  "33511","33510","33578","33579","33569","33596","33534","33572","33573",
+  "33598","33545","33544","33647","33612","33618","33624","33603","33609",
+  "33611","33619","33563","33565","33548","33549","34638","34639","33540",
+  "33541","33604","33605","33606","33607","33614","33615","33616","33617",
+  "33625","33626","33629","33613",
+]);
+
+function extractZip(input: string): string | null {
+  const match = input.match(/\b\d{5}\b/);
+  return match ? match[0] : null;
+}
+
+// ── ADDITION 2: RecenterMap helper ──────────────────────────────────────────
+function RecenterMap({ center }: { center: [number, number] }) {
+  const map = useMap();
+  useEffect(() => {
+    map.setView(center, 14);
+  }, [center, map]);
+  return null;
+}
+// ────────────────────────────────────────────────────────────────────────────
 
 interface CampaignFormData {
   name: string;
@@ -39,6 +63,61 @@ export default function CreateCampaignPage() {
   const [step, setStep] = useState(1);
   const [noAreaError, setNoAreaError] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  // ── ADDITION 3: Address search state ──────────────────────────────────────
+  const [locationSearch, setLocationSearch] = useState("");
+  const [serviceAreaError, setServiceAreaError] = useState("");
+  const [mapCenter, setMapCenter] = useState<[number, number]>([TAMPA_CENTER.lat, TAMPA_CENTER.lng]);
+  const [isSearching, setIsSearching] = useState(false);
+
+  async function handleLocationSearch() {
+    if (!locationSearch.trim()) return;
+    setServiceAreaError("");
+    setIsSearching(true);
+
+    const zip = extractZip(locationSearch);
+    if (zip && !SERVED_ZIPS.has(zip)) {
+      setServiceAreaError(
+        "This area is outside our current delivery zone. Please call customer service at 1-800-FLYERFI for a custom quote."
+      );
+      setIsSearching(false);
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/geocode", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: locationSearch }),
+      });
+
+      if (res.status === 404) {
+        setServiceAreaError("Could not find that location. Try a full address, city, or ZIP code.");
+        return;
+      }
+      if (!res.ok) {
+        setServiceAreaError("Search failed. Please try again or pan the map manually.");
+        return;
+      }
+
+      const data = await res.json();
+
+      if (!data.inServiceArea) {
+        setServiceAreaError(
+          "That location is outside our Tampa Bay service area. Call 1-800-FLYERFI for a custom quote."
+        );
+        return;
+      }
+
+      setMapCenter([data.lat, data.lng]);
+    } catch {
+      setServiceAreaError("Search failed. Please try again or pan the map manually.");
+    } finally {
+      setIsSearching(false);
+    }
+  }
+  // ──────────────────────────────────────────────────────────────────────────
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -401,10 +480,59 @@ export default function CreateCampaignPage() {
             <CardHeader>
               <CardTitle style={{ color: "#fefefd" }}>Define Delivery Area</CardTitle>
               <CardDescription style={{ color: "rgba(254, 254, 253, 0.5)" }}>
-                Draw a polygon on the map to select your target neighborhood
+                Search for your neighborhood, then draw a polygon around your target area
               </CardDescription>
             </CardHeader>
             <CardContent>
+
+              {/* ── ADDITION 4: Address search box ─────────────────────────── */}
+              <div className="mb-4">
+                <Label style={{ color: "#fefefd", marginBottom: 6, display: "block" }}>
+                  Search by address, city, or ZIP code
+                </Label>
+                <div className="flex gap-2">
+                  <input
+                    value={locationSearch}
+                    onChange={(e) => setLocationSearch(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && handleLocationSearch()}
+                    placeholder="e.g. 33578 or Riverview FL or 123 Main St Brandon"
+                    data-testid="input-location-search"
+                    style={{
+                      flex: 1, padding: "10px 14px", borderRadius: 8,
+                      border: "1px solid rgba(255,255,255,0.15)",
+                      background: "rgba(255,255,255,0.05)", color: "#fff",
+                      fontSize: 14, outline: "none",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleLocationSearch}
+                    disabled={isSearching}
+                    data-testid="button-location-search"
+                    style={{
+                      padding: "10px 18px", borderRadius: 8, border: "none",
+                      background: "#3B82F6", color: "#fff", fontWeight: 700,
+                      cursor: "pointer", display: "flex", alignItems: "center", gap: 6,
+                      opacity: isSearching ? 0.7 : 1,
+                    }}
+                  >
+                    <Search className="h-4 w-4" />
+                    {isSearching ? "Searching..." : "Search"}
+                  </button>
+                </div>
+
+                <p className="text-sm mt-2" style={{ color: "rgba(254,254,253,0.45)" }}>
+                  Currently serving Tampa Bay: Tampa · Brandon · Riverview · Valrico · Apollo Beach · Gibsonton · Wimauma · Wesley Chapel · Lutz · Land O' Lakes · Plant City · Zephyrhills · Carrollwood · New Tampa · South Tampa
+                </p>
+
+                {serviceAreaError && (
+                  <p className="text-sm mt-2" style={{ color: "#f87171" }}>
+                    {serviceAreaError}
+                  </p>
+                )}
+              </div>
+              {/* ─────────────────────────────────────────────────────────────── */}
+
               <div
                 className="mb-3 flex items-center gap-2 rounded-lg px-4 py-3"
                 style={{ background: "rgba(59,130,246,0.1)", border: "1px solid rgba(59,130,246,0.2)" }}
@@ -416,14 +544,16 @@ export default function CreateCampaignPage() {
               </div>
               <div className="rounded-lg" style={{ height: 500, position: "relative" }}>
                 <MapContainer
-                  center={[TAMPA_CENTER.lat, TAMPA_CENTER.lng]}
-                  zoom={12}
+                  center={mapCenter}
+                  zoom={13}
                   style={{ height: "100%", width: "100%", borderRadius: 8 }}
                 >
                   <TileLayer
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                     attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                   />
+                  {/* RecenterMap moves the map when search results come in */}
+                  <RecenterMap center={mapCenter} />
                   <FeatureGroup ref={mapRef}>
                     <EditControl
                       position="topright"

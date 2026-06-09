@@ -320,6 +320,72 @@ export default function CampaignAnalytics() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Campaign Report Panel */}
+        <div style={{ marginTop: 24 }}>
+          <Card className="glass-card border-0">
+            <CardHeader style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <CardTitle style={{ color: '#fefefd' }}>Campaign Report</CardTitle>
+                <CardDescription style={{ color: 'rgba(254,254,253,0.5)' }}>
+                  Verified delivery summary — GPS proof, QR scans, leads
+                </CardDescription>
+              </div>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button
+                  onClick={() => {
+                    window.open(`/api/campaigns/${campaignId}/report/pdf`, '_blank');
+                  }}
+                  style={{
+                    background: 'linear-gradient(135deg,#3b82f6,#1d4ed8)',
+                    border: 'none', color: '#fff',
+                    padding: '9px 18px', borderRadius: 9,
+                    fontSize: 13, fontWeight: 700, cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', gap: 7,
+                  }}
+                >
+                  ⬇ Download PDF Report
+                </button>
+                <button
+                  onClick={async () => {
+                    await fetch(`/api/campaigns/${campaignId}/notify`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ type: 'both' }),
+                    });
+                    alert('Notification sent to client');
+                  }}
+                  style={{
+                    background: 'rgba(255,255,255,0.07)',
+                    border: '1px solid rgba(255,255,255,0.15)',
+                    color: '#fff', padding: '9px 18px',
+                    borderRadius: 9, fontSize: 13,
+                    fontWeight: 700, cursor: 'pointer',
+                  }}
+                >
+                  📨 Resend Notification
+                </button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 14 }}>
+                {[
+                  { label: 'Flyers Delivered', value: analytics.qrScans.length > 0 ? '✓ Active' : '—', icon: '📦' },
+                  { label: 'QR Scans', value: analytics.qrScans.length, icon: '📲' },
+                  { label: 'SMS Leads', value: analytics.leads.filter((l: any) => l.channel === 'sms').length, icon: '💬' },
+                  { label: 'Response Rate', value: analytics.qrScans.length > 0 ? ((analytics.qrScans.length / (analytics as any).campaign?.estimatedHomes || 1) * 100).toFixed(1) + '%' : '0%', icon: '📈' },
+                ].map((m) => (
+                  <div key={m.label} style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 12, padding: '14px 16px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                    <div style={{ fontSize: 22, marginBottom: 6 }}>{m.icon}</div>
+                    <div style={{ fontSize: 22, fontWeight: 900, color: '#fff' }}>{m.value}</div>
+                    <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.08em', marginTop: 4 }}>{m.label}</div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
       </main>
     </div>
   );

@@ -1,4 +1,5 @@
 import { registerHomeEstimateRoutes } from "./home-estimate-routes";
+import { registerGeocodeRoutes } from "./routes/geocode";
 import type { Express } from "express";
 import type { Server } from "http";
 import type { UploadedFile } from "express-fileupload";
@@ -50,6 +51,7 @@ export async function registerRoutes(
   setupAuth(app);
   setupWebSocket(httpServer);
   registerHomeEstimateRoutes(app);
+  registerGeocodeRoutes(app);
 
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
@@ -4308,4 +4310,161 @@ async function getWalletById(walletId: string) {
     .from(wallets)
     .where(eq(wallets.id, walletId));
   return wallet;
+}
+
+// ============================================
+// CAMPAIGN REPORT + PDF ENDPOINTS
+// ============================================
+
+export async function addReportRoutes(app: any) {
+  const PDFDocument = (await import("pdfkit")).default;
+
+  // GET /api/campaigns/:id/report — full JSON report
+  app.get("/api/campaigns/:id/report", requireAuth, async (req: any, res: any, next: any) => {
+    try {
+      const campaign = await storage.getCampaign(req.params.id);
+      if (!campaign) return res.status(404).json({ message: "Campaign not found" });
+
+      const assignments = await storage.getAssignmentsByCampaignId(campaign.id);
+      const qrScans = await storage.getQrScansByCampaignId(campaign.id);
+      const leads = await storage.getLeadsByCampaignId(campaign.id);
+      const proofReport = await storage.getProofReportByCampaignId(campaign.id);
+
+      let gpsSessions: any[] = [];
+      let totalBreadcrumbs = 0;
+      for (const a of assignments) {
+        const sessions = await storage.getGpsSessionsByAssignmentId(a.id);
+        gpsSessions.push(...sessions);
+        totalBreadcrumbs += sessions.reduce((sum: number, s: any) => sum + (s.breadcrumbs?.length ?? 0), 0);
+      }
+
+      const smsLeads = leads.filter((l: any) => l.channel === "sms").length;
+      const emailLeads = leads.filter((l: any) => l.channel === "email").length;
+      const responseRate = proofReport?.flyersDelivered
+        ? ((qrScans.length / proofReport.flyersDelivered) * 100).toFixed(1)
+        : "0";
+
+      res.json({
+        campaign,
+        metrics: {
+          flyersDelivered: proofReport?.flyersDelivered ?? 0,
+          gpsVerifiedDrops: totalBreadcrumbs,
+          qrScans: qrScans.length,
+          smsLeads,
+          emailLeads,
+          responseRate: `${responseRate}%`,
+          photosUploaded: proofReport?.photoUrls?.length ?? 0,
+          assignedCreators: assignments.length,
+          campaignStatus: campaign.status,
+          lastUpdated: campaign.updatedAt,
+        },
+        proofReport,
+        gpsSessions,
+        leads,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // GET /api/campaigns/:id/report/pdf — downloadable PDF
+  app.get("/api/campaigns/:id/report/pdf", requireAuth, async (req: any, res: any, next: any) => {
+    try {
+      const campaign = await storage.getCampaign(req.params.id);
+      if (!campaign) return res.status(404).json({ message: "Campaign not found" });
+
+      const assignments = await storage.getAssignmentsByCampaignId(campaign.id);
+      const qrScans = await storage.getQrScansByCampaignId(campaign.id);
+      const leads = await storage.getLeadsByCampaignId(campaign.id);
+      const proofReport = await storage.getProofReportByCampaignId(campaign.id);
+
+      let totalBreadcrumbs = 0;
+      for (const a of assignments) {
+        const sessions = await storage.getGpsSessionsByAssignmentId(a.id);
+        totalBreadcrumbs += sessions.reduce((sum: number, s: any) => sum + (s.breadcrumbs?.length ?? 0), 0);
+      }
+
+      const smsLeads = leads.filter((l: any) => l.channel === "sms").length;
+      const responseRate = proofReport?.flyersDelivered
+        ? ((qrScans.length / proofReport.flyersDelivered) * 100).toFixed(1)
+        : "0";
+
+      const doc = new PDFDocument({ margin: 50 });
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="flyerfi-report-${campaign.id}.pdf"`);
+      doc.pipe(res);
+
+      // Header
+      doc.fontSize(24).font("Helvetica-Bold").text("FlyerFi", 50, 50);
+      doc.fontSize(10).font("Helvetica").fillColor("#666").text("Verified From Drop to Scan", 50, 80);
+      doc.moveTo(50, 100).lineTo(550, 100).stroke("#3b82f6");
+
+      // Campaign Info
+      doc.moveDown(2);
+      doc.fontSize(18).font("Helvetica-Bold").fillColor("#000").text("Campaign Report");
+      doc.fontSize(12).font("Helvetica").fillColor("#333");
+      doc.text(`Campaign: ${campaign.name}`);
+      doc.text(`Status: ${campaign.status?.toUpperCase()}`);
+      doc.text(`Created: ${new Date(campaign.createdAt).toLocaleDateString()}`);
+      doc.text(`Generated: ${new Date().toLocaleDateString()}`);
+
+      doc.moveDown();
+      doc.moveTo(50, doc.y).lineTo(550, doc.y).stroke("#eee");
+      doc.moveDown();
+
+      // Metrics
+      doc.fontSize(14).font("Helvetica-Bold").text("Delivery Metrics");
+      doc.fontSize(12).font("Helvetica").fillColor("#333");
+      doc.text(`Flyers Delivered: ${proofReport?.flyersDelivered ?? 0}`);
+      doc.text(`GPS Verified Drops: ${totalBreadcrumbs}`);
+      doc.text(`QR Scans: ${qrScans.length}`);
+      doc.text(`SMS Leads: ${smsLeads}`);
+      doc.text(`Email Leads: ${leads.filter((l: any) => l.channel === "email").length}`);
+      doc.text(`Response Rate: ${responseRate}%`);
+      doc.text(`Photos Uploaded: ${proofReport?.photoUrls?.length ?? 0}`);
+      doc.text(`Assigned FlyGuys/FlyGirls: ${assignments.length}`);
+
+      doc.moveDown();
+      doc.moveTo(50, doc.y).lineTo(550, doc.y).stroke("#eee");
+      doc.moveDown();
+
+      // GPS Verification
+      doc.fontSize(14).font("Helvetica-Bold").text("GPS Verification");
+      doc.fontSize(12).font("Helvetica").fillColor("#333");
+      doc.text(`Total GPS Breadcrumbs: ${totalBreadcrumbs}`);
+      doc.text(`GPS Sessions: ${assignments.length}`);
+      doc.text("All deliveries GPS-timestamped and fraud-proof.");
+
+      doc.moveDown(2);
+      doc.fontSize(9).fillColor("#999")
+        .text("This report was generated by FlyerFi — Offline Reach. Online Results.", 50, doc.page.height - 50);
+
+      doc.end();
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // POST /api/campaigns/:id/notify — resend notification
+  app.post("/api/campaigns/:id/notify", requireAuth, async (req: any, res: any, next: any) => {
+    try {
+      const { type } = req.body; // "sms" | "email" | "both"
+      const campaign = await storage.getCampaign(req.params.id);
+      if (!campaign) return res.status(404).json({ message: "Not found" });
+
+      const client = await storage.getClientById(campaign.clientId);
+      const user = client ? await storage.getUserById(client.userId) : null;
+
+      if (user && (type === "sms" || type === "both") && user.phone) {
+        await sendSMS(user.phone, `FlyerFi Update: Your campaign "${campaign.name}" report is ready. Log in to view details.`);
+      }
+      if (user && (type === "email" || type === "both") && user.email) {
+        await sendCampaignApproved(user.email, campaign.name);
+      }
+
+      res.json({ ok: true, message: "Notification sent" });
+    } catch (err) {
+      next(err);
+    }
+  });
 }

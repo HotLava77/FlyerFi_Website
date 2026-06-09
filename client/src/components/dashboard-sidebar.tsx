@@ -19,7 +19,7 @@ export function DashboardSidebar() {
     { name: "My Campaigns", href: "/dashboard/campaigns", icon: Map },
     { name: "Create Campaign", href: "/dashboard/create", icon: PlusCircle },
     { name: "Templates", href: "/dashboard/templates", icon: Layers },
-    { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
+    { name: "Analytics", href: "/dashboard/campaigns", icon: BarChart3 },
     { name: "Compete", href: "/dashboard/compete", icon: Trophy },
     { name: "Settings", href: "/dashboard/settings", icon: Settings },
   ];
@@ -28,14 +28,14 @@ export function DashboardSidebar() {
     <div className="w-64 h-screen bg-card border-r border-white/10 flex flex-col sticky top-0">
       <div className="p-6 border-b border-white/5">
         <Link href="/">
-          <a className="flex items-center gap-2 group">
+          <div className="flex items-center gap-2 group">
             <div className="w-8 h-8 rounded bg-primary/20 flex items-center justify-center border border-primary/50">
               <Map className="w-5 h-5 text-primary" />
             </div>
             <span className="font-display font-bold text-xl tracking-wider text-white">
               FLYER<span className="text-primary">FI</span>
             </span>
-          </a>
+          </div>
         </Link>
       </div>
 

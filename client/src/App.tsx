@@ -34,6 +34,8 @@ import AdminAnalytics from "@/pages/admin/AdminAnalytics";
 // Phase 4 Pages
 import ContractorLeaderboard from "@/pages/contractor/leaderboard";
 import CampaignAnalytics from "@/pages/client/campaign-analytics";
+import ClientCampaigns from "@/pages/client/campaigns";
+import DashboardAnalytics from "@/pages/client/dashboard-analytics";
 import CampaignTemplates from "@/pages/client/campaign-templates";
 import AdminCampaignsAdvanced from "@/pages/admin/campaigns-advanced";
 
@@ -75,6 +77,8 @@ function Router() {
       <Route path="/dashboard" component={DashboardPage} />
       <Route path="/dashboard/create" component={CreateCampaignPage} />
       <Route path="/dashboard/campaigns/:id/analytics" component={CampaignAnalytics} />
+      <Route path="/dashboard/campaigns" component={ClientCampaigns} />
+      <Route path="/dashboard/analytics" component={DashboardAnalytics} />
       <Route path="/dashboard/templates" component={CampaignTemplates} />
       <Route path="/dashboard/compete" component={ClientGamificationPage} />
       <Route path="/hunt" component={ScavengerHuntPage} />
