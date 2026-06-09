@@ -3,4 +3,12 @@ dist
 .DS_Store
 server/public
 vite.config.ts.*
-*.tar.gz
+*.tar.gz# Large files
+*.zip
+uploads/
+attached_assets/
+node_modules/
+.cache/
+dist/
+test-results/
+playwright-report/
