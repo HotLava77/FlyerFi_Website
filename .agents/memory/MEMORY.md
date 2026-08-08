@@ -1,0 +1,1 @@
+- [FlyerFi Figma via MCP](figma-mcp-flyerfi.md) — Figma MCP connected; file key ZuWybqVwW0h0Aoxo8q7HmK; pages Responsive/Components/Extras; no variables; never ask for a token.
