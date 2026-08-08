@@ -1,25 +1,21 @@
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useLocation, Link } from "wouter";
-import { motion } from "framer-motion";
-import { Button } from "@/components/ui/button";
-import { HeroButton } from "@/components/hero-button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { MapPin, ArrowRight } from "lucide-react";
+import { Eye, EyeOff, User, Building2 } from "lucide-react";
 
 export default function RegisterPage() {
   const [formData, setFormData] = useState({
-    firstName: "",
-    lastName: "",
+    fullName: "",
     businessName: "",
     email: "",
     password: "",
     confirmPassword: "",
   });
-  
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+
   const { registerClient } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -42,223 +38,212 @@ export default function RegisterPage() {
       });
       return;
     }
+    if (!agreed) {
+      toast({
+        title: "Terms required",
+        description: "Please agree to the Terms of Service and Privacy Policy.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const nameParts = formData.fullName.trim().split(/\s+/);
+    if (nameParts.length < 2) {
+      toast({
+        title: "Full name required",
+        description: "Please enter your first and last name.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const firstName = nameParts[0];
+    const lastName = nameParts.slice(1).join(" ");
 
     try {
       await registerClient.mutateAsync({
         email: formData.email,
         password: formData.password,
-        firstName: formData.firstName,
-        lastName: formData.lastName,
+        firstName,
+        lastName,
         businessName: formData.businessName,
       });
-      
-      toast({
-        title: "Account created!",
-        description: "Welcome to FlyerFi.",
-      });
+
+      toast({ title: "Account created!", description: "Welcome to FlyerFi." });
       setLocation("/dashboard");
     } catch (error: any) {
-      toast({
-        title: "Registration failed",
-        description: error.message,
-        variant: "destructive",
-      });
+      toast({ title: "Registration failed", description: error.message, variant: "destructive" });
     }
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData(prev => ({ ...prev, [e.target.id]: e.target.value }));
+    setFormData((prev) => ({ ...prev, [e.target.id]: e.target.value }));
   };
 
-  return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-background font-sans text-foreground">
-      {/* Left Side - Branding & Animation */}
-      <div className="w-full md:w-1/2 bg-slate-950 flex flex-col items-center justify-center p-8 relative overflow-hidden border-r border-white/5">
-        <div className="absolute inset-0 opacity-20">
-          <div className="absolute inset-0" style={{ 
-            backgroundImage: 'radial-gradient(circle at 2px 2px, rgba(59, 130, 246, 0.15) 1px, transparent 0)',
-            backgroundSize: '40px 40px' 
-          }} />
-        </div>
-        
-        <div className="relative z-10 flex flex-col items-center">
-          <motion.div
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: 0.8, ease: "easeOut" }}
-            className="mb-8"
-          >
-            <div className="w-24 h-24 rounded-3xl bg-primary/20 flex items-center justify-center border border-primary/30 glow-triple-blue">
-              <MapPin className="w-12 h-12 text-primary" />
-            </div>
-          </motion.div>
-          
-          <motion.h1 
-            initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.2, duration: 0.8 }}
-            className="text-4xl md:text-6xl font-bold tracking-tighter mb-4 text-white"
-          >
-            Flyer<span className="text-blue-400">Fi</span>
-          </motion.h1>
-          
-          <motion.p
-            initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.4, duration: 0.8 }}
-            className="text-blue-400 font-medium text-lg mb-12"
-          >
-            Launch your campaign in minutes.
-          </motion.p>
+  const inputClass =
+    "w-full h-[52px] rounded-[12px] border border-[#1e293b] bg-[rgba(7,10,20,0.6)] px-4 text-[16px] text-white placeholder:text-[#475569] focus:outline-none focus:border-[#3b82f6]/50";
 
-          {/* GPS Breadcrumb Animation */}
-          <div className="relative w-64 h-32">
-            {[0, 1, 2, 3].map((i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, x: -50 }}
-                animate={{ 
-                  opacity: [0, 1, 1, 0],
-                  x: i * 60,
-                }}
-                transition={{
-                  duration: 4,
-                  repeat: Infinity,
-                  delay: i * 0.8,
-                  ease: "linear"
-                }}
-                className="absolute top-1/2 -translate-y-1/2"
-              >
-                <div className="flex items-center">
-                  <div className="w-3 h-3 rounded-full bg-primary glow-triple-blue" />
-                  {i < 3 && (
-                    <motion.div 
-                      className="h-0.5 bg-primary/30"
-                      initial={{ width: 0 }}
-                      animate={{ width: 50 }}
-                      transition={{ duration: 0.8, delay: i * 0.8 }}
-                    />
-                  )}
-                </div>
-              </motion.div>
-            ))}
+  return (
+    <div className="min-h-screen bg-[#060810] flex items-center justify-center px-5 py-16 relative overflow-hidden font-sans">
+      <div className="pointer-events-none absolute -right-36 -top-36 size-[480px] rounded-full bg-[#3b82f6]/10 blur-[45px]" />
+      <div className="pointer-events-none absolute -left-24 -bottom-24 size-[380px] rounded-full bg-[#9333ea]/10 blur-[45px]" />
+
+      <div className="relative w-full max-w-[430px] rounded-[20px] border border-[#3b82f6]/20 bg-[rgba(10,14,26,0.88)] backdrop-blur-[16px] shadow-[0px_32px_80px_0px_rgba(0,0,0,0.7),0px_0px_60px_0px_rgba(59,130,246,0.07)] px-6 md:px-8 py-10">
+        <div className="flex flex-col items-center gap-4 pb-6">
+          <Link href="/" className="block" data-testid="link-auth-logo">
+            <span className="relative block h-[37px] w-[142px]">
+              <img src="/assets/figma/nav-imgGroup.svg" alt="" className="absolute left-[2.78%] right-[19.65%] top-0 bottom-0" />
+              <img src="/assets/figma/nav-imgGroup1.svg" alt="FlyerFi" className="absolute inset-x-0 top-[15.39%] bottom-0" />
+            </span>
+          </Link>
+          <div className="flex flex-col items-center gap-1">
+            <h1 className="font-black text-[#f8fafc] text-[26px] tracking-[-1px]" data-testid="text-register-title">
+              Create your account
+            </h1>
+            <p className="text-[#64748b] text-[14px]">Join FlyerFi and start reaching local homes.</p>
           </div>
         </div>
-      </div>
 
-      {/* Right Side - Registration Form */}
-      <div className="w-full md:w-1/2 flex items-center justify-center p-8 bg-background relative overflow-y-auto">
-        <Card className="w-full max-w-lg glass-card border-white/5 bg-card/50 backdrop-blur-sm">
-          <CardHeader className="space-y-1">
-            <CardTitle className="text-2xl font-bold">Create Client Account</CardTitle>
-            <CardDescription>
-              Join the future of door-to-door marketing
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleRegister} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="firstName">First Name</Label>
-                  <Input
-                    id="firstName"
-                    required
-                    value={formData.firstName}
-                    onChange={handleChange}
-                    className="bg-white/5 border-white/10 focus:border-primary/50"
-                    data-testid="input-first-name"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="lastName">Last Name</Label>
-                  <Input
-                    id="lastName"
-                    required
-                    value={formData.lastName}
-                    onChange={handleChange}
-                    className="bg-white/5 border-white/10 focus:border-primary/50"
-                    data-testid="input-last-name"
-                  />
-                </div>
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="businessName">Business Name</Label>
-                <Input
-                  id="businessName"
-                  required
-                  value={formData.businessName}
-                  onChange={handleChange}
-                  className="bg-white/5 border-white/10 focus:border-primary/50"
-                  data-testid="input-business-name"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="name@company.com"
-                  required
-                  value={formData.email}
-                  onChange={handleChange}
-                  className="bg-white/5 border-white/10 focus:border-primary/50"
-                  data-testid="input-email"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  required
-                  value={formData.password}
-                  onChange={handleChange}
-                  className="bg-white/5 border-white/10 focus:border-primary/50"
-                  data-testid="input-password"
-                />
-                {formData.password.length > 0 && formData.password.length < 6 && (
-                  <p className="text-xs text-red-400">Minimum 6 characters ({formData.password.length}/6)</p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="confirmPassword">Confirm Password</Label>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  required
-                  value={formData.confirmPassword}
-                  onChange={handleChange}
-                  className="bg-white/5 border-white/10 focus:border-primary/50"
-                  data-testid="input-confirm-password"
-                />
-              </div>
-
-              <HeroButton
-                type="submit"
-                fullWidth
-                disabled={registerClient.isPending}
-                data-testid="button-create-account"
-                padding="13px 32px"
-                containerClassName="mt-4"
-              >
-                {registerClient.isPending ? "Creating Account..." : "Create Account"}
-              </HeroButton>
-            </form>
-
-            <div className="mt-6 text-center text-sm text-muted-foreground">
-              Already have an account?{" "}
-              <Link href="/login">
-                <a className="text-primary hover:underline" data-testid="link-login">
-                  Sign In
-                </a>
-              </Link>
+        <form onSubmit={handleRegister} className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2 pt-2">
+            <label htmlFor="fullName" className="text-[#cbd5e1] text-[14px] font-medium">
+              Full name
+            </label>
+            <div className="relative">
+              <User className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-[#475569]" aria-hidden="true" />
+              <input
+                id="fullName"
+                required
+                placeholder="Jane Smith"
+                value={formData.fullName}
+                onChange={handleChange}
+                className={`${inputClass} pl-[41px]`}
+                data-testid="input-full-name"
+              />
             </div>
-          </CardContent>
-        </Card>
+          </div>
+
+          <div className="flex flex-col gap-2 pt-2">
+            <label htmlFor="businessName" className="text-[#cbd5e1] text-[14px] font-medium">
+              Business name
+            </label>
+            <div className="relative">
+              <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-[#475569]" aria-hidden="true" />
+              <input
+                id="businessName"
+                required
+                placeholder="Your business"
+                value={formData.businessName}
+                onChange={handleChange}
+                className={`${inputClass} pl-[41px]`}
+                data-testid="input-business-name"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2 pt-1">
+            <label htmlFor="email" className="text-[#cbd5e1] text-[14px] font-medium">
+              Email address
+            </label>
+            <input
+              id="email"
+              type="email"
+              required
+              placeholder="you@example.com"
+              value={formData.email}
+              onChange={handleChange}
+              className={inputClass}
+              data-testid="input-email"
+            />
+          </div>
+
+          <div className="flex flex-col gap-2 pt-1">
+            <label htmlFor="password" className="text-[#cbd5e1] text-[14px] font-medium">
+              Password
+            </label>
+            <div className="relative">
+              <input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                required
+                placeholder="Create password"
+                value={formData.password}
+                onChange={handleChange}
+                className={`${inputClass} pr-[57px]`}
+                data-testid="input-password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-0 top-0 h-[52px] w-[52px] flex items-center justify-center text-[#475569] hover:text-white transition-colors"
+                data-testid="button-toggle-password"
+              >
+                {showPassword ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+              </button>
+            </div>
+            {formData.password.length > 0 && formData.password.length < 6 && (
+              <p className="text-xs text-red-400">Minimum 6 characters ({formData.password.length}/6)</p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-2 pt-1">
+            <label htmlFor="confirmPassword" className="text-[#cbd5e1] text-[14px] font-medium">
+              Confirm password
+            </label>
+            <div className="relative">
+              <input
+                id="confirmPassword"
+                type={showConfirm ? "text" : "password"}
+                required
+                placeholder="Re-Enter password"
+                value={formData.confirmPassword}
+                onChange={handleChange}
+                className={`${inputClass} pr-[57px]`}
+                data-testid="input-confirm-password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirm(!showConfirm)}
+                aria-label={showConfirm ? "Hide password" : "Show password"}
+                className="absolute right-0 top-0 h-[52px] w-[52px] flex items-center justify-center text-[#475569] hover:text-white transition-colors"
+                data-testid="button-toggle-confirm-password"
+              >
+                {showConfirm ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+              </button>
+            </div>
+          </div>
+
+          <label className="flex items-start gap-2.5 pb-3 pt-2 text-[14px] text-[#64748b] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              className="mt-0.5 size-4 rounded border-[#3b82f6]/30 bg-transparent accent-[#3b82f6]"
+              data-testid="checkbox-terms"
+            />
+            <span>
+              I agree to the <span className="text-[#3b82f6] underline">Terms of Service</span> and{" "}
+              <span className="text-[#3b82f6] underline">Privacy Policy</span>
+            </span>
+          </label>
+
+          <button
+            type="submit"
+            disabled={registerClient.isPending}
+            className="flex h-[54px] w-full items-center justify-center rounded-[16px] font-semibold text-[16px] text-white shadow-[0px_0px_24px_0px_rgba(59,130,246,0.45),0px_4px_16px_0px_rgba(0,212,255,0.2)] disabled:opacity-60"
+            style={{ backgroundImage: "linear-gradient(148deg, rgb(59,130,246) 0%, rgb(0,157,255) 100%)" }}
+            data-testid="button-create-account"
+          >
+            {registerClient.isPending ? "Creating Account..." : "Create Account"}
+          </button>
+
+          <p className="pt-2 text-center text-[14px] text-[#475569]">
+            Already have an account?{" "}
+            <Link href="/login" className="text-[#3b82f6] font-medium hover:underline" data-testid="link-login">
+              Sign in
+            </Link>
+          </p>
+        </form>
       </div>
     </div>
   );

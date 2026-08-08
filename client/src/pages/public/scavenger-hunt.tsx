@@ -1,9 +1,11 @@
 import { useState, useEffect, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { SiteNav } from "@/components/website/site-nav";
+import { SiteFooter } from "@/components/website/site-footer";
 
 const HUNT_CSS = `
-  :root { --bg: #0a0e1a; --card: rgba(15,23,42,0.6); --border: rgba(255,255,255,0.08); }
+  :root { --bg: #070a1a; --card: rgba(15,23,42,0.6); --border: rgba(255,255,255,0.08); }
   .hunt-page { font-family:"Inter",system-ui,sans-serif; background:var(--bg); color:#fefefd; min-height:100vh; }
   .hunt-page h1,.hunt-page h2,.hunt-page h3,.hunt-page h4 { font-family:"Space Grotesk","Inter",sans-serif; }
   .glass-card { background:var(--card); backdrop-filter:blur(14px); border:1px solid var(--border); border-radius:16px; }
@@ -326,12 +328,14 @@ export default function ScavengerHuntPage() {
 
   return (
     <div className="hunt-page">
+      <SiteNav />
       {/* ── HERO ── no corner accent buttons here */}
       <section
         style={{
           position: "relative",
           overflow: "hidden",
           minHeight: 500,
+          paddingTop: 88,
           backgroundImage:
             "url('https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=1600&q=80')",
           backgroundSize: "cover",
@@ -1552,6 +1556,7 @@ export default function ScavengerHuntPage() {
           </div>
         </div>
       )}
+      <SiteFooter />
     </div>
   );
 }

@@ -24,6 +24,8 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent } from "@/components/ui/card";
 import { CheckCircle2, DollarSign, Clock, Calendar, ShieldCheck } from "lucide-react";
+import { SiteNav } from "@/components/website/site-nav";
+import { SiteFooter } from "@/components/website/site-footer";
 
 const formSchema = z.object({
   firstName: z.string().min(2, "First name is required"),
@@ -79,7 +81,7 @@ export default function BecomeContractor() {
 
   if (submitted) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="min-h-screen bg-[#070a1a] flex items-center justify-center p-4">
         <Card className="glass-card max-w-md w-full text-center p-8">
           <CheckCircle2 className="w-16 h-16 text-primary mx-auto mb-6" />
           <h1 className="text-3xl font-display font-bold mb-4" data-testid="text-success-title">Application Received!</h1>
@@ -95,14 +97,17 @@ export default function BecomeContractor() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground font-sans">
+    <div className="min-h-screen bg-[#070a1a] text-white font-sans">
+      <SiteNav />
       {/* Hero Section */}
-      <section className="relative pt-32 pb-20 px-4 overflow-hidden">
+      <section className="relative pt-40 pb-20 px-4 overflow-hidden">
+        <div className="pointer-events-none absolute -left-52 -top-16 size-[500px] rounded-full bg-[#3b82f6]/10 blur-[120px]" />
+        <div className="pointer-events-none absolute -right-32 top-0 size-[500px] rounded-full bg-[#00d4ff]/10 blur-[120px]" />
         <div className="container mx-auto text-center relative z-10">
-          <h1 className="text-4xl md:text-6xl font-display font-bold mb-6 text-gradient-cyan-blue" data-testid="text-hero-title">
+          <h1 className="text-4xl md:text-6xl font-display font-bold mb-6 bg-gradient-to-b from-[#3b82f6] to-[#0042ae] bg-clip-text text-transparent leading-[1.2]" data-testid="text-hero-title">
             Deliver Flyers. Earn Cash. <br />Set Your Schedule.
           </h1>
-          <p className="text-xl text-muted-foreground max-w-2xl mx-auto mb-10">
+          <p className="text-xl text-[#cbd5e1] max-w-2xl mx-auto mb-10">
             Join the FlyerFi team in Tampa Bay. Turn your walks, rides, or drives into a profitable side hustle.
           </p>
           <HeroButton
@@ -444,6 +449,7 @@ export default function BecomeContractor() {
           </Card>
         </div>
       </section>
+      <SiteFooter />
     </div>
   );
 }
