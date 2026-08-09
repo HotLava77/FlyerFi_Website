@@ -222,8 +222,14 @@ export default function RegisterPage() {
               data-testid="checkbox-terms"
             />
             <span>
-              I agree to the <span className="text-[#3b82f6] underline">Terms of Service</span> and{" "}
-              <span className="text-[#3b82f6] underline">Privacy Policy</span>
+              I agree to the{" "}
+              <Link href="/terms" className="text-[#3b82f6] underline" data-testid="link-terms">
+                Terms of Service
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" className="text-[#3b82f6] underline" data-testid="link-privacy">
+                Privacy Policy
+              </Link>
             </span>
           </label>
 
