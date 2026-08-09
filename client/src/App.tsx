@@ -13,6 +13,8 @@ import CreateCampaignPage from "@/pages/create-campaign";
 import LoginPage from "@/pages/auth/login";
 import RegisterPage from "@/pages/auth/register";
 import SitemapPage from "@/pages/sitemap";
+import PrivacyPolicy from "@/pages/public/PrivacyPolicy";
+import TermsConditions from "@/pages/public/TermsConditions";
 
 // Contractor Pages
 import ContractorHome from "@/pages/contractor/ContractorHome";
@@ -69,6 +71,8 @@ function Router() {
       <Route path="/demo" component={SitemapPage} />
       <Route path="/become-a-contractor" component={BecomeContractor} />
       <Route path="/how-it-works" component={HowItWorks} />
+      <Route path="/privacy" component={PrivacyPolicy} />
+      <Route path="/terms" component={TermsConditions} />
       <Route path="/lp/:slug" component={LandingPageView} />
       <Route path="/login" component={LoginPage} />
       <Route path="/auth/login" component={LoginPage} />

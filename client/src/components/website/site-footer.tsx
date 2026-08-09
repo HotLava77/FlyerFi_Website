@@ -21,13 +21,12 @@ export function SiteFooter() {
           {/* Legal */}
           <div className="flex flex-col gap-4">
             <p className="capitalize font-bold text-[24px] text-white">Legal</p>
-            {/* Legal pages not yet available — rendered as static text until routes exist */}
-            <span className="text-[16px] font-medium text-[#c8d1d2]" data-testid="text-footer-privacy">
+            <Link href="/privacy" className="text-[16px] font-medium text-[#c8d1d2] hover:text-white transition-colors" data-testid="link-footer-privacy">
               Privacy Policy
-            </span>
-            <span className="text-[16px] font-medium text-[#c8d1d2]" data-testid="text-footer-terms">
+            </Link>
+            <Link href="/terms" className="text-[16px] font-medium text-[#c8d1d2] hover:text-white transition-colors" data-testid="link-footer-terms">
               Terms &amp; Conditions
-            </span>
+            </Link>
           </div>
           <div className="hidden md:block self-stretch w-px bg-white/10" />
           {/* Contractor */}
